@@ -1,5 +1,4 @@
-# Uncomment this line to define a global platform for your project
-platform :ios, '13.0'
+platform :ios, '15.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
@@ -8,8 +7,6 @@ require 'json'
 
 # Firebase is Android-only: FCM is used solely by the `oneme` flavor, and on
 # iOS there is a single `ru.komet.app` bundle that never initialises push.
-# Keep the Firebase SDK out of the iOS build entirely so iOS is not forced up
-# to the iOS 15 deployment target that firebase_core's podspec requires.
 FIREBASE_IOS_PLUGINS = %w[firebase_core firebase_messaging].freeze
 
 # The App Store build (KOMET_APPSTORE_BUILD=true, set next to
@@ -86,7 +83,7 @@ end
 # `PODS_XCFRAMEWORKS_BUILD_DIR`: with `use_frameworks!` CocoaPods copies vendored
 # xcframeworks into the pod target's own build dir, so for Runner that variable
 # expands to a file nothing ever produces and Xcode fails on the missing input.
-OPUS_XCFRAMEWORK = 'ogg_opus_player/darwin/Frameworks/libopus.xcframework'.freeze
+OPUS_XCFRAMEWORK = 'ogg_opus_player/darwin/ogg_opus_player/Frameworks/libopus.xcframework'.freeze
 OPUS_LIB_VAR = 'KOMET_OPUS_LIB'.freeze
 OPUS_FORCE_LOAD = %(-force_load "$(#{OPUS_LIB_VAR})").freeze
 OPUS_XCFRAMEWORK_DIR =

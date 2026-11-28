@@ -41,7 +41,7 @@ on:
       - '.github/actions/pin-kolibri-crates/**'
 
 env:
-  FLUTTER_VERSION: '3.47.0'
+  FLUTTER_VERSION: '3.50.0'
 
 jobs:
   build-ios-appstore:
@@ -49,7 +49,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -66,7 +66,7 @@ jobs:
           fi
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: 'stable'
@@ -118,7 +118,7 @@ jobs:
 
       - name: Upload build diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: ios-appstore-build-diagnostics
           path: ios-build.log
@@ -132,7 +132,7 @@ jobs:
           rm -rf build/ios/Payload
 
       - name: Upload unsigned IPA
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: komet-ios-appstore-unsigned
           path: dist/Komet-ios-appstore-unsigned.ipa
@@ -218,7 +218,7 @@ jobs:
 
       - name: Upload signed IPA
         if: steps.signing.outputs.enabled == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: komet-ios-appstore
           path: dist/Komet-ios-appstore.ipa

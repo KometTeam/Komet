@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:komet/core/config/app_motion.dart';
@@ -60,10 +60,10 @@ class WallpaperPick {
 }
 
 Future<Uint8List?> pickWallpaperBytes(BuildContext context) async {
-  final result = await AppLock.instance.external(
-    () => FilePicker.platform.pickFiles(type: FileType.image),
+  final file = await AppLock.instance.external(
+    () => FilePicker.pickFile(type: FileType.image),
   );
-  final path = result?.files.firstOrNull?.path;
+  final path = file?.path;
   if (path == null) return null;
   if (await File(path).length() > kMaxWallpaperBytes) {
     if (context.mounted) {

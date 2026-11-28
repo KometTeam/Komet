@@ -1,7 +1,5 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:komet/backend/modules/messages.dart' show CachedMessage;
 import 'package:komet/core/config/app_chat_chrome.dart';
 import 'package:komet/core/config/app_frost.dart';
@@ -13,8 +11,8 @@ import 'selection_bar.dart';
 import '../chat_search_controller.dart';
 
 class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
-  static const double _glossyHeaderHeight = 76.0;
-  static const double _glossySearchHeight = 58.0;
+  static const double glossyHeaderHeight = 58.0;
+  static const double glossySearchHeight = 58.0;
   static const double _edgeFadeHeight = 24.0;
 
   final ColorScheme cs;
@@ -106,12 +104,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onCloseSearch,
   });
 
-  double get _height {
-    final searchT = Curves.easeOut.transform(searchAnim.value.clamp(0.0, 1.0));
-    return glossyChrome
-        ? ui.lerpDouble(_glossyHeaderHeight, _glossySearchHeight, searchT)!
-        : kToolbarHeight;
-  }
+  double get _height => glossyChrome ? glossyHeaderHeight : kToolbarHeight;
 
   @override
   Size get preferredSize => Size.fromHeight(_height);

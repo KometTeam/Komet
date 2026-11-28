@@ -1,7 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -25,6 +25,8 @@ import 'package:komet/frontend/widgets/paste_media_scope.dart';
 import 'package:komet/frontend/widgets/reply_preview.dart';
 import 'package:komet/frontend/widgets/rich_message_controller.dart';
 import 'package:komet/l10n/app_localizations.dart';
+
+import 'channel_toolbar.dart';
 
 class ComposerInputBar extends StatelessWidget {
   const ComposerInputBar({
@@ -61,6 +63,8 @@ class ComposerInputBar extends StatelessWidget {
     this.onInsertContent,
     required this.isMuted,
     required this.onToggleMute,
+    this.onOpenSearch,
+    this.updatingMute = false,
     this.channelSubscribed = true,
     this.channelSubscribing = false,
     this.canPostToChannel = false,
@@ -106,7 +110,9 @@ class ComposerInputBar extends StatelessWidget {
   final Future<bool> Function()? onPasteMedia;
   final Future<void> Function(KeyboardInsertedContent content)? onInsertContent;
   final bool isMuted;
-  final VoidCallback onToggleMute;
+  final ValueChanged<BuildContext> onToggleMute;
+  final VoidCallback? onOpenSearch;
+  final bool updatingMute;
   final bool channelSubscribed;
   final bool channelSubscribing;
   final bool canPostToChannel;
@@ -135,27 +141,24 @@ class ComposerInputBar extends StatelessWidget {
 
     final isChannel = chatType == "CHANNEL";
     final isGroup = chatType == "CHAT" || chatType == "GROUP";
-    if ((isChannel || isGroup) && !hasForward && !channelSubscribed) {
-      final l10n = AppLocalizations.of(context)!;
-      return ComposerPillBar(
-        label: isChannel
-            ? l10n.chatInfoActionSubscribe
-            : l10n.chatInfoActionJoin,
-        primary: true,
-        busy: channelSubscribing,
-        onTap: onSubscribe,
+    if (isChannel && !hasForward && (!channelSubscribed || !canPostToChannel)) {
+      return ChannelToolbar(
+        subscribed: channelSubscribed,
+        muted: isMuted,
+        busy: channelSubscribed ? updatingMute : channelSubscribing,
+        onSearch: onOpenSearch,
+        onSubscribe: onSubscribe,
+        onToggleMute: onToggleMute,
       );
     }
 
-    // Regular channel members can't post — show the mute toggle instead of
-    // a composer. Groups always keep the real composer once joined.
-    if (isChannel && !hasForward && !canPostToChannel) {
+    if (isGroup && !hasForward && !channelSubscribed) {
       final l10n = AppLocalizations.of(context)!;
       return ComposerPillBar(
-        label: isMuted
-            ? l10n.notificationsFkmEnableLabel
-            : l10n.composerInputMuteNotifications,
-        onTap: onToggleMute,
+        label: l10n.chatInfoActionJoin,
+        primary: true,
+        busy: channelSubscribing,
+        onTap: onSubscribe,
       );
     }
 
@@ -171,34 +174,37 @@ class ComposerInputBar extends StatelessWidget {
               horizontal: _barSideInset,
               vertical: _barVerticalInset,
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (onOpenMiniApp != null) ...[
-                  _actionSurface(
-                    color: cs.primary,
-                    onTap: onOpenMiniApp,
-                    borderSide: BorderSide.none,
-                    child: SizedBox(
-                      width: _controlSize,
-                      height: _controlSize,
-                      child: Center(
-                        child: Icon(Symbols.apps, color: cs.onPrimary, size: 24),
+            child: _fieldSurface(
+              cs,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (onOpenMiniApp != null) ...[
+                    _actionSurface(
+                      color: cs.primary,
+                      onTap: onOpenMiniApp,
+                      borderSide: BorderSide.none,
+                      child: SizedBox(
+                        width: _controlSize,
+                        height: _controlSize,
+                        child: Center(
+                          child: Icon(
+                            Symbols.apps,
+                            color: cs.onPrimary,
+                            size: 24,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(width: _actionGap),
-                ],
-                Expanded(
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    constraints: BoxConstraints(
-                      minHeight: _controlSize,
-                      maxHeight: 180,
-                    ),
-                    child: _fieldSurface(
-                      cs,
-                      Stack(
+                    SizedBox(width: _actionGap),
+                  ],
+                  Expanded(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: _controlSize,
+                        maxHeight: 180,
+                      ),
+                      child: Stack(
                         alignment: Alignment.center,
                         children: [
                           AnimatedBuilder(
@@ -297,9 +303,8 @@ class ComposerInputBar extends StatelessWidget {
                                             decoration: InputDecoration(
                                               hintText:
                                                   hintText ??
-                                                  AppLocalizations.of(
-                                                    context,
-                                                  )?.composerHintMessage,
+                                                  AppLocalizations.of(context)
+                                                      ?.composerHintMessage,
                                               hintStyle: TextStyle(
                                                 color: cs.onSurfaceVariant,
                                                 fontSize: 16,
@@ -380,7 +385,10 @@ class ComposerInputBar extends StatelessWidget {
                                         milliseconds: 180,
                                       ),
                                       curve: Curves.easeOut,
-                                      child: _recordingIndicator(cs, video),
+                                      child: TickerMode(
+                                        enabled: recording,
+                                        child: _recordingIndicator(cs, video),
+                                      ),
                                     ),
                                   ),
                                 );
@@ -391,164 +399,168 @@ class ComposerInputBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
-                AnimatedBuilder(
-                  animation: attachAnim,
-                  builder: (context, child) {
-                    final t = attachAnim.value;
-                    return ClipRect(
-                      clipper: _ButtonClipper(t),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: (1 - t).clamp(0.0, 1.0),
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(width: _actionGap),
-                      AnimatedBuilder(
-                        animation: attachAnim,
-                        builder: (context, child) {
-                          final t = attachAnim.value;
-                          return Transform.translate(
-                            offset: Offset(t * 80, 0),
-                            child: Opacity(
-                              opacity: (1 - t * 1.5).clamp(0.0, 1.0),
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: ValueListenableBuilder<bool>(
-                          valueListenable: hasText,
-                          builder: (context, hasText, _) =>
-                              ValueListenableBuilder<bool>(
-                                valueListenable: voiceRec.locked,
-                                builder: (context, voiceLocked, _) =>
-                                    ValueListenableBuilder<bool>(
-                                      valueListenable: voiceRec.isRecording,
-                                      builder: (context, voiceRecording, _) =>
-                                          AnimatedBuilder(
-                                            animation: Listenable.merge([
-                                              note.videoNoteMode,
-                                              note.isRecording,
-                                              note.locked,
-                                            ]),
-                                            builder: (context, _) {
-                                              final videoMode =
-                                                  note.videoNoteMode.value;
-                                              final noteRecording =
-                                                  note.isRecording.value;
-                                              final recording =
-                                                  voiceRecording ||
-                                                  noteRecording;
-                                              final locked = noteRecording
-                                                  ? note.locked.value
-                                                  : voiceLocked;
-                                              final sendMode =
-                                                  hasText ||
-                                                  hasForward ||
-                                                  locked ||
-                                                  forceSend;
-                                              final pill = _actionSurface(
-                                                color: _flat
-                                                    ? Colors.transparent
-                                                    : recording
-                                                    ? cs.error
-                                                    : _frost
-                                                    ? AppFrost.glassTint(cs)
-                                                    : cs.surfaceContainerHighest,
-                                                onTap:
-                                                    (hasText ||
-                                                        hasForward ||
-                                                        forceSend)
-                                                    ? onSendText
-                                                    : locked
-                                                    ? () => noteRecording
-                                                          ? note.stop(
-                                                              cancel: false,
-                                                            )
-                                                          : voiceRec.stop(
-                                                              cancel: false,
-                                                            )
-                                                    : null,
-                                                onLongPress:
-                                                    (hasText &&
-                                                        !forceSend &&
-                                                        !hasForward)
-                                                    ? onScheduleMessage
-                                                    : null,
-                                                child: SizedBox(
-                                                  width: _controlSize,
-                                                  height: _controlSize,
-                                                  child: Center(
-                                                    child: ComposerMorphIcon(
-                                                      action: sendMode
-                                                          ? ComposerAction.send
-                                                          : videoMode
-                                                          ? ComposerAction
-                                                                .videocam
-                                                          : ComposerAction.mic,
-                                                      color: recording
-                                                          ? (_flat
-                                                                ? cs.error
-                                                                : cs.onError)
-                                                          : sendMode
-                                                          ? cs.primary
-                                                          : _flat
-                                                          ? cs.onSurfaceVariant
-                                                          : cs.onSurface,
-                                                    ),
+                  AnimatedBuilder(
+                    animation: attachAnim,
+                    builder: (context, child) {
+                      final t = attachAnim.value;
+                      return ClipRect(
+                        clipper: _ButtonClipper(t),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: (1 - t).clamp(0.0, 1.0),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(width: _actionGap),
+                        AnimatedBuilder(
+                          animation: attachAnim,
+                          builder: (context, child) {
+                            final t = attachAnim.value;
+                            return Transform.translate(
+                              offset: Offset(t * 80, 0),
+                              child: Opacity(
+                                opacity: (1 - t * 1.5).clamp(0.0, 1.0),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: hasText,
+                            builder: (context, hasText, _) => ValueListenableBuilder<bool>(
+                              valueListenable: voiceRec.locked,
+                              builder: (context, voiceLocked, _) =>
+                                  ValueListenableBuilder<bool>(
+                                    valueListenable: voiceRec.isRecording,
+                                    builder: (context, voiceRecording, _) =>
+                                        AnimatedBuilder(
+                                          animation: Listenable.merge([
+                                            note.videoNoteMode,
+                                            note.isRecording,
+                                            note.locked,
+                                          ]),
+                                          builder: (context, _) {
+                                            final videoMode =
+                                                note.videoNoteMode.value;
+                                            final noteRecording =
+                                                note.isRecording.value;
+                                            final recording =
+                                                voiceRecording || noteRecording;
+                                            final locked = noteRecording
+                                                ? note.locked.value
+                                                : voiceLocked;
+                                            final sendMode =
+                                                hasText ||
+                                                hasForward ||
+                                                locked ||
+                                                forceSend;
+                                            final pill = _actionSurfaceOf(
+                                              color: _flat
+                                                  ? Colors.transparent
+                                                  : recording
+                                                  ? cs.error
+                                                  : cs.primaryContainer,
+                                              onTap:
+                                                  (hasText ||
+                                                      hasForward ||
+                                                      forceSend)
+                                                  ? onSendText
+                                                  : locked
+                                                  ? () => noteRecording
+                                                        ? note.stop(
+                                                            cancel: false,
+                                                          )
+                                                        : voiceRec.stop(
+                                                            cancel: false,
+                                                          )
+                                                  : null,
+                                              onLongPress:
+                                                  (hasText &&
+                                                      !forceSend &&
+                                                      !hasForward)
+                                                  ? onScheduleMessage
+                                                  : null,
+                                              child: SizedBox(
+                                                width: _controlSize,
+                                                height: _controlSize,
+                                                child: Center(
+                                                  child: ComposerMorphIcon(
+                                                    lightweightModeSwitch: true,
+                                                    duration:
+                                                        MediaQuery.disableAnimationsOf(
+                                                          context,
+                                                        )
+                                                        ? Duration.zero
+                                                        : const Duration(
+                                                            milliseconds: 180,
+                                                          ),
+                                                    action: sendMode
+                                                        ? ComposerAction.send
+                                                        : videoMode
+                                                        ? ComposerAction
+                                                              .videocam
+                                                        : ComposerAction.mic,
+                                                    color: recording
+                                                        ? (_flat
+                                                              ? cs.error
+                                                              : cs.onError)
+                                                        : sendMode
+                                                        ? cs.primary
+                                                        : _flat
+                                                        ? cs.onSurfaceVariant
+                                                        : cs.onPrimaryContainer,
                                                   ),
                                                 ),
-                                              );
-                                              final visual =
-                                                  _recordingButtonVisual(
-                                                    pill: pill,
-                                                    cs: cs,
-                                                    active:
-                                                        recording && !locked,
-                                                  );
-                                              final voiceEnabled =
-                                                  !sendMode && !forceSend;
-                                              return GestureDetector(
-                                                onTap: voiceEnabled
-                                                    ? note.toggleMode
-                                                    : null,
-                                                onLongPressStart: voiceEnabled
-                                                    ? (_) => videoMode
-                                                          ? note.start()
-                                                          : voiceRec.start()
-                                                    : null,
-                                                onLongPressMoveUpdate:
-                                                    voiceEnabled
-                                                    ? (d) => videoMode
-                                                          ? note.handleDrag(
-                                                              d.offsetFromOrigin,
-                                                            )
-                                                          : voiceRec.handleDrag(
-                                                              d.offsetFromOrigin,
-                                                            )
-                                                    : null,
-                                                onLongPressEnd: voiceEnabled
-                                                    ? (_) => videoMode
-                                                          ? note.handleEnd()
-                                                          : voiceRec.handleEnd()
-                                                    : null,
-                                                child: visual,
-                                              );
-                                            },
-                                          ),
-                                    ),
-                              ),
+                                              ),
+                                            );
+                                            final visual =
+                                                _recordingButtonVisual(
+                                                  pill: pill,
+                                                  cs: cs,
+                                                  active: recording && !locked,
+                                                );
+                                            final voiceEnabled =
+                                                !sendMode && !forceSend;
+                                            return GestureDetector(
+                                              onTap: voiceEnabled
+                                                  ? note.toggleMode
+                                                  : null,
+                                              onLongPressStart: voiceEnabled
+                                                  ? (_) => videoMode
+                                                        ? note.start()
+                                                        : voiceRec.start()
+                                                  : null,
+                                              onLongPressMoveUpdate:
+                                                  voiceEnabled
+                                                  ? (d) => videoMode
+                                                        ? note.handleDrag(
+                                                            d.offsetFromOrigin,
+                                                          )
+                                                        : voiceRec.handleDrag(
+                                                            d.offsetFromOrigin,
+                                                          )
+                                                  : null,
+                                              onLongPressEnd: voiceEnabled
+                                                  ? (_) => videoMode
+                                                        ? note.handleEnd()
+                                                        : voiceRec.handleEnd()
+                                                  : null,
+                                              child: visual,
+                                            );
+                                          },
+                                        ),
+                                  ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],
@@ -566,17 +578,17 @@ class ComposerInputBar extends StatelessWidget {
 
   bool get _translucent => _frost || _liquid;
 
-  double get _controlSize => _flat ? 48 : 54;
+  double get _controlSize => 48;
 
-  double get _barSideInset => _flat ? 0 : 12;
+  double get _barSideInset => _flat ? 0 : 8;
 
-  double get _barVerticalInset => _flat ? 4 : 8;
+  static const double _barVerticalInset = 4;
 
-  double get _fieldSideInset => _flat ? 12 : 14;
+  double get _fieldSideInset => _flat ? 12 : 8;
 
-  double get _fieldTrailingInset => _flat ? 0 : 14;
+  double get _fieldTrailingInset => _flat ? 0 : 4;
 
-  double get _actionGap => _flat ? 0 : 8;
+  double get _actionGap => _flat ? 0 : 4;
 
   double get _attachSlot => _flat ? 48 : 36;
 
@@ -605,6 +617,7 @@ class ComposerInputBar extends StatelessWidget {
   Widget _fieldSurface(ColorScheme cs, Widget child) {
     if (_flat) return child;
     return GlossyPill(
+      softGlass: true,
       color: _translucent ? AppFrost.glassTint(cs) : _solidPillColor(cs),
       blurSigma: _frost ? AppFrost.sigma : null,
       liquid: _liquid,
@@ -644,26 +657,11 @@ class ComposerInputBar extends StatelessWidget {
     VoidCallback? onLongPress,
     BorderSide? borderSide,
   }) {
-    if (_flat) {
-      return Material(
-        color: color,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(onTap: onTap, onLongPress: onLongPress, child: child),
-      );
-    }
-    return GlossyPill(
+    return Material(
       color: color,
-      blurSigma: _frost ? AppFrost.sigma : null,
-      liquid: _liquid,
-      backdropKey: backdropKey,
-      borderRadius: BorderRadius.circular(_controlSize / 2),
-      borderSide: borderSide,
-      onTap: onTap,
-      onLongPress: onLongPress,
-      keepInkLayer: true,
-      depth: 8,
-      child: child,
+      shape: CircleBorder(side: borderSide ?? BorderSide.none),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, onLongPress: onLongPress, child: child),
     );
   }
 
@@ -926,7 +924,8 @@ class ComposerInputBar extends StatelessWidget {
       tween: Tween(begin: 0.0, end: active ? 1.0 : 0.0),
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOut,
-      builder: (context, a, _) {
+      child: RepaintBoundary(child: pill),
+      builder: (context, a, child) {
         return ValueListenableBuilder<double>(
           valueListenable: voiceRec.amplitude,
           builder: (context, amp, _) => TweenAnimationBuilder<double>(
@@ -962,7 +961,7 @@ class ComposerInputBar extends StatelessWidget {
                   ),
                   Transform.scale(
                     scale: 1.0 + a * 0.14 + a * v * 0.24,
-                    child: pill,
+                    child: child,
                   ),
                 ],
               );
@@ -1130,9 +1129,8 @@ class ComposerInputBar extends StatelessWidget {
                 : video
                 ? const SizedBox.shrink()
                 : Text(
-                    AppLocalizations.of(
-                      context,
-                    )!.composerInputSwipeToCancelHint,
+                    AppLocalizations.of(context)!
+                        .composerInputSwipeToCancelHint,
                     style: TextStyle(color: cs.mutedText, fontSize: 11),
                   ),
           ),

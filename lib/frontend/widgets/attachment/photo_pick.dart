@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/media/gallery_source.dart';
 import '../../../core/security/app_lock.dart';
@@ -41,10 +41,10 @@ Future<T?> pickImageWith<T>(
     onPickFile: () => fromFiles = true,
   );
   if (picked != null || !fromFiles || !context.mounted) return picked;
-  final files = await AppLock.instance.external(
-    () => FilePicker.platform.pickFiles(type: FileType.image),
+  final file = await AppLock.instance.external(
+    () => FilePicker.pickFile(type: FileType.image),
   );
-  final path = files?.files.firstOrNull?.path;
+  final path = file?.path;
   if (path == null || !context.mounted) return null;
   return accept(context, File(path), null);
 }
