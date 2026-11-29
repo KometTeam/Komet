@@ -16,6 +16,7 @@ import '../../../../core/media/auto_download_gate.dart';
 import '../../photo_viewer.dart';
 import '../../text_with_meta.dart';
 import 'bubble_context.dart';
+import 'blurred_backdrop.dart';
 import 'media_autoplay.dart';
 import 'video_note_bubble.dart';
 
@@ -24,15 +25,6 @@ class VideoBubble extends StatelessWidget {
   final VideoAttachment video;
 
   const VideoBubble({super.key, required this.ctx, required this.video});
-
-  static double layoutWidth(VideoAttachment video, {bool hasCaption = false}) {
-    return (video.width?.toDouble() ?? 200.0).clamp(
-      hasCaption
-          ? BubbleContext.captionedMediaMinWidth
-          : BubbleContext.photoMinSize,
-      BubbleContext.photoMaxSize,
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,16 +58,27 @@ class VideoBubble extends StatelessWidget {
         : (video.previewData ?? '');
 
     final h = video.height;
-    final width = layoutWidth(video, hasCaption: hasCaption);
-    final height = (h?.toDouble() ?? 150.0).clamp(
-      BubbleContext.photoMinSize,
-      BubbleContext.photoMaxSize,
+    final videoWidth = video.width;
+    final aspect = (videoWidth != null &&
+            h != null &&
+            videoWidth > 0 &&
+            h > 0)
+        ? videoWidth / h
+        : 16 / 9;
+    final box = BubbleContext.mediaBoxSize(
+      width: videoWidth?.toDouble(),
+      height: h?.toDouble(),
+      hasCaption: hasCaption,
+      maxWidth: ctx.maxMediaWidth,
+      maxHeight: ctx.mediaMaxHeight,
     );
+    final shown = BubbleContext.containedSize(box, aspect);
+    final width = box.width;
     final dpr = MediaQuery.of(ctx.context).devicePixelRatio;
 
     Widget placeholder() => Container(
-      width: width,
-      height: height,
+      width: shown.width,
+      height: shown.height,
       color: ctx.cs.surfaceContainerHighest,
       child: Icon(Symbols.videocam, size: 48, color: ctx.cs.onSurfaceVariant),
     );
@@ -104,8 +107,8 @@ class VideoBubble extends StatelessWidget {
                 return placeholder();
               }
               return SizedBox(
-                width: width,
-                height: height,
+                width: shown.width,
+                height: shown.height,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -133,18 +136,18 @@ class VideoBubble extends StatelessWidget {
             }
             return CachedNetworkImage(
               imageUrl: previewUrl,
-              width: width,
-              height: height,
+              width: shown.width,
+              height: shown.height,
               fit: BoxFit.cover,
-              memCacheWidth: (width * dpr).round(),
+              memCacheWidth: (shown.width * dpr).round(),
               fadeInDuration: Duration.zero,
               placeholderFadeInDuration: Duration.zero,
               errorWidget: (_, _, _) => localThumb == null
                   ? placeholder()
                   : Image(
                       image: localThumb,
-                      width: width,
-                      height: height,
+                      width: shown.width,
+                      height: shown.height,
                       fit: BoxFit.cover,
                     ),
             );
@@ -154,14 +157,54 @@ class VideoBubble extends StatelessWidget {
       if (localThumb != null) {
         return Image(
           image: localThumb,
-          width: width,
-          height: height,
+          width: shown.width,
+          height: shown.height,
           fit: BoxFit.cover,
           gaplessPlayback: true,
           errorBuilder: (_, _, _) => placeholder(),
         );
       }
       return placeholder();
+    }
+
+    ImageProvider? backdropSource() {
+      if (localThumb != null) return localThumb;
+      if (previewUrl.isEmpty || previewUrl.startsWith('data:')) return null;
+      return AutoDownloadGate.allows(
+        KometSettings.autoDownloadVideo.value,
+        previewUrl,
+      )
+          ? CachedNetworkImageProvider(previewUrl)
+          : null;
+    }
+
+    Widget previewSurface() {
+      Widget content() {
+        final sharp = previewImage();
+        if (shown == box) return sharp;
+        return SizedBox(
+          width: box.width,
+          height: box.height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              BlurredBackdrop(
+                source: backdropSource(),
+                fallback: ctx.cs.surfaceContainerHighest,
+              ),
+              Center(child: sharp),
+            ],
+          ),
+        );
+      }
+
+      if (previewUrl.isEmpty || previewUrl.startsWith('data:')) {
+        return content();
+      }
+      return ListenableBuilder(
+        listenable: AutoDownloadGate.listen(previewUrl),
+        builder: (_, _) => content(),
+      );
     }
 
     final preview = ClipRRect(
@@ -178,8 +221,12 @@ class VideoBubble extends StatelessWidget {
         suspended: uploading != null,
         builder: (context, surface, playing) => Stack(
           children: [
-            previewImage(),
-            Positioned.fill(child: surface),
+            previewSurface(),
+            Positioned.fill(
+              child: Center(
+                child: SizedBox.fromSize(size: shown, child: surface),
+              ),
+            ),
             if (uploading != null) ...[
               Positioned.fill(
                 child: ColoredBox(
