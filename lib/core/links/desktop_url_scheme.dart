@@ -11,8 +11,6 @@ abstract class DesktopUrlScheme {
     try {
       if (Platform.isWindows) {
         await _registerWindows();
-      } else if (Platform.isLinux) {
-        await _registerLinux();
       }
     } catch (e) {
       logger.w('DesktopUrlScheme: регистрация не удалась: $e');
@@ -37,36 +35,6 @@ abstract class DesktopUrlScheme {
         '/f',
       ]);
     }
-  }
-
-  // #***! на линуксе .desktop файл и назначаем обработчиком
-  static Future<void> _registerLinux() async {
-    final home = Platform.environment['HOME'];
-    if (home == null || home.isEmpty) return;
-
-    final exe = Platform.resolvedExecutable;
-    final appsDir = Directory('$home/.local/share/applications');
-    await appsDir.create(recursive: true);
-
-    const fileName = 'komet-url-handler.desktop';
-    final mimeTypes = _schemes.map((s) => 'x-scheme-handler/$s').join(';');
-    final desktop = '[Desktop Entry]\n'
-        'Type=Application\n'
-        'Name=Komet\n'
-        'Exec="$exe" %u\n'
-        'Terminal=false\n'
-        'NoDisplay=true\n'
-        'MimeType=$mimeTypes;\n';
-
-    final file = File('${appsDir.path}/$fileName');
-    if (!file.existsSync() || await file.readAsString() != desktop) {
-      await file.writeAsString(desktop);
-    }
-
-    for (final scheme in _schemes) {
-      await _run('xdg-mime', ['default', fileName, 'x-scheme-handler/$scheme']);
-    }
-    await _run('update-desktop-database', [appsDir.path]);
   }
 
   // #***! ошибки игнорим, без регистрации просто не будет диплинков
