@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 
 import '../../core/config/app_spectrum_background.dart';
 import 'local_avatar_builder.dart';
@@ -130,7 +131,6 @@ class _KometAvatarState extends State<KometAvatar>
             imageUrl: url,
             fit: BoxFit.cover,
             memCacheWidth: cache,
-            memCacheHeight: cache,
             useOldImageOnUrlChange: _keepPrevious,
             fadeInDuration: widget.fadeIn
                 ? KometAvatar._fadeInDuration
@@ -151,7 +151,7 @@ class _KometAvatarState extends State<KometAvatar>
         builder: (context, local) => local == null
             ? remote
             : Image(
-                image: ResizeImage(local, width: cache, height: cache),
+                image: thumbnailProvider(local, cache),
                 fit: BoxFit.cover,
                 gaplessPlayback: _keepPrevious,
                 errorBuilder: (_, _, _) => remote,

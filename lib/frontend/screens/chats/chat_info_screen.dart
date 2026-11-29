@@ -8,6 +8,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:komet/main.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../contacts/edit_contact_sheet.dart';
@@ -887,11 +888,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
         initialUrl: shown,
       ),
       origin: () => photoHeroRect(_avatarKey),
-      image: ResizeImage.resizeIfNeeded(
-        _avatarMemWidth,
-        null,
-        CachedNetworkImageProvider(shown),
-      ),
+      image: networkThumbnailProvider(shown, _avatarMemWidth),
       radius: BorderRadius.circular(radius),
     );
   }
@@ -2611,11 +2608,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
     final circle = (avatarUrl != null && avatarUrl.isNotEmpty)
         ? CircleAvatar(
             radius: radius,
-            backgroundImage: CachedNetworkImageProvider(
-              avatarUrl,
-              maxWidth: 144,
-              maxHeight: 144,
-            ),
+            backgroundImage: networkThumbnailProvider(avatarUrl, 144),
             backgroundColor: cs.primaryContainer,
           )
         : CircleAvatar(

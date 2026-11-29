@@ -1,5 +1,5 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../backend/modules/chats.dart';
@@ -46,11 +46,7 @@ class ForwardedHeader extends StatelessWidget {
     if (senderAvatar != null && senderAvatar.isNotEmpty) {
       avatar = CircleAvatar(
         radius: 10,
-        backgroundImage: CachedNetworkImageProvider(
-          senderAvatar,
-          maxWidth: 96,
-          maxHeight: 96,
-        ),
+        backgroundImage: networkThumbnailProvider(senderAvatar, 96),
         backgroundColor: ctx.cs.primaryContainer,
       );
     } else {

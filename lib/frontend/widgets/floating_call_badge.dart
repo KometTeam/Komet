@@ -524,7 +524,6 @@ class _CallBadgeState extends State<_CallBadge>
       imageUrl: url,
       fit: BoxFit.cover,
       memCacheWidth: 192,
-      memCacheHeight: 192,
       errorWidget: (_, _, _) => _avatarFallback(cs),
     );
   }

@@ -1138,7 +1138,6 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
               imageUrl: url,
               fit: BoxFit.cover,
               memCacheWidth: 420,
-              memCacheHeight: 420,
               errorWidget: (_, _, _) => _avatarFallback(size, cs, name),
             )
           : _avatarFallback(size, cs, name),

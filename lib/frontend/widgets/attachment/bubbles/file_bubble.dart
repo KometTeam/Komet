@@ -842,7 +842,6 @@ class _AudioFileMetadataPreviewState extends State<_AudioFileMetadataPreview> {
       imageUrl: url,
       fit: BoxFit.cover,
       memCacheWidth: 72,
-      memCacheHeight: 72,
       errorWidget: (_, _, _) => const SizedBox.shrink(),
     );
   }

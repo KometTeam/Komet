@@ -2,10 +2,10 @@ import 'dart:async';
 import 'story_reply_quote.dart';
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:komet/main.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../backend/modules/messages.dart';
@@ -1368,11 +1368,7 @@ class MessageBubble extends StatelessWidget {
     if (senderAvatar != null && senderAvatar.isNotEmpty) {
       avatar = CircleAvatar(
         radius: _groupAvatarSize / 2,
-        backgroundImage: CachedNetworkImageProvider(
-          senderAvatar,
-          maxWidth: 96,
-          maxHeight: 96,
-        ),
+        backgroundImage: networkThumbnailProvider(senderAvatar, 96),
         backgroundColor: cs.primaryContainer,
       );
     } else {
@@ -2267,11 +2263,7 @@ class MessageBubble extends StatelessWidget {
       return CircleAvatar(
         radius: diameter / 2,
         backgroundColor: cs.primaryContainer,
-        backgroundImage: CachedNetworkImageProvider(
-          url,
-          maxWidth: 64,
-          maxHeight: 64,
-        ),
+        backgroundImage: networkThumbnailProvider(url, 64),
       );
     }
     final letter = (name != null && name.isNotEmpty)
