@@ -7500,4 +7500,443 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storyShowFailed => 'Couldn\'t show the stories';
+
+  @override
+  String get iosInstallerTitle => 'Install on iPhone or iPad';
+
+  @override
+  String get iosInstallerDesktopOnly =>
+      'The iOS installer is available on desktop only';
+
+  @override
+  String get iosInstallerReady => 'The signing helper is ready';
+
+  @override
+  String get iosInstallerHelperMissing =>
+      'The signing helper is not bundled with this build';
+
+  @override
+  String get iosInstallerHelper => 'Signing helper';
+
+  @override
+  String get iosInstallerAppleId => 'Apple ID';
+
+  @override
+  String get iosInstallerEmail => 'Apple ID email';
+
+  @override
+  String get iosInstallerPassword => 'Password';
+
+  @override
+  String get iosInstallerPasswordHint =>
+      'Used for this sign-in only and never stored';
+
+  @override
+  String get iosInstallerSignInAction => 'Sign in';
+
+  @override
+  String get iosInstallerSignedIn => 'Signed in to Apple';
+
+  @override
+  String get iosInstallerSignedOut => 'Signed out';
+
+  @override
+  String get iosInstallerSignOut => 'Sign out';
+
+  @override
+  String iosInstallerSignedInAs(String email) {
+    return 'Signed in as $email';
+  }
+
+  @override
+  String get iosInstallerNoSession => 'No Apple ID session';
+
+  @override
+  String get iosInstallerSession => 'Apple ID session until';
+
+  @override
+  String get iosInstallerCertificate => 'Certificate';
+
+  @override
+  String get iosInstallerRelease => 'Release';
+
+  @override
+  String get iosInstallerDevices => 'Devices';
+
+  @override
+  String get iosInstallerNoDevices =>
+      'Connect an iPhone or iPad by USB or Wi-Fi';
+
+  @override
+  String get iosInstallerUsb => 'USB';
+
+  @override
+  String get iosInstallerWifi => 'Wi-Fi';
+
+  @override
+  String iosInstallerExpires(String date) {
+    return 'expires $date';
+  }
+
+  @override
+  String get iosInstallerInstall => 'Install Komet';
+
+  @override
+  String get iosInstallerRefreshProfile => 'Refresh provisioning profile';
+
+  @override
+  String get iosInstallerProfileRefreshed => 'Provisioning profile refreshed';
+
+  @override
+  String get iosInstallerState => 'Signing state';
+
+  @override
+  String get iosInstallerOperation => 'Operation';
+
+  @override
+  String get iosInstallerRunning => 'Working…';
+
+  @override
+  String get iosInstallerCompleted => 'Komet is installed';
+
+  @override
+  String get iosInstallerFailed => 'Signing failed';
+
+  @override
+  String get iosInstallerCancelled => 'Cancelled';
+
+  @override
+  String get iosInstallerCancel => 'Cancel';
+
+  @override
+  String get iosInstallerRetry => 'Last failure';
+
+  @override
+  String get iosInstallerTwoFactor => 'Two-factor code';
+
+  @override
+  String get iosInstallerTwoFactorHint =>
+      'Enter the code Apple sent to your devices';
+
+  @override
+  String get iosInstallerTwoFactorRequested =>
+      'Apple asks for a two-factor code';
+
+  @override
+  String get iosInstallerSubmitCode => 'Submit';
+
+  @override
+  String get iosInstallerSendSms => 'Send SMS';
+
+  @override
+  String get iosInstallerResend => 'Resend code';
+
+  @override
+  String get iosInstallerNoCertSlot => 'There is no free certificate slot';
+
+  @override
+  String get iosInstallerRevoke => 'Revoke selected';
+
+  @override
+  String get iosInstallerAutomation => 'Automatic updates';
+
+  @override
+  String get iosInstallerAutomationEnabled => 'Update Komet automatically';
+
+  @override
+  String get iosInstallerAutomationHint =>
+      'Refresh signing state and install new releases on schedule';
+
+  @override
+  String get iosInstallerInterval => 'Check interval, hours';
+
+  @override
+  String get iosInstallerLead => 'Refresh before expiry, hours';
+
+  @override
+  String iosInstallerNextRun(String date) {
+    return 'Next check: $date';
+  }
+
+  @override
+  String get iosInstallerDiagnostics => 'Diagnostics';
+
+  @override
+  String iosInstallerPairingCode(String code) {
+    return 'Pairing code: $code';
+  }
+
+  @override
+  String get iosInstallerPairingRegenerate => 'New code';
+
+  @override
+  String get iosInstallerPairingCopied => 'Pairing code copied';
+
+  @override
+  String get iosInstallerCopy => 'Copy';
+
+  @override
+  String get iosInstallerCheckUpdate => 'Check for release';
+
+  @override
+  String get iosInstallerClearCache => 'Clear installation cache';
+
+  @override
+  String get iosInstallerCacheCleared => 'IPA cache cleared';
+
+  @override
+  String get iosInstallerRefresh => 'Refresh';
+
+  @override
+  String get iosSignerConnected => 'Connected to the computer';
+
+  @override
+  String get iosSignerComputer => 'Computer';
+
+  @override
+  String get iosSignerHost => 'Computer address';
+
+  @override
+  String get iosSignerPort => 'Port';
+
+  @override
+  String get iosSignerPairingCode => 'Pairing code';
+
+  @override
+  String get iosSignerConnect => 'Connect';
+
+  @override
+  String get iosSignerDisconnect => 'Disconnect';
+
+  @override
+  String get iosSignerSync => 'Sync signing state';
+
+  @override
+  String get iosSignerInvite => 'Bluetooth invitation';
+
+  @override
+  String get iosSignerInviteHint =>
+      'Let a nearby computer find this iPhone or iPad';
+
+  @override
+  String get iosSignerUpdate => 'Update Komet from the computer';
+
+  @override
+  String get iosSignerNotConnected => 'Not connected to a computer';
+
+  @override
+  String iosSignerConnectedTo(String name) {
+    return 'Connected to $name';
+  }
+
+  @override
+  String get iosSignerStateSynced => 'Signing state updated';
+
+  @override
+  String get iosSignerCode => 'Two-factor code';
+
+  @override
+  String get iosSignerBadPort => 'Enter a valid port';
+
+  @override
+  String get iosSignerRefreshProfile => 'Refresh the provisioning profile';
+
+  @override
+  String get iosInstallerAddress => 'Address';
+
+  @override
+  String get iosSignerDiscover => 'Find computer';
+
+  @override
+  String get iosInstallerCopyDiagnostics => 'Copy diagnostics';
+
+  @override
+  String get iosInstallerDiagnosticsCopied => 'Diagnostics copied';
+
+  @override
+  String get iosInstallerRequirements => 'Requirements';
+
+  @override
+  String get iosInstallerRequirementDevice =>
+      'Connect the iPhone or iPad by cable, unlock it and tap Trust (or pair it over Wi-Fi first)';
+
+  @override
+  String get iosInstallerRequirementAppleId =>
+      'A regular Apple ID works; a paid Apple Developer Program is not required';
+
+  @override
+  String get iosInstallerErrorUsbmuxd =>
+      'usbmuxd is not running. Install and start usbmuxd, then reconnect the device.';
+
+  @override
+  String get iosInstallerErrorDevice =>
+      'The iPhone or iPad is not connected or has not trusted this computer.';
+
+  @override
+  String get iosInstallerErrorAuth => 'Sign in with your Apple ID.';
+
+  @override
+  String get iosInstallerErrorSession =>
+      'The Apple ID session has expired. Sign in again.';
+
+  @override
+  String get iosInstallerErrorIpa => 'Could not get the Komet IPA for signing.';
+
+  @override
+  String get iosInstallerErrorHelper =>
+      'The signing helper is missing or could not start.';
+
+  @override
+  String get iosInstallerErrorTimeout =>
+      'The signing helper stopped responding.';
+
+  @override
+  String get iosInstallerErrorCancelled => 'Operation cancelled.';
+
+  @override
+  String get iosInstallerErrorCert =>
+      'There is no free certificate slot. Revoke an old certificate or request a new one.';
+
+  @override
+  String get iosInstallerErrorBusy => 'Another signing operation is running.';
+
+  @override
+  String get iosInstallerErrorGeneric => 'Signing failed.';
+
+  @override
+  String get iosInstallerRequirementNetwork =>
+      'For wireless installation, the computer and the iPhone or iPad must be on the same network';
+
+  @override
+  String get iosInstallerHelperReady => 'Ready';
+
+  @override
+  String get iosInstallerCustomIpa => 'Install from IPA file';
+
+  @override
+  String get iosInstallerCustomIpaHint =>
+      'Use a Komet IPA from disk instead of the GitHub release';
+
+  @override
+  String get iosInstallerRequirementsLinux => 'Requirements for Linux';
+
+  @override
+  String get iosInstallerRequirementsWindows => 'Requirements for Windows';
+
+  @override
+  String get iosInstallerRequirementsMacos => 'Requirements for macOS';
+
+  @override
+  String get iosInstallerRequirementUsbmuxd =>
+      'The usbmuxd service must be installed and running';
+
+  @override
+  String get iosInstallerRequirementWindows =>
+      'Install Apple Devices or iTunes so the Apple Mobile Device driver is available';
+
+  @override
+  String get iosSignerNewCertificate => 'New certificate';
+
+  @override
+  String get iosSignerRevoke => 'Revoke';
+
+  @override
+  String get iosInstallerCustomIpaUnavailable =>
+      'This signing helper does not support local IPA files';
+
+  @override
+  String get iosStageSession => 'Apple ID session';
+
+  @override
+  String get iosStageSignin => 'Signing in to Apple';
+
+  @override
+  String get iosStageSignedin => 'Signed in';
+
+  @override
+  String get iosStageRegister => 'Registering device and App ID';
+
+  @override
+  String get iosStageRevoke => 'Revoking old certificate';
+
+  @override
+  String get iosStageCert => 'Certificate';
+
+  @override
+  String get iosStageAppid => 'App ID';
+
+  @override
+  String get iosStageProfile => 'Provisioning profile';
+
+  @override
+  String get iosStageInstallProfile => 'Installing profile';
+
+  @override
+  String get iosStageCached => 'Using cached IPA';
+
+  @override
+  String get iosStageDownload => 'Downloading Komet';
+
+  @override
+  String get iosStageSign => 'Signing Komet';
+
+  @override
+  String get iosStageInstall => 'Installing';
+
+  @override
+  String iosInstallerInstalledUntil(Object date) {
+    return 'Komet is installed until $date';
+  }
+
+  @override
+  String get iosSignerSignOutKeep => 'Sign out, keep certificate';
+
+  @override
+  String get iosSignerSignOutForget => 'Sign out and forget certificate';
+
+  @override
+  String get iosInstallerBluetoothScan => 'Find a nearby iPhone or iPad';
+
+  @override
+  String get iosInstallerBluetoothHint =>
+      'Turn on the Bluetooth invitation in Komet on the device';
+
+  @override
+  String get iosInstallerAutomationForeground =>
+      'Automatic updates run while Komet is open';
+
+  @override
+  String get iosAutomationConsentTitle => 'Not recommended';
+
+  @override
+  String get iosAutomationConsentBody =>
+      'Komet will sign in to Apple with your Apple ID and request development certificates and provisioning profiles. Apple may reject the sign-in, temporarily lock the account, or prevent it from signing apps. Use a dedicated Apple ID.';
+
+  @override
+  String get iosAutomationConsentEnable => 'Turn on';
+
+  @override
+  String get iosInstallerBluetoothInvite => 'Bluetooth invitation';
+
+  @override
+  String get iosInstallerBluetoothInviteHint =>
+      'Let a nearby iPhone or iPad find this computer';
+
+  @override
+  String get iosSignerBleScan => 'Find computer over Bluetooth';
+
+  @override
+  String get iosSignerBleFound => 'Nearby — enter its address and pairing code';
+
+  @override
+  String get iosInstallerBluetooth => 'Bluetooth';
+
+  @override
+  String get iosInstallerDevelopment => 'For development';
+
+  @override
+  String get iosInstallerSendToDevices => 'Send to trusted devices';
+
+  @override
+  String get iosInstallerApps => 'Apps';
 }

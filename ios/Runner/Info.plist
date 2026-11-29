@@ -97,6 +97,14 @@
 	<string>Доступ к контактам нужен, чтобы показывать имена собеседников так, как они записаны в вашей телефонной книге.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID разблокирует Komet вместо кода-пароля.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Komet подключается к компьютеру в вашей локальной сети, чтобы подписать приложение вашим Apple ID. Komet connects to your computer on the local network to sign the app with your Apple ID.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_komet-signer._tcp</string>
+	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Bluetooth нужен, чтобы компьютер рядом мог предложить подпись приложения. Bluetooth lets a nearby computer offer to sign the app.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Геолокация нужна, чтобы вы могли отправить своё местоположение в чат.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
@@ -136,6 +144,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>bluetooth-peripheral</string>
 	</array>
 	<key>UIFileSharingEnabled</key>
 	<true/>

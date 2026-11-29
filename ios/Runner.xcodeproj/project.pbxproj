@@ -25,6 +25,14 @@
 		AA11BB22CC33DD44EE550102 /* KometVideoNote.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE550002 /* KometVideoNote.swift */; };
 		AA11BB22CC33DD44EE550103 /* KometNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE550003 /* KometNotifications.swift */; };
 		AA11BB22CC33DD44EE550105 /* KometClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE550005 /* KometClipboard.swift */; };
+		AA11BB22CC33DD44EE552101 /* KometSignerKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE552001 /* KometSignerKeychain.swift */; };
+		AA11BB22CC33DD44EE552102 /* KometSignerCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE552002 /* KometSignerCrypto.swift */; };
+		AA11BB22CC33DD44EE552103 /* KometSignerState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE552003 /* KometSignerState.swift */; };
+		AA11BB22CC33DD44EE552104 /* KometSignerTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE552004 /* KometSignerTransport.swift */; };
+		AA11BB22CC33DD44EE552105 /* KometSignerBluetooth.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE552005 /* KometSignerBluetooth.swift */; };
+		AA11BB22CC33DD44EE552106 /* KometSignerBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE552006 /* KometSignerBridge.swift */; };
+		AA11BB22CC33DD44EE552107 /* KometSignerNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE552007 /* KometSignerNotifications.swift */; };
+		AA11BB22CC33DD44EE552108 /* KometSignerBleScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE552008 /* KometSignerBleScanner.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		AA11BB22CC33DD44EE550011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA11BB22CC33DD44EE550010 /* PrivacyInfo.xcprivacy */; };
@@ -104,6 +112,14 @@
 		AA11BB22CC33DD44EE550002 /* KometVideoNote.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometVideoNote.swift; sourceTree = "<group>"; };
 		AA11BB22CC33DD44EE550003 /* KometNotifications.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometNotifications.swift; sourceTree = "<group>"; };
 		AA11BB22CC33DD44EE550005 /* KometClipboard.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometClipboard.swift; sourceTree = "<group>"; };
+		AA11BB22CC33DD44EE552001 /* KometSignerKeychain.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometSignerKeychain.swift; sourceTree = "<group>"; };
+		AA11BB22CC33DD44EE552002 /* KometSignerCrypto.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometSignerCrypto.swift; sourceTree = "<group>"; };
+		AA11BB22CC33DD44EE552003 /* KometSignerState.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometSignerState.swift; sourceTree = "<group>"; };
+		AA11BB22CC33DD44EE552004 /* KometSignerTransport.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometSignerTransport.swift; sourceTree = "<group>"; };
+		AA11BB22CC33DD44EE552005 /* KometSignerBluetooth.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometSignerBluetooth.swift; sourceTree = "<group>"; };
+		AA11BB22CC33DD44EE552006 /* KometSignerBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometSignerBridge.swift; sourceTree = "<group>"; };
+		AA11BB22CC33DD44EE552007 /* KometSignerNotifications.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometSignerNotifications.swift; sourceTree = "<group>"; };
+		AA11BB22CC33DD44EE552008 /* KometSignerBleScanner.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = KometSignerBleScanner.swift; sourceTree = "<group>"; };
 		AA11BB22CC33DD44EE550004 /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		782E66FE4E292DCFD0D1B7D2 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		789A1AEF2F4FF7DEED202476 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -261,10 +277,26 @@
 				AA11BB22CC33DD44EE550002 /* KometVideoNote.swift */,
 				AA11BB22CC33DD44EE550003 /* KometNotifications.swift */,
 				AA11BB22CC33DD44EE550005 /* KometClipboard.swift */,
+				AA11BB22CC33DD44EE552000 /* KometInstaller */,
 				AA11BB22CC33DD44EE550004 /* Runner.entitlements */,
 				4B9DFBD85E3205C9ADEB401D /* KometShareBridge.swift */,
 			);
 			path = Runner;
+			sourceTree = "<group>";
+		};
+		AA11BB22CC33DD44EE552000 /* KometInstaller */ = {
+			isa = PBXGroup;
+			children = (
+				AA11BB22CC33DD44EE552001 /* KometSignerKeychain.swift */,
+				AA11BB22CC33DD44EE552002 /* KometSignerCrypto.swift */,
+				AA11BB22CC33DD44EE552003 /* KometSignerState.swift */,
+				AA11BB22CC33DD44EE552004 /* KometSignerTransport.swift */,
+				AA11BB22CC33DD44EE552005 /* KometSignerBluetooth.swift */,
+				AA11BB22CC33DD44EE552006 /* KometSignerBridge.swift */,
+				AA11BB22CC33DD44EE552007 /* KometSignerNotifications.swift */,
+				AA11BB22CC33DD44EE552008 /* KometSignerBleScanner.swift */,
+			);
+			path = KometInstaller;
 			sourceTree = "<group>";
 		};
 		C4C44F130EEB07A77FD05026 /* Pods */ = {
@@ -594,6 +626,14 @@
 				AA11BB22CC33DD44EE550102 /* KometVideoNote.swift in Sources */,
 				AA11BB22CC33DD44EE550103 /* KometNotifications.swift in Sources */,
 				AA11BB22CC33DD44EE550105 /* KometClipboard.swift in Sources */,
+				AA11BB22CC33DD44EE552101 /* KometSignerKeychain.swift in Sources */,
+				AA11BB22CC33DD44EE552102 /* KometSignerCrypto.swift in Sources */,
+				AA11BB22CC33DD44EE552103 /* KometSignerState.swift in Sources */,
+				AA11BB22CC33DD44EE552104 /* KometSignerTransport.swift in Sources */,
+				AA11BB22CC33DD44EE552105 /* KometSignerBluetooth.swift in Sources */,
+				AA11BB22CC33DD44EE552106 /* KometSignerBridge.swift in Sources */,
+				AA11BB22CC33DD44EE552107 /* KometSignerNotifications.swift in Sources */,
+				AA11BB22CC33DD44EE552108 /* KometSignerBleScanner.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				BB80EDFFF111F138D3411790 /* KometShareStore.swift in Sources */,
 				08023DAB67DBB860F77BB775 /* KometShareBridge.swift in Sources */,

@@ -153,3 +153,20 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+string(TOLOWER "${FLUTTER_TARGET_PLATFORM} ${CMAKE_SYSTEM_PROCESSOR}" KOMET_IOS_SIGNER_PLATFORM)
+if(KOMET_IOS_SIGNER_PLATFORM MATCHES "arm64" OR KOMET_IOS_SIGNER_PLATFORM MATCHES "aarch64")
+  set(KOMET_IOS_SIGNER_ARCH arm64)
+else()
+  set(KOMET_IOS_SIGNER_ARCH x64)
+endif()
+set(KOMET_IOS_SIGNER_BIN
+  "${CMAKE_CURRENT_SOURCE_DIR}/../native/komet_ios_installer/bin/${KOMET_IOS_SIGNER_ARCH}/komet-ios-signer")
+if(EXISTS "${KOMET_IOS_SIGNER_BIN}")
+  install(PROGRAMS "${KOMET_IOS_SIGNER_BIN}"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}/komet_ios_installer"
+    COMPONENT Runtime)
+  message(STATUS "komet_ios_installer: bundling ${KOMET_IOS_SIGNER_BIN}")
+else()
+  message(STATUS "komet_ios_installer: no helper at ${KOMET_IOS_SIGNER_BIN}, iPhone signing disabled")
+endif()

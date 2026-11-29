@@ -11,6 +11,7 @@ import '../../core/config/app_stories.dart';
 import '../../core/config/app_swipe_back_desktop.dart';
 import '../../core/config/app_unchecked_links.dart';
 import '../../core/config/app_video_note_quality.dart';
+import '../../core/config/ios_custom_ipa.dart';
 import '../../core/config/komet_settings.dart';
 import '../../core/contacts/device_contacts_service.dart';
 import '../screens/digital_id/digital_id_web_screen.dart';
@@ -134,6 +135,19 @@ class DebugFeatureTogglesSection extends StatelessWidget {
               caption: 'Очистить куки и данные WebView',
               title: 'Сбросить Цифровой ID',
               onTap: () => _resetDigitalId(context),
+            ),
+          ],
+        ),
+        const DevGroupLabel('iOS'),
+        DevGroup(
+          children: [
+            DevToggleRow(
+              title: 'Локальный IPA',
+              description: (value) => value
+                  ? 'В установщике iOS появится установка из IPA-файла'
+                  : 'Установка только из релиза Komet',
+              valueListenable: IosCustomIpa.current,
+              onChanged: IosCustomIpa.save,
             ),
           ],
         ),

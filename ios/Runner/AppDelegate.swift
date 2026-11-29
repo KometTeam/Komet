@@ -29,6 +29,9 @@ final class KometStreamHandler: NSObject, FlutterStreamHandler {
   private var streamHandlers: [KometStreamHandler] = []
   private var videoNote: KometVideoNote?
   private let shareBridge = KometShareBridge()
+#if !KOMET_APPSTORE
+  private let signerBridge = KometSignerBridge()
+#endif
 
   override func application(
     _ application: UIApplication,
@@ -52,7 +55,21 @@ final class KometStreamHandler: NSObject, FlutterStreamHandler {
     registerScreen(messenger)
     registerShare(messenger)
     registerClipboard(messenger)
+#if !KOMET_APPSTORE
+    registerSigner(messenger)
+#endif
   }
+
+#if !KOMET_APPSTORE
+  private func registerSigner(_ messenger: FlutterBinaryMessenger) {
+    method(KometSignerBridge.methodChannel, messenger) { [weak self] call, result in
+      self?.signerBridge.handle(call, result: result)
+    }
+    events(KometSignerBridge.eventChannel, messenger) { [weak self] sink in
+      self?.signerBridge.attach(sink)
+    }
+  }
+#endif
 
   private func method(_ name: String, _ messenger: FlutterBinaryMessenger,
                       _ handler: @escaping FlutterMethodCallHandler) {

@@ -9,12 +9,16 @@ on:
     paths:
       - 'lib/**'
       - 'windows/**'
+      - 'native/komet_ios_installer/**'
+      - 'tool/build_ios_signer.sh'
       - 'pubspec.yaml'
       - '.github/workflows/build-windows.yml'
   pull_request:
     paths:
       - 'lib/**'
       - 'windows/**'
+      - 'native/komet_ios_installer/**'
+      - 'tool/build_ios_signer.sh'
       - 'pubspec.yaml'
       - '.github/workflows/build-windows.yml'
 
@@ -41,6 +45,12 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           targets: x86_64-pc-windows-msvc
+
+      - name: Build iOS signing helper
+        shell: bash
+        run: |
+          sed -i 's/\r$//' tool/build_ios_signer.sh
+          bash tool/build_ios_signer.sh
 
       - name: Get dependencies
         run: flutter pub get

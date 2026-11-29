@@ -119,6 +119,11 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           targets: x86_64-pc-windows-msvc
+      - name: Build iOS signing helper
+        shell: bash
+        run: |
+          sed -i 's/\r$//' tool/build_ios_signer.sh
+          bash tool/build_ios_signer.sh
       - name: Get dependencies
         run: flutter pub get
       - name: Build Windows
@@ -155,6 +160,8 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           targets: x86_64-unknown-linux-gnu
+      - name: Build iOS signing helper
+        run: bash tool/build_ios_signer.sh
       - name: Get dependencies
         run: flutter pub get
       - name: Build Linux
@@ -186,6 +193,8 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Build iOS signing helper
+        run: bash tool/build_ios_signer.sh
       - name: Get dependencies
         run: flutter pub get
       - name: Fix opus/ogg libs for macOS

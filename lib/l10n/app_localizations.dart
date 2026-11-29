@@ -13345,6 +13345,810 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t show the stories'**
   String get storyShowFailed;
+
+  /// No description provided for @iosInstallerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install on iPhone or iPad'**
+  String get iosInstallerTitle;
+
+  /// No description provided for @iosInstallerDesktopOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The iOS installer is available on desktop only'**
+  String get iosInstallerDesktopOnly;
+
+  /// No description provided for @iosInstallerReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The signing helper is ready'**
+  String get iosInstallerReady;
+
+  /// No description provided for @iosInstallerHelperMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The signing helper is not bundled with this build'**
+  String get iosInstallerHelperMissing;
+
+  /// No description provided for @iosInstallerHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing helper'**
+  String get iosInstallerHelper;
+
+  /// No description provided for @iosInstallerAppleId.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple ID'**
+  String get iosInstallerAppleId;
+
+  /// No description provided for @iosInstallerEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple ID email'**
+  String get iosInstallerEmail;
+
+  /// No description provided for @iosInstallerPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get iosInstallerPassword;
+
+  /// No description provided for @iosInstallerPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Used for this sign-in only and never stored'**
+  String get iosInstallerPasswordHint;
+
+  /// No description provided for @iosInstallerSignInAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get iosInstallerSignInAction;
+
+  /// No description provided for @iosInstallerSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in to Apple'**
+  String get iosInstallerSignedIn;
+
+  /// No description provided for @iosInstallerSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out'**
+  String get iosInstallerSignedOut;
+
+  /// No description provided for @iosInstallerSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get iosInstallerSignOut;
+
+  /// No description provided for @iosInstallerSignedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in as {email}'**
+  String iosInstallerSignedInAs(String email);
+
+  /// No description provided for @iosInstallerNoSession.
+  ///
+  /// In en, this message translates to:
+  /// **'No Apple ID session'**
+  String get iosInstallerNoSession;
+
+  /// No description provided for @iosInstallerSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple ID session until'**
+  String get iosInstallerSession;
+
+  /// No description provided for @iosInstallerCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate'**
+  String get iosInstallerCertificate;
+
+  /// No description provided for @iosInstallerRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Release'**
+  String get iosInstallerRelease;
+
+  /// No description provided for @iosInstallerDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get iosInstallerDevices;
+
+  /// No description provided for @iosInstallerNoDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect an iPhone or iPad by USB or Wi-Fi'**
+  String get iosInstallerNoDevices;
+
+  /// No description provided for @iosInstallerUsb.
+  ///
+  /// In en, this message translates to:
+  /// **'USB'**
+  String get iosInstallerUsb;
+
+  /// No description provided for @iosInstallerWifi.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi'**
+  String get iosInstallerWifi;
+
+  /// No description provided for @iosInstallerExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'expires {date}'**
+  String iosInstallerExpires(String date);
+
+  /// No description provided for @iosInstallerInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Komet'**
+  String get iosInstallerInstall;
+
+  /// No description provided for @iosInstallerRefreshProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh provisioning profile'**
+  String get iosInstallerRefreshProfile;
+
+  /// No description provided for @iosInstallerProfileRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Provisioning profile refreshed'**
+  String get iosInstallerProfileRefreshed;
+
+  /// No description provided for @iosInstallerState.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing state'**
+  String get iosInstallerState;
+
+  /// No description provided for @iosInstallerOperation.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation'**
+  String get iosInstallerOperation;
+
+  /// No description provided for @iosInstallerRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Working…'**
+  String get iosInstallerRunning;
+
+  /// No description provided for @iosInstallerCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Komet is installed'**
+  String get iosInstallerCompleted;
+
+  /// No description provided for @iosInstallerFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing failed'**
+  String get iosInstallerFailed;
+
+  /// No description provided for @iosInstallerCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get iosInstallerCancelled;
+
+  /// No description provided for @iosInstallerCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get iosInstallerCancel;
+
+  /// No description provided for @iosInstallerRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Last failure'**
+  String get iosInstallerRetry;
+
+  /// No description provided for @iosInstallerTwoFactor.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-factor code'**
+  String get iosInstallerTwoFactor;
+
+  /// No description provided for @iosInstallerTwoFactorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code Apple sent to your devices'**
+  String get iosInstallerTwoFactorHint;
+
+  /// No description provided for @iosInstallerTwoFactorRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple asks for a two-factor code'**
+  String get iosInstallerTwoFactorRequested;
+
+  /// No description provided for @iosInstallerSubmitCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get iosInstallerSubmitCode;
+
+  /// No description provided for @iosInstallerSendSms.
+  ///
+  /// In en, this message translates to:
+  /// **'Send SMS'**
+  String get iosInstallerSendSms;
+
+  /// No description provided for @iosInstallerResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Resend code'**
+  String get iosInstallerResend;
+
+  /// No description provided for @iosInstallerNoCertSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no free certificate slot'**
+  String get iosInstallerNoCertSlot;
+
+  /// No description provided for @iosInstallerRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke selected'**
+  String get iosInstallerRevoke;
+
+  /// No description provided for @iosInstallerAutomation.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic updates'**
+  String get iosInstallerAutomation;
+
+  /// No description provided for @iosInstallerAutomationEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Komet automatically'**
+  String get iosInstallerAutomationEnabled;
+
+  /// No description provided for @iosInstallerAutomationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh signing state and install new releases on schedule'**
+  String get iosInstallerAutomationHint;
+
+  /// No description provided for @iosInstallerInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Check interval, hours'**
+  String get iosInstallerInterval;
+
+  /// No description provided for @iosInstallerLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh before expiry, hours'**
+  String get iosInstallerLead;
+
+  /// No description provided for @iosInstallerNextRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Next check: {date}'**
+  String iosInstallerNextRun(String date);
+
+  /// No description provided for @iosInstallerDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get iosInstallerDiagnostics;
+
+  /// No description provided for @iosInstallerPairingCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing code: {code}'**
+  String iosInstallerPairingCode(String code);
+
+  /// No description provided for @iosInstallerPairingRegenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'New code'**
+  String get iosInstallerPairingRegenerate;
+
+  /// No description provided for @iosInstallerPairingCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing code copied'**
+  String get iosInstallerPairingCopied;
+
+  /// No description provided for @iosInstallerCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get iosInstallerCopy;
+
+  /// No description provided for @iosInstallerCheckUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for release'**
+  String get iosInstallerCheckUpdate;
+
+  /// No description provided for @iosInstallerClearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear installation cache'**
+  String get iosInstallerClearCache;
+
+  /// No description provided for @iosInstallerCacheCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'IPA cache cleared'**
+  String get iosInstallerCacheCleared;
+
+  /// No description provided for @iosInstallerRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get iosInstallerRefresh;
+
+  /// No description provided for @iosSignerConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to the computer'**
+  String get iosSignerConnected;
+
+  /// No description provided for @iosSignerComputer.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer'**
+  String get iosSignerComputer;
+
+  /// No description provided for @iosSignerHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Computer address'**
+  String get iosSignerHost;
+
+  /// No description provided for @iosSignerPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get iosSignerPort;
+
+  /// No description provided for @iosSignerPairingCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing code'**
+  String get iosSignerPairingCode;
+
+  /// No description provided for @iosSignerConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get iosSignerConnect;
+
+  /// No description provided for @iosSignerDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get iosSignerDisconnect;
+
+  /// No description provided for @iosSignerSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync signing state'**
+  String get iosSignerSync;
+
+  /// No description provided for @iosSignerInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth invitation'**
+  String get iosSignerInvite;
+
+  /// No description provided for @iosSignerInviteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Let a nearby computer find this iPhone or iPad'**
+  String get iosSignerInviteHint;
+
+  /// No description provided for @iosSignerUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Komet from the computer'**
+  String get iosSignerUpdate;
+
+  /// No description provided for @iosSignerNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected to a computer'**
+  String get iosSignerNotConnected;
+
+  /// No description provided for @iosSignerConnectedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {name}'**
+  String iosSignerConnectedTo(String name);
+
+  /// No description provided for @iosSignerStateSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing state updated'**
+  String get iosSignerStateSynced;
+
+  /// No description provided for @iosSignerCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-factor code'**
+  String get iosSignerCode;
+
+  /// No description provided for @iosSignerBadPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid port'**
+  String get iosSignerBadPort;
+
+  /// No description provided for @iosSignerRefreshProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh the provisioning profile'**
+  String get iosSignerRefreshProfile;
+
+  /// No description provided for @iosInstallerAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get iosInstallerAddress;
+
+  /// No description provided for @iosSignerDiscover.
+  ///
+  /// In en, this message translates to:
+  /// **'Find computer'**
+  String get iosSignerDiscover;
+
+  /// No description provided for @iosInstallerCopyDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy diagnostics'**
+  String get iosInstallerCopyDiagnostics;
+
+  /// No description provided for @iosInstallerDiagnosticsCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics copied'**
+  String get iosInstallerDiagnosticsCopied;
+
+  /// No description provided for @iosInstallerRequirements.
+  ///
+  /// In en, this message translates to:
+  /// **'Requirements'**
+  String get iosInstallerRequirements;
+
+  /// No description provided for @iosInstallerRequirementDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect the iPhone or iPad by cable, unlock it and tap Trust (or pair it over Wi-Fi first)'**
+  String get iosInstallerRequirementDevice;
+
+  /// No description provided for @iosInstallerRequirementAppleId.
+  ///
+  /// In en, this message translates to:
+  /// **'A regular Apple ID works; a paid Apple Developer Program is not required'**
+  String get iosInstallerRequirementAppleId;
+
+  /// No description provided for @iosInstallerErrorUsbmuxd.
+  ///
+  /// In en, this message translates to:
+  /// **'usbmuxd is not running. Install and start usbmuxd, then reconnect the device.'**
+  String get iosInstallerErrorUsbmuxd;
+
+  /// No description provided for @iosInstallerErrorDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'The iPhone or iPad is not connected or has not trusted this computer.'**
+  String get iosInstallerErrorDevice;
+
+  /// No description provided for @iosInstallerErrorAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with your Apple ID.'**
+  String get iosInstallerErrorAuth;
+
+  /// No description provided for @iosInstallerErrorSession.
+  ///
+  /// In en, this message translates to:
+  /// **'The Apple ID session has expired. Sign in again.'**
+  String get iosInstallerErrorSession;
+
+  /// No description provided for @iosInstallerErrorIpa.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not get the Komet IPA for signing.'**
+  String get iosInstallerErrorIpa;
+
+  /// No description provided for @iosInstallerErrorHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'The signing helper is missing or could not start.'**
+  String get iosInstallerErrorHelper;
+
+  /// No description provided for @iosInstallerErrorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The signing helper stopped responding.'**
+  String get iosInstallerErrorTimeout;
+
+  /// No description provided for @iosInstallerErrorCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation cancelled.'**
+  String get iosInstallerErrorCancelled;
+
+  /// No description provided for @iosInstallerErrorCert.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no free certificate slot. Revoke an old certificate or request a new one.'**
+  String get iosInstallerErrorCert;
+
+  /// No description provided for @iosInstallerErrorBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Another signing operation is running.'**
+  String get iosInstallerErrorBusy;
+
+  /// No description provided for @iosInstallerErrorGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing failed.'**
+  String get iosInstallerErrorGeneric;
+
+  /// No description provided for @iosInstallerRequirementNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'For wireless installation, the computer and the iPhone or iPad must be on the same network'**
+  String get iosInstallerRequirementNetwork;
+
+  /// No description provided for @iosInstallerHelperReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get iosInstallerHelperReady;
+
+  /// No description provided for @iosInstallerCustomIpa.
+  ///
+  /// In en, this message translates to:
+  /// **'Install from IPA file'**
+  String get iosInstallerCustomIpa;
+
+  /// No description provided for @iosInstallerCustomIpaHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a Komet IPA from disk instead of the GitHub release'**
+  String get iosInstallerCustomIpaHint;
+
+  /// No description provided for @iosInstallerRequirementsLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Requirements for Linux'**
+  String get iosInstallerRequirementsLinux;
+
+  /// No description provided for @iosInstallerRequirementsWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Requirements for Windows'**
+  String get iosInstallerRequirementsWindows;
+
+  /// No description provided for @iosInstallerRequirementsMacos.
+  ///
+  /// In en, this message translates to:
+  /// **'Requirements for macOS'**
+  String get iosInstallerRequirementsMacos;
+
+  /// No description provided for @iosInstallerRequirementUsbmuxd.
+  ///
+  /// In en, this message translates to:
+  /// **'The usbmuxd service must be installed and running'**
+  String get iosInstallerRequirementUsbmuxd;
+
+  /// No description provided for @iosInstallerRequirementWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Apple Devices or iTunes so the Apple Mobile Device driver is available'**
+  String get iosInstallerRequirementWindows;
+
+  /// No description provided for @iosSignerNewCertificate.
+  ///
+  /// In en, this message translates to:
+  /// **'New certificate'**
+  String get iosSignerNewCertificate;
+
+  /// No description provided for @iosSignerRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get iosSignerRevoke;
+
+  /// No description provided for @iosInstallerCustomIpaUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This signing helper does not support local IPA files'**
+  String get iosInstallerCustomIpaUnavailable;
+
+  /// No description provided for @iosStageSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple ID session'**
+  String get iosStageSession;
+
+  /// No description provided for @iosStageSignin.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in to Apple'**
+  String get iosStageSignin;
+
+  /// No description provided for @iosStageSignedin.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get iosStageSignedin;
+
+  /// No description provided for @iosStageRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Registering device and App ID'**
+  String get iosStageRegister;
+
+  /// No description provided for @iosStageRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoking old certificate'**
+  String get iosStageRevoke;
+
+  /// No description provided for @iosStageCert.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate'**
+  String get iosStageCert;
+
+  /// No description provided for @iosStageAppid.
+  ///
+  /// In en, this message translates to:
+  /// **'App ID'**
+  String get iosStageAppid;
+
+  /// No description provided for @iosStageProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Provisioning profile'**
+  String get iosStageProfile;
+
+  /// No description provided for @iosStageInstallProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing profile'**
+  String get iosStageInstallProfile;
+
+  /// No description provided for @iosStageCached.
+  ///
+  /// In en, this message translates to:
+  /// **'Using cached IPA'**
+  String get iosStageCached;
+
+  /// No description provided for @iosStageDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading Komet'**
+  String get iosStageDownload;
+
+  /// No description provided for @iosStageSign.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing Komet'**
+  String get iosStageSign;
+
+  /// No description provided for @iosStageInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing'**
+  String get iosStageInstall;
+
+  /// No description provided for @iosInstallerInstalledUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Komet is installed until {date}'**
+  String iosInstallerInstalledUntil(Object date);
+
+  /// No description provided for @iosSignerSignOutKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out, keep certificate'**
+  String get iosSignerSignOutKeep;
+
+  /// No description provided for @iosSignerSignOutForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out and forget certificate'**
+  String get iosSignerSignOutForget;
+
+  /// No description provided for @iosInstallerBluetoothScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a nearby iPhone or iPad'**
+  String get iosInstallerBluetoothScan;
+
+  /// No description provided for @iosInstallerBluetoothHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on the Bluetooth invitation in Komet on the device'**
+  String get iosInstallerBluetoothHint;
+
+  /// No description provided for @iosInstallerAutomationForeground.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic updates run while Komet is open'**
+  String get iosInstallerAutomationForeground;
+
+  /// No description provided for @iosAutomationConsentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recommended'**
+  String get iosAutomationConsentTitle;
+
+  /// No description provided for @iosAutomationConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Komet will sign in to Apple with your Apple ID and request development certificates and provisioning profiles. Apple may reject the sign-in, temporarily lock the account, or prevent it from signing apps. Use a dedicated Apple ID.'**
+  String get iosAutomationConsentBody;
+
+  /// No description provided for @iosAutomationConsentEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get iosAutomationConsentEnable;
+
+  /// No description provided for @iosInstallerBluetoothInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth invitation'**
+  String get iosInstallerBluetoothInvite;
+
+  /// No description provided for @iosInstallerBluetoothInviteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Let a nearby iPhone or iPad find this computer'**
+  String get iosInstallerBluetoothInviteHint;
+
+  /// No description provided for @iosSignerBleScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Find computer over Bluetooth'**
+  String get iosSignerBleScan;
+
+  /// No description provided for @iosSignerBleFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearby — enter its address and pairing code'**
+  String get iosSignerBleFound;
+
+  /// No description provided for @iosInstallerBluetooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth'**
+  String get iosInstallerBluetooth;
+
+  /// No description provided for @iosInstallerDevelopment.
+  ///
+  /// In en, this message translates to:
+  /// **'For development'**
+  String get iosInstallerDevelopment;
+
+  /// No description provided for @iosInstallerSendToDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to trusted devices'**
+  String get iosInstallerSendToDevices;
+
+  /// No description provided for @iosInstallerApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps'**
+  String get iosInstallerApps;
 }
 
 class _AppLocalizationsDelegate

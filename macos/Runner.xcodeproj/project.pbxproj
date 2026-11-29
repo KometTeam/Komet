@@ -245,6 +245,7 @@
 				3399D490228B24CF009A79C7 /* ShellScript */,
 				AAC6FCD26EB13D7261C78A3C /* [CP] Embed Pods Frameworks */,
 				BF4E11513C18E180EA08A66C /* [CP] Copy Pods Resources */,
+				A1B2C3D4E5F60718293A4B5C /* Bundle iOS Signer */,
 			);
 			buildRules = (
 			);
@@ -442,6 +443,25 @@
 			shellPath = /bin/sh;
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
+		};
+		A1B2C3D4E5F60718293A4B5C /* Bundle iOS Signer */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Bundle iOS Signer";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "SIGNER_ARCH=${NATIVE_ARCH_ACTUAL:-$(uname -m)}\ncase \"$SIGNER_ARCH\" in\n  arm64|aarch64) SIGNER_ARCH=arm64 ;;\n  *) SIGNER_ARCH=x64 ;;\nesac\nSIGNER_SRC=\"${SRCROOT}/../native/komet_ios_installer/bin/${SIGNER_ARCH}/komet-ios-signer\"\nif [ -f \"$SIGNER_SRC\" ]; then\n  SIGNER_DST=\"${TARGET_BUILD_DIR}/${CONTENTS_FOLDER_PATH}/lib/komet_ios_installer\"\n  mkdir -p \"$SIGNER_DST\"\n  cp -f \"$SIGNER_SRC\" \"$SIGNER_DST/komet-ios-signer\"\n  if [ -n \"${EXPANDED_CODE_SIGN_IDENTITY:-}\" ]; then\n    /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" \"$SIGNER_DST/komet-ios-signer\"\n  fi\n  echo \"komet_ios_installer: bundled ${SIGNER_DST}/komet-ios-signer\"\nelse\n  echo \"komet_ios_installer: no helper at $SIGNER_SRC, iPhone signing disabled\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

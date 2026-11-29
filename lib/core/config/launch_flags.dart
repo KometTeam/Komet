@@ -28,6 +28,9 @@ abstract final class LaunchFlags {
     'KOMET_UPDATE_BASE_URL',
     defaultValue: 'https://cdn.komet.pw',
   );
+  static const String iosReleaseUrl = String.fromEnvironment(
+    'KOMET_IOS_RELEASE_URL',
+  );
   static const String reviewPhone = String.fromEnvironment(
     'KOMET_REVIEW_PHONE',
   );

@@ -12,9 +12,11 @@ import '../../../core/cache/self_presence.dart';
 import '../../../core/config/build_profile.dart';
 import '../../../core/config/app_colors.dart';
 import '../../../core/config/komet_settings.dart';
+import '../../../core/config/ios_release.dart';
 import '../../../core/config/legal_links.dart';
 import '../../../core/config/app_show_extra_info.dart';
 import '../../../core/storage/app_database.dart';
+import '../../../core/utils/desktop_platform.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/utils/link_opener.dart';
 import '../../../core/utils/logger.dart';
@@ -23,6 +25,10 @@ import '../../../l10n/app_localizations.dart';
 import '../../../main.dart';
 import '../../../backend/modules/contacts.dart';
 import '../../widgets/animated_slash_icon.dart';
+import 'ios_installer_screen_stub.dart'
+    if (dart.library.io) 'ios_installer_screen.dart';
+import 'ios_signer_screen_stub.dart'
+    if (dart.library.io) 'ios_signer_screen.dart';
 import 'media_devices_screen.dart';
 import 'storage_screen.dart';
 import '../../widgets/spotlight.dart';
@@ -790,6 +796,33 @@ class _SettingsTabState extends State<SettingsTab>
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) => const StorageScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                        if (!BuildProfile.isAppStoreBuild && isDesktopPlatform)
+                          _SettingsItem(
+                            icon: Symbols.phone_iphone,
+                            label: l10n.iosInstallerTitle,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      const IosInstallerScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                        if (!BuildProfile.isAppStoreBuild && IosRelease.isIOS)
+                          _SettingsItem(
+                            icon: Symbols.phone_iphone,
+                            label: l10n.iosInstallerTitle,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const IosSignerScreen(),
                                 ),
                               );
                             },

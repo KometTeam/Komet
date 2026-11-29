@@ -100,6 +100,21 @@ jobs:
           done
           /usr/libexec/PlistBuddy -c "Print $SCHEMES" "$PLIST"
 
+      - name: Strip sideloading metadata
+        run: |
+          PLIST=ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Delete :NSLocalNetworkUsageDescription" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Delete :NSBonjourServices" "$PLIST" || true
+          COUNT=$(/usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$PLIST" | grep -c '^ ')
+          for ((i = COUNT - 1; i >= 0; i--)); do
+            if [ "$(/usr/libexec/PlistBuddy -c "Print :UIBackgroundModes:$i" "$PLIST")" = "bluetooth-peripheral" ]; then
+              /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes:$i" "$PLIST"
+            fi
+          done
+
+      - name: Exclude sideloading sources
+        run: python3 tool/mark_appstore_build.py
+
       - name: Build App Store variant (no codesign)
         env:
           KOMET_APPSTORE_BUILD: 'true'
@@ -115,6 +130,26 @@ jobs:
             tail -n 180 ios-build.log
             exit 1
           }
+
+      - name: Verify App Store isolation
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          PLIST="$APP/Info.plist"
+          if find "$APP" \( -iname '*komet-ios-signer*' -o -iname '*komet_ios_installer*' \) | grep -q .; then
+            echo "The App Store build contains the iOS signing helper"; exit 1
+          fi
+          if strings "$APP/Runner" | grep -q 'KometSigner'; then
+            echo "The App Store build contains the iOS signer Swift code"; exit 1
+          fi
+          if /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" "$PLIST" >/dev/null 2>&1; then
+            echo "NSLocalNetworkUsageDescription must not be in the App Store build"; exit 1
+          fi
+          if /usr/libexec/PlistBuddy -c "Print :NSBonjourServices" "$PLIST" >/dev/null 2>&1; then
+            echo "NSBonjourServices must not be in the App Store build"; exit 1
+          fi
+          if /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$PLIST" | grep -q bluetooth-peripheral; then
+            echo "bluetooth-peripheral background mode must not be in the App Store build"; exit 1
+          fi
 
       - name: Upload build diagnostics
         if: failure()
