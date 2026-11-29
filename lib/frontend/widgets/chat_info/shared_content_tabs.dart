@@ -158,7 +158,7 @@ class _MenuAction {
 
 Future<void> _showItemMenu(BuildContext context, List<_MenuAction> actions) {
   final cs = Theme.of(context).colorScheme;
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     backgroundColor: cs.surfaceContainerHigh,
     shape: kSheetShape,

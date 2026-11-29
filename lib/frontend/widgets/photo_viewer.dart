@@ -1077,6 +1077,8 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen>
               _step(_leftStep),
           const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
               _step(-_leftStep),
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(context).maybePop(),
         },
         child: Focus(
           autofocus: true,

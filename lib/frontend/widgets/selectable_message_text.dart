@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -35,6 +36,20 @@ bool _isGlyphOnly(String text) {
   return true;
 }
 
+enum MessageTextSelectionGranularity { character, word, paragraph }
+
+class SelectableTextHitArea extends SingleChildRenderObjectWidget {
+  const SelectableTextHitArea({super.key, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderSelectableTextHitArea();
+}
+
+class RenderSelectableTextHitArea extends RenderProxyBox {
+  RenderSelectableTextHitArea();
+}
+
 class _ParaSlice {
   final RenderParagraph rp;
   final int start;
@@ -58,9 +73,30 @@ class _ParaSlice {
   }
 }
 
+class MessageTextSelectionController {
+  _SelectableMessageTextState? _state;
+
+  bool get isActive => _state != null;
+
+  void copy() => _state?._copy();
+
+  void selectAll() => _state?._selectAll();
+
+  void _attach(_SelectableMessageTextState state) => _state = state;
+
+  void _detach(_SelectableMessageTextState state) {
+    if (identical(_state, state)) _state = null;
+  }
+}
+
 class SelectableMessageText extends StatefulWidget {
   final Widget child;
   final Offset initialGlobalPosition;
+  final MessageTextSelectionGranularity granularity;
+  final bool showHandles;
+  final bool suppressed;
+  final bool Function(Offset globalPosition)? shouldExitAt;
+  final MessageTextSelectionController? controller;
   final VoidCallback onExit;
   final ValueListenable<Offset?>? dragPosition;
 
@@ -68,6 +104,11 @@ class SelectableMessageText extends StatefulWidget {
     super.key,
     required this.child,
     required this.initialGlobalPosition,
+    this.granularity = MessageTextSelectionGranularity.word,
+    this.showHandles = true,
+    this.suppressed = false,
+    this.shouldExitAt,
+    this.controller,
     required this.onExit,
     this.dragPosition,
   });
@@ -94,6 +135,7 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
   TextSelection _selection = const TextSelection.collapsed(offset: 0);
   bool _dragging = false;
   bool _exiting = false;
+  DateTime? _tapGraceUntil;
   double? _dragStartGlobalY;
   double _dragAnchorY = 0;
   double _dragLineHeight = 0;
@@ -198,6 +240,7 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
       vsync: this,
       duration: const Duration(milliseconds: 260),
     )..addListener(() => _overlay?.markNeedsBuild());
+    widget.controller?._attach(this);
     widget.dragPosition?.addListener(_onDragPosition);
     WidgetsBinding.instance.addPostFrameCallback((_) => _init(4));
   }
@@ -205,6 +248,19 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
   @override
   void didUpdateWidget(SelectableMessageText oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller?._detach(this);
+      widget.controller?._attach(this);
+    }
+    if (oldWidget.suppressed != widget.suppressed) {
+      if (widget.suppressed) {
+        _overlay?.remove();
+        _overlay = null;
+      } else if (_hasSelection) {
+        _ensureOverlay();
+        _toolbarVisible.value = true;
+      }
+    }
     if (oldWidget.dragPosition == widget.dragPosition) return;
     oldWidget.dragPosition?.removeListener(_onDragPosition);
     widget.dragPosition?.addListener(_onDragPosition);
@@ -214,6 +270,11 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
     if (!mounted) return;
     final pos = widget.dragPosition?.value;
     if (pos == null) {
+      if (!_hasSelection &&
+          widget.granularity == MessageTextSelectionGranularity.character) {
+        _requestExit();
+        return;
+      }
       if (_anchor != null) _toolbarVisible.value = true;
       return;
     }
@@ -247,6 +308,7 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
   @override
   void dispose() {
     _settle?.cancel();
+    widget.controller?._detach(this);
     widget.dragPosition?.removeListener(_onDragPosition);
     _scrollPosition?.removeListener(_onScroll);
     _entrance.dispose();
@@ -266,11 +328,62 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
       }
       return;
     }
-    _selectWordAt(widget.initialGlobalPosition);
-    _anchor = _selection;
+    switch (widget.granularity) {
+      case MessageTextSelectionGranularity.word:
+        _selectWordAt(widget.initialGlobalPosition);
+        _anchor = _selection;
+      case MessageTextSelectionGranularity.paragraph:
+        _selectParagraphAt(widget.initialGlobalPosition);
+        _anchor = _selection;
+      case MessageTextSelectionGranularity.character:
+        _selectCharacterAt(widget.initialGlobalPosition);
+        _anchor = TextSelection.collapsed(
+          offset: _offsetAt(widget.initialGlobalPosition) ?? 0,
+        );
+    }
+    if (!_hasSelection &&
+        (widget.granularity != MessageTextSelectionGranularity.character ||
+            widget.dragPosition?.value == null)) {
+      _requestExit();
+      return;
+    }
+    if (widget.granularity != MessageTextSelectionGranularity.character) {
+      _tapGraceUntil = DateTime.now().add(const Duration(milliseconds: 700));
+    }
     Haptics.selection();
     _ensureOverlay();
     _toolbarVisible.value = true;
+  }
+
+  bool get _hasSelection => _selection.isValid && !_selection.isCollapsed;
+
+  void _selectCharacterAt(Offset globalPos) {
+    final start = _offsetAt(globalPos) ?? 0;
+    final drag = widget.dragPosition?.value;
+    final end = drag == null ? start : (_offsetAt(drag) ?? start);
+    _applySelection(_normalize(start, end), animate: true);
+  }
+
+  void _selectParagraphAt(Offset globalPos) {
+    final text = _joined;
+    final offset = _offsetAt(globalPos);
+    if (text.isEmpty || offset == null) {
+      _applySelection(_normalize(0, text.length), animate: true);
+      return;
+    }
+    var start = offset.clamp(0, text.length).toInt();
+    var end = start;
+    while (start > 0 && text.codeUnitAt(start - 1) != 0x0A) {
+      start--;
+    }
+    while (end < text.length && text.codeUnitAt(end) != 0x0A) {
+      end++;
+    }
+    if (end == start) {
+      _applySelection(_normalize(0, text.length), animate: true);
+      return;
+    }
+    _applySelection(_normalize(start, end), animate: true);
   }
 
   void _ensureOverlay() {
@@ -324,6 +437,18 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
     } else {
       _applySelection(_normalize(range.start, range.end), animate: true);
     }
+  }
+
+  void _onBackgroundPointerDown(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.mouse &&
+        event.kind != PointerDeviceKind.trackpad) {
+      return;
+    }
+    final grace = _tapGraceUntil;
+    if (grace != null && DateTime.now().isBefore(grace)) return;
+    final test = widget.shouldExitAt;
+    if (test != null && !test(event.position)) return;
+    _requestExit();
   }
 
   void _onBackgroundTap(Offset globalPos) {
@@ -425,26 +550,30 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
     final cs = Theme.of(ctx).colorScheme;
     final rects = _localBoxes(_selection);
 
-    final children = <Widget>[
-      Positioned.fill(
-        child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onTapUp: (d) => _onBackgroundTap(d.globalPosition),
-        ),
-      ),
-    ];
+    final Widget background = widget.showHandles
+        ? GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTapUp: (d) => _onBackgroundTap(d.globalPosition),
+          )
+        : Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _onBackgroundPointerDown,
+          );
+    final children = <Widget>[Positioned.fill(child: background)];
 
     if (rects.isNotEmpty) {
       final first = rects.first;
       final last = rects.last;
 
-      children.add(
-        _handle(cs, Offset(first.left, first.bottom), isStart: true),
-      );
-      children.add(
-        _handle(cs, Offset(last.right, last.bottom), isStart: false),
-      );
-      children.add(_toolbar(ctx, first, last));
+      if (widget.showHandles) {
+        children.add(
+          _handle(cs, Offset(first.left, first.bottom), isStart: true),
+        );
+        children.add(
+          _handle(cs, Offset(last.right, last.bottom), isStart: false),
+        );
+        children.add(_toolbar(ctx, first, last));
+      }
     }
 
     return Stack(children: children);
@@ -582,6 +711,7 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
           rootKey: _textKey,
           slices: _slices,
           selection: _selection,
+          visible: !widget.suppressed,
           animation: _entrance,
           fill: cs.primary.withValues(alpha: 0.28),
           stem: cs.primary,
@@ -596,6 +726,7 @@ class _HighlightPainter extends CustomPainter {
   final GlobalKey rootKey;
   final List<_ParaSlice> slices;
   final TextSelection selection;
+  final bool visible;
   final Animation<double> animation;
   final Color fill;
   final Color stem;
@@ -604,6 +735,7 @@ class _HighlightPainter extends CustomPainter {
     required this.rootKey,
     required this.slices,
     required this.selection,
+    required this.visible,
     required this.animation,
     required this.fill,
     required this.stem,
@@ -611,7 +743,7 @@ class _HighlightPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (!selection.isValid || selection.isCollapsed) return;
+    if (!visible || !selection.isValid || selection.isCollapsed) return;
     final root = rootKey.currentContext?.findRenderObject();
     if (root is! RenderBox || !root.attached || !root.hasSize) return;
     final rootOrigin = root.localToGlobal(Offset.zero);
@@ -666,6 +798,7 @@ class _HighlightPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HighlightPainter old) =>
+      old.visible != visible ||
       old.selection != selection ||
       old.slices.length != slices.length ||
       old.fill != fill ||

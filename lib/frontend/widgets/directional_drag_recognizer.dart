@@ -106,8 +106,10 @@ class DirectionalDragRecognizer extends HorizontalDragGestureRecognizer {
 }
 
 class RightwardDragRecognizer extends DirectionalDragRecognizer {
-  RightwardDragRecognizer({super.debugOwner})
-    : super(direction: 1, minAcceptVelocity: 700);
+  RightwardDragRecognizer({
+    super.debugOwner,
+    super.minAcceptVelocity = 700,
+  }) : super(direction: 1);
 }
 
 class LeftwardDragRecognizer extends DirectionalDragRecognizer {

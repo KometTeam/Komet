@@ -5,21 +5,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../l10n/app_localizations.dart';
 import '../../main.dart' show animojiModule;
 import '../../models/animoji.dart';
+import 'horizontal_wheel_scroll.dart';
 import 'lottie_image.dart';
 import 'small_spinner.dart';
-
-class _DragScrollBehavior extends MaterialScrollBehavior {
-  const _DragScrollBehavior();
-
-  @override
-  Set<PointerDeviceKind> get dragDevices => const {
-    PointerDeviceKind.touch,
-    PointerDeviceKind.mouse,
-    PointerDeviceKind.trackpad,
-    PointerDeviceKind.stylus,
-    PointerDeviceKind.invertedStylus,
-  };
-}
 
 class _EmojiSection {
   final String title;
@@ -47,6 +35,7 @@ class _EmojiPanelState extends State<EmojiPanel> {
   static const double _headerHeight = 30;
 
   final ScrollController _scroll = ScrollController();
+  final ScrollController _tabScroll = ScrollController();
   final ValueNotifier<bool> _scrolling = ValueNotifier(false);
   bool _loading = true;
   Object? _error;
@@ -66,6 +55,7 @@ class _EmojiPanelState extends State<EmojiPanel> {
   void dispose() {
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
+    _tabScroll.dispose();
     _scrolling.dispose();
     super.dispose();
   }
@@ -157,9 +147,7 @@ class _EmojiPanelState extends State<EmojiPanel> {
       );
     }
 
-    return ScrollConfiguration(
-      behavior: const _DragScrollBehavior(),
-      child: LayoutBuilder(
+    return LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
           final columns = (width / 44).floor().clamp(6, 10);
@@ -190,14 +178,20 @@ class _EmojiPanelState extends State<EmojiPanel> {
             ],
           );
         },
-      ),
-    );
+      );
+  }
+
+  void _onTabScrollSignal(PointerSignalEvent signal) {
+    scrollHorizontallyWithWheel(_tabScroll, signal);
   }
 
   Widget _buildTabBar(ColorScheme cs) {
     return SizedBox(
       height: _tabBarHeight,
-      child: ListView.builder(
+      child: Listener(
+        onPointerSignal: _onTabScrollSignal,
+        child: ListView.builder(
+        controller: _tabScroll,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         itemCount: _sections.length,
@@ -225,6 +219,7 @@ class _EmojiPanelState extends State<EmojiPanel> {
             ),
           );
         },
+      ),
       ),
     );
   }

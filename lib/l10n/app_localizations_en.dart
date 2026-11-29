@@ -703,6 +703,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get msgActionsDelete => 'Delete';
 
   @override
+  String get selectionCopyText => 'Copy selected as text';
+
+  @override
+  String get selectionForward => 'Forward selected';
+
+  @override
+  String get selectionDelete => 'Delete selected';
+
+  @override
+  String get selectionClear => 'Clear selection';
+
+  @override
   String get msgActionsRetry => 'Send again';
 
   @override

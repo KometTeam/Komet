@@ -86,6 +86,16 @@ Offset _dismissOffset(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('Escape closes the fullscreen viewer', (tester) async {
+    await _pushViewer(tester);
+    expect(find.byType(PhotoViewerScreen), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PhotoViewerScreen), findsNothing);
+  });
+
   testWidgets('drag dismissal flies back from the dragged photo position', (
     tester,
   ) async {

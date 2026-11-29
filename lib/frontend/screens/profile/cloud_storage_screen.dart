@@ -442,7 +442,7 @@ class _CloudStorageScreenState extends State<CloudStorageScreen>
     final accountId = _accountId;
     if (chatId == null || accountId == null) return;
 
-    showModalBottomSheet(
+    showAppBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -458,7 +458,7 @@ class _CloudStorageScreenState extends State<CloudStorageScreen>
   }
 
   Future<void> _onCardTap(CloudFile file) async {
-    final delete = await showModalBottomSheet<bool>(
+    final delete = await showAppBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
