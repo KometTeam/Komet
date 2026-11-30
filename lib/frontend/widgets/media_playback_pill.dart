@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -8,7 +10,11 @@ import '../../core/media/media_playback.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/haptics.dart';
 import '../../l10n/app_localizations.dart';
+import '../screens/downloads_screen.dart';
 import 'max_link_nav.dart';
+import 'swipe_route.dart';
+
+const double mediaPlaybackControlExtent = 40;
 
 class MediaPlaybackPill extends StatelessWidget {
   const MediaPlaybackPill({
@@ -20,7 +26,7 @@ class MediaPlaybackPill extends StatelessWidget {
   final BorderRadius? borderRadius;
   final EdgeInsets margin;
 
-  static const double height = 30;
+  static const double height = mediaPlaybackControlExtent;
 
   @override
   Widget build(BuildContext context) {
@@ -102,9 +108,18 @@ class _AudioFilePill extends StatelessWidget {
             : 0.0;
       },
       label: source.isEmpty ? track.name : '${track.name} · $source',
+      artwork: _audioArtwork(track.thumbnailUrl),
       onToggle: audio.toggle,
       onClose: MediaPlayback.instance.closeAudioFile,
       onOpen: () {
+        if (track.origin == AudioFileOrigin.downloads) {
+          pushSwipeable<void>(
+            context,
+            (_) => DownloadsScreen(highlightCacheName: track.cacheName),
+            settings: const RouteSettings(name: DownloadsScreen.routeName),
+          );
+          return;
+        }
         final chatId = track.chatId;
         final messageId = track.messageId;
         final messageTime = track.messageTime;
@@ -117,6 +132,17 @@ class _AudioFilePill extends StatelessWidget {
         );
       },
     );
+  }
+
+  ImageProvider? _audioArtwork(String? value) {
+    if (value == null || value.isEmpty) return null;
+    final uri = Uri.tryParse(value);
+    if (uri == null) return null;
+    if (uri.scheme == 'file') return FileImage(File.fromUri(uri));
+    if (uri.scheme == 'http' || uri.scheme == 'https') {
+      return NetworkImage(value);
+    }
+    return null;
   }
 }
 
@@ -235,6 +261,7 @@ class _PillSurface extends StatelessWidget {
     this.isMe,
     this.time,
     required this.label,
+    this.artwork,
     required this.onToggle,
     this.onSpeed,
     required this.onClose,
@@ -251,6 +278,7 @@ class _PillSurface extends StatelessWidget {
   final bool? isMe;
   final int? time;
   final String? label;
+  final ImageProvider? artwork;
   final VoidCallback onToggle;
   final VoidCallback? onSpeed;
   final VoidCallback onClose;
@@ -298,10 +326,25 @@ class _PillSurface extends StatelessWidget {
                                 ? Symbols.pause
                                 : Symbols.play_arrow,
                             color: cs.primary,
-                            size: 19,
+                            size: 22,
                             onTap: onToggle,
                           ),
                         ),
+                        if (artwork != null)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 7),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(5),
+                              child: Image(
+                                image: artwork!,
+                                width: 28,
+                                height: 28,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox(width: 28, height: 28),
+                              ),
+                            ),
+                          ),
                         Expanded(
                           child: Text(
                             label ?? '$author ${l10n.playbackPillAt} $clock',
@@ -318,7 +361,7 @@ class _PillSurface extends StatelessWidget {
                         _IconTap(
                           icon: Symbols.close,
                           color: cs.onSurfaceVariant,
-                          size: 17,
+                          size: 20,
                           onTap: onClose,
                         ),
                       ],
@@ -363,15 +406,17 @@ class _IconTap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkResponse(
-      onTap: () {
-        Haptics.tap();
-        onTap();
-      },
-      radius: 22,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        child: Icon(icon, color: color, size: size, fill: 1),
+    return SizedBox.square(
+      dimension: mediaPlaybackControlExtent,
+      child: InkResponse(
+        onTap: () {
+          Haptics.tap();
+          onTap();
+        },
+        radius: mediaPlaybackControlExtent / 2,
+        child: Center(
+          child: Icon(icon, color: color, size: size, fill: 1),
+        ),
       ),
     );
   }
@@ -386,28 +431,33 @@ class _SpeedChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return InkResponse(
-      onTap: () {
-        Haptics.selection();
-        onTap();
-      },
-      radius: 22,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: cs.onSurfaceVariant.withValues(alpha: 0.5),
-            width: 1.2,
-          ),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: cs.onSurfaceVariant,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
+    return SizedBox(
+      width: 44,
+      height: mediaPlaybackControlExtent,
+      child: InkResponse(
+        onTap: () {
+          Haptics.selection();
+          onTap();
+        },
+        radius: mediaPlaybackControlExtent / 2,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: cs.onSurfaceVariant.withValues(alpha: 0.5),
+                width: 1.2,
+              ),
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: cs.onSurfaceVariant,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ),
       ),
