@@ -1,9 +1,9 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:komet/backend/modules/messages.dart' show ContactCache;
 import 'package:komet/core/config/app_frost.dart';
 import 'package:komet/frontend/widgets/liquid_glass.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:komet/l10n/app_localizations.dart';
 import 'package:komet/main.dart' show messagesModule;
 import 'package:komet/models/chat_call.dart';
@@ -191,7 +191,7 @@ class _CallParticipantAvatarsState extends State<_CallParticipantAvatars> {
         radius: _size / 2 - 1.5,
         backgroundColor: cs.surfaceContainerHighest,
         backgroundImage: url != null && url.isNotEmpty
-            ? CachedNetworkImageProvider(url, maxWidth: 96, maxHeight: 96)
+            ? networkThumbnailProvider(url, 96)
             : null,
         child: url != null && url.isNotEmpty
             ? null

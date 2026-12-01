@@ -12,6 +12,7 @@ import 'package:komet/core/storage/local_contact_avatars.dart';
 import 'package:komet/core/utils/image_utils.dart';
 import 'package:komet/frontend/widgets/komet_avatar.dart';
 import 'package:komet/frontend/widgets/lost_account_dialog.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:komet/l10n/app_localizations.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -156,7 +157,7 @@ void main() {
       );
 
       final image = tester.widget<Image>(find.byType(Image));
-      expect((image.image as ResizeImage).imageProvider, isA<FileImage>());
+      expect((image.image as CoverThumbnail).source, isA<FileImage>());
     });
   });
 

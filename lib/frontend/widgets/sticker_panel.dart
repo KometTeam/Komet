@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +21,7 @@ import 'lottie_image.dart';
 import 'sticker_peek.dart';
 import 'sticker_pin.dart';
 import 'swipe_route.dart';
+import 'thumbnail_provider.dart';
 import '../screens/stickers/sticker_sets_screen.dart';
 import '../screens/stickers/sticker_settings_screen.dart';
 import '../../core/config/app_frost.dart';
@@ -617,12 +617,11 @@ class _StickerPanelState extends State<StickerPanel>
                       size: 24,
                       color: selected ? cs.primary : cs.onSurfaceVariant,
                     )
-                  : CachedNetworkImage(
-                      imageUrl: s.iconUrl ?? '',
+                  : NetworkThumbnail(
+                      url: s.iconUrl ?? '',
+                      size: 84,
                       fit: BoxFit.contain,
-                      memCacheWidth: 84,
-                      memCacheHeight: 84,
-                      errorWidget: (_, _, _) => Icon(
+                      errorBuilder: (_, _, _) => Icon(
                         Symbols.image,
                         size: 20,
                         color: cs.onSurfaceVariant,

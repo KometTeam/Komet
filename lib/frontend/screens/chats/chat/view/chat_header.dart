@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:komet/core/config/app_frost.dart';
 import 'package:komet/core/config/app_stories.dart';
@@ -14,6 +13,7 @@ import 'package:komet/frontend/widgets/encryption_lock_badge.dart';
 import 'package:komet/frontend/widgets/glossy_pill.dart';
 import 'package:komet/frontend/widgets/online_dot.dart';
 import 'package:komet/frontend/widgets/profile_hero.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:komet/main.dart' show storiesModule;
 import 'package:komet/models/story.dart';
 import '../../../../../core/config/app_fonts.dart';
@@ -446,9 +446,9 @@ class ChatHeaderRow extends StatelessWidget {
       : 0;
 
   ImageProvider? _photo(ImageProvider? local) {
-    if (local != null) return ResizeImage(local, width: 144, height: 144);
+    if (local != null) return thumbnailProvider(local, 144);
     if (imageUrl.isEmpty) return null;
-    return CachedNetworkImageProvider(imageUrl, maxWidth: 144, maxHeight: 144);
+    return networkThumbnailProvider(imageUrl, 144);
   }
 
   int get _storyOwnerId =>
