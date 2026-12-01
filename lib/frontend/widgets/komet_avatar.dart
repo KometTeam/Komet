@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 
@@ -127,18 +126,17 @@ class _KometAvatarState extends State<KometAvatar>
     final url = widget.imageUrl;
     final cache = _decodeSize;
     final remote = (url != null && url.isNotEmpty)
-        ? CachedNetworkImage(
-            imageUrl: url,
-            fit: BoxFit.cover,
-            memCacheWidth: cache,
-            useOldImageOnUrlChange: _keepPrevious,
+        ? NetworkThumbnail(
+            url: url,
+            size: cache,
+            gaplessPlayback: _keepPrevious,
             fadeInDuration: widget.fadeIn
                 ? KometAvatar._fadeInDuration
                 : Duration.zero,
             fadeOutDuration: widget.fadeIn
                 ? KometAvatar._fadeOutDuration
                 : Duration.zero,
-            errorWidget: (_, _, _) => placeholder,
+            errorBuilder: (_, _, _) => placeholder,
           )
         : placeholder;
     return Container(

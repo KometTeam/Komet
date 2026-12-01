@@ -25,6 +25,7 @@ import '../../custom_notification.dart';
 import '../../decrypted_photo.dart';
 import '../../photo_viewer.dart';
 import '../../share_unopenable_file.dart';
+import '../../thumbnail_provider.dart';
 import '../../upload_progress_ring.dart';
 import 'bubble_context.dart';
 
@@ -838,11 +839,10 @@ class _AudioFileMetadataPreviewState extends State<_AudioFileMetadataPreview> {
       );
     }
     final url = artwork?.toString() ?? fallbackArtwork;
-    return CachedNetworkImage(
-      imageUrl: url,
-      fit: BoxFit.cover,
-      memCacheWidth: 72,
-      errorWidget: (_, _, _) => const SizedBox.shrink(),
+    return NetworkThumbnail(
+      url: url,
+      size: 72,
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );
   }
 }

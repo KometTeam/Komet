@@ -372,7 +372,7 @@ class _SettingsTabState extends State<SettingsTab>
   }
 
   static ImageProvider _avatarThumbnail(String url) =>
-      networkThumbnailProvider(url, _avatarThumbSize);
+      thumbnailProvider(CachedNetworkImageProvider(url), _avatarThumbSize);
 
   void _openAvatarMenu() {
     final rect = anchorRectOf(_avatarMenuKey);
@@ -1378,12 +1378,11 @@ class _SettingsTabState extends State<SettingsTab>
                 children: [
                   // #***! уменьшенный кадр показываем сразу, поверх него
                   // догружается полноразмерный — иначе в развёрнутой шапке мыло
-                  CachedNetworkImage(
-                    imageUrl: base,
-                    fit: BoxFit.cover,
-                    memCacheWidth: _avatarThumbSize,
-                    placeholder: (_, _) => letterFallback,
-                    errorWidget: (_, _, _) => letterFallback,
+                  NetworkThumbnail(
+                    url: base,
+                    size: _avatarThumbSize,
+                    placeholderBuilder: (_) => letterFallback,
+                    errorBuilder: (_, _, _) => letterFallback,
                   ),
                   if (_headerEverExpanded)
                     CachedNetworkImage(

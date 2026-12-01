@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math' show cos, pi;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart'
@@ -29,6 +28,7 @@ import '../../widgets/call_video_view.dart';
 import '../../widgets/custom_notification.dart';
 import '../../widgets/glossy_pill.dart';
 import '../../widgets/sheet_helpers.dart';
+import '../../widgets/thumbnail_provider.dart';
 import 'call_controls.dart';
 import 'call_fullscreen.dart';
 import 'call_glyphs.dart';
@@ -1134,11 +1134,10 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
         ],
       ),
       child: (url != null && url.isNotEmpty)
-          ? CachedNetworkImage(
-              imageUrl: url,
-              fit: BoxFit.cover,
-              memCacheWidth: 420,
-              errorWidget: (_, _, _) => _avatarFallback(size, cs, name),
+          ? NetworkThumbnail(
+              url: url,
+              size: 420,
+              errorBuilder: (_, _, _) => _avatarFallback(size, cs, name),
             )
           : _avatarFallback(size, cs, name),
     );

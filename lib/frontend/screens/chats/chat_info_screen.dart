@@ -888,7 +888,11 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
         initialUrl: shown,
       ),
       origin: () => photoHeroRect(_avatarKey),
-      image: networkThumbnailProvider(shown, _avatarMemWidth),
+      image: ResizeImage.resizeIfNeeded(
+        _avatarMemWidth,
+        null,
+        CachedNetworkImageProvider(shown),
+      ),
       radius: BorderRadius.circular(radius),
     );
   }
