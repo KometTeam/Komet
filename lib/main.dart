@@ -19,8 +19,12 @@ import 'core/plugins/plugin_store.dart';
 import 'core/config/build_profile.dart';
 import 'core/config/whats_new.dart';
 import 'core/config/app_motion.dart';
+import 'core/config/ios_custom_ipa.dart';
 import 'frontend/widgets/app_motion_scope.dart';
+import 'core/ios_installer/bootstrap_stub.dart'
+    if (dart.library.io) 'core/ios_installer/bootstrap_io.dart';
 import 'core/utils/app_foreground.dart';
+import 'core/utils/desktop_platform.dart';
 import 'core/utils/logger.dart';
 import 'core/cache/self_presence.dart';
 import 'core/storage/app_instance.dart';
@@ -284,6 +288,7 @@ void main(List<String> args) async {
   final videoNoteCameraFuture = AppVideoNoteCamera.load();
   final pranksFuture = AppPranks.load();
   final storiesFuture = AppStories.load();
+  final iosCustomIpaFuture = IosCustomIpa.load();
   final commandsFuture = AppCommands.load();
   final phonebookNamesFuture = AppPhonebookNames.load();
   final linkPreviewFuture = AppLinkPreview.load();
@@ -365,6 +370,7 @@ void main(List<String> args) async {
     videoNoteCameraFuture,
     pranksFuture,
     storiesFuture,
+    iosCustomIpaFuture,
     commandsFuture,
     phonebookNamesFuture,
     linkPreviewFuture,
@@ -382,6 +388,9 @@ void main(List<String> args) async {
   CacheJanitor.instance.schedule(CacheJanitor.startupDelay);
   await trafficCaptureFuture;
   await debugLogFuture;
+  if (isDesktopPlatform) {
+    bootstrapIosInstaller();
+  }
   debugPrint('KOMET-STARTUP: runApp');
   runApp(
     KometApp(

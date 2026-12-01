@@ -9,12 +9,16 @@ on:
     paths:
       - 'lib/**'
       - 'macos/**'
+      - 'native/komet_ios_installer/**'
+      - 'tool/build_ios_signer.sh'
       - 'pubspec.yaml'
       - '.github/workflows/build-macos.yml'
   pull_request:
     paths:
       - 'lib/**'
       - 'macos/**'
+      - 'native/komet_ios_installer/**'
+      - 'tool/build_ios_signer.sh'
       - 'pubspec.yaml'
       - '.github/workflows/build-macos.yml'
 
@@ -41,6 +45,9 @@ jobs:
         uses: ./.github/actions/setup-rust
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Build iOS signing helper
+        run: bash tool/build_ios_signer.sh
 
       - name: Install create-dmg
         run: brew install create-dmg

@@ -127,6 +127,9 @@ dependencies:
   local_auth: ^3.0.2
   visibility_detector: ^0.4.0+2
   desktop_drop: ^0.8.4
+  flutter_blue_plus: ^2.3.15
+  bluetooth_low_energy: ^6.2.1
+  dbus: ^0.7.15
 
 dependency_overrides:
   flutter_inappwebview_linux:
