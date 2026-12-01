@@ -706,6 +706,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get msgActionsDelete => 'Удалить';
 
   @override
+  String get selectionCopyText => 'Копировать выбранное как текст';
+
+  @override
+  String get selectionForward => 'Переслать выбранное';
+
+  @override
+  String get selectionDelete => 'Удалить выбранное';
+
+  @override
+  String get selectionClear => 'Отменить выбор';
+
+  @override
   String get msgActionsRetry => 'Отправить повторно';
 
   @override

@@ -508,7 +508,7 @@ class _SettingsTabState extends State<SettingsTab>
     if (_loggingOut) return;
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showModalBottomSheet<bool>(
+    final confirmed = await showAppBottomSheet<bool>(
       context: context,
       backgroundColor: cs.surfaceContainerHigh,
       shape: kSheetShape,
@@ -805,7 +805,7 @@ class _SettingsTabState extends State<SettingsTab>
                           spotlightId: SpotlightIds.settingsProxy,
                           onTap: () {
                             final cs = Theme.of(context).colorScheme;
-                            showModalBottomSheet<void>(
+                            showAppBottomSheet<void>(
                               context: context,
                               isScrollControlled: true,
                               backgroundColor: cs.surfaceContainerHigh,

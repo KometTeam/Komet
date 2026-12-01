@@ -30,6 +30,7 @@ import '../../widgets/undo_notification.dart';
 import 'chat_removal_undo.dart';
 import '../contacts/find_user_sheet.dart';
 import '../../widgets/glossy_pill.dart';
+import '../../widgets/horizontal_wheel_scroll.dart';
 import '../../widgets/sheet_helpers.dart';
 import '../../widgets/swipe_route.dart';
 import '../../widgets/route_probe.dart';
@@ -380,6 +381,7 @@ class _ChatListScreenState extends State<ChatListScreen>
   late AnimationController _storiesRevealController;
 
   final List<ScrollController> _folderChatScrollControllers = [];
+  final ScrollController _folderStripScrollController = ScrollController();
   final List<VoidCallback> _folderChatScrollListenerFns = [];
   final Set<String> _selectedChats = {};
   final Set<int> _inflightContactIds = {};
@@ -1053,7 +1055,7 @@ class _ChatListScreenState extends State<ChatListScreen>
     final offerForAll =
         kind == _DeleteKind.personalLike && selected.any((c) => c.id != 0);
     var forAll = false;
-    return showModalBottomSheet<({bool forAll})>(
+    return showAppBottomSheet<({bool forAll})>(
       context: context,
       backgroundColor: cs.surfaceContainerHigh,
       shape: kSheetShape,
@@ -1147,6 +1149,7 @@ class _ChatListScreenState extends State<ChatListScreen>
 
   bool _isInitialLoading = true;
   DateTime _storiesLockdownUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _folderWheelUntil = DateTime.fromMillisecondsSinceEpoch(0);
 
   bool _shouldBlockPositiveScroll() {
     if (_archivePull.revealed) return false;
@@ -2167,6 +2170,7 @@ class _ChatListScreenState extends State<ChatListScreen>
       ..dispose();
     _shimmerController.dispose();
     _folderPageController.dispose();
+    _folderStripScrollController.dispose();
     while (_folderChatScrollControllers.isNotEmpty) {
       final c = _folderChatScrollControllers.removeLast();
       final fn = _folderChatScrollListenerFns.removeLast();
@@ -2643,24 +2647,15 @@ class _ChatListScreenState extends State<ChatListScreen>
               curve: Curves.easeOutCubic,
               height: 34,
               color: cs.surface,
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(
-                  dragDevices: {
-                    ui.PointerDeviceKind.touch,
-                    ui.PointerDeviceKind.mouse,
-                    ui.PointerDeviceKind.trackpad,
-                  },
-                ),
-                child: _showFoldersShimmer
-                    ? FolderStripShimmer(shimmer: _shimmerController)
-                    : ListenableBuilder(
-                        listenable: _folderStripChanges,
-                        builder: (context, _) => LayoutBuilder(
-                          builder: (context, constraints) =>
-                              _buildFolderStrip(constraints.maxWidth),
-                        ),
+              child: _showFoldersShimmer
+                  ? FolderStripShimmer(shimmer: _shimmerController)
+                  : ListenableBuilder(
+                      listenable: _folderStripChanges,
+                      builder: (context, _) => LayoutBuilder(
+                        builder: (context, constraints) =>
+                            _buildFolderStrip(constraints.maxWidth),
                       ),
-              ),
+                    ),
             ),
           if (!widget.forwardMode)
             const MediaPlaybackPill(margin: EdgeInsets.fromLTRB(20, 6, 20, 2)),
@@ -2979,8 +2974,22 @@ class _ChatListScreenState extends State<ChatListScreen>
     if (!_archivePull.touching) _settleStoriesDrag();
   }
 
+  void _onFolderStripPointerSignal(PointerSignalEvent signal) {
+    if (signal is! PointerScrollEvent) return;
+    final dy = signal.scrollDelta.dy;
+    if (dy == 0) return;
+    _folderWheelUntil = DateTime.now().add(
+      const Duration(milliseconds: 120),
+    );
+    scrollHorizontallyWithWheel(_folderStripScrollController, signal);
+  }
+
   void _onChatsPointerSignal(PointerSignalEvent signal) {
     if (signal is! PointerScrollEvent) return;
+    if (DateTime.now().isBefore(_folderWheelUntil)) {
+      GestureBinding.instance.pointerSignalResolver.register(signal, (_) {});
+      return;
+    }
     final dy = signal.scrollDelta.dy;
     if (_archiveWheel.active.value) {
       GestureBinding.instance.pointerSignalResolver.register(signal, (_) {});
@@ -3048,6 +3057,7 @@ class _ChatListScreenState extends State<ChatListScreen>
       child: RepaintBoundary(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          supportedDevices: const {ui.PointerDeviceKind.touch},
           onHorizontalDragStart: (_) {
             if (_isSelectionMode) return;
             _navPageAnimController.stop();
@@ -3801,11 +3811,15 @@ class _ChatListScreenState extends State<ChatListScreen>
       ],
     ];
     if (free < 0) {
-      return ListView(
-        scrollDirection: Axis.horizontal,
-        padding: padding,
-        physics: const BouncingScrollPhysics(),
-        children: chips,
+      return Listener(
+        onPointerSignal: _onFolderStripPointerSignal,
+        child: ListView(
+          controller: _folderStripScrollController,
+          scrollDirection: Axis.horizontal,
+          padding: padding,
+          physics: const BouncingScrollPhysics(),
+          children: chips,
+        ),
       );
     }
     return Padding(

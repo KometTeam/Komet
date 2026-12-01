@@ -2166,15 +2166,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
 
   Widget _buildTabBar(ColorScheme cs) {
     return LayoutBuilder(
-      builder: (context, constraints) => ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(
-          dragDevices: {
-            PointerDeviceKind.touch,
-            PointerDeviceKind.mouse,
-            PointerDeviceKind.trackpad,
-          },
-        ),
-        child: Listener(
+      builder: (context, constraints) => Listener(
           onPointerSignal: (event) {
             if (event is PointerScrollEvent) {
               final delta = event.scrollDelta.dy != 0
@@ -2208,7 +2200,6 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
             ),
           ),
         ),
-      ),
     );
   }
 

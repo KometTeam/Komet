@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -19,6 +20,7 @@ import 'package:komet/frontend/widgets/animated_text_swap.dart';
 import 'package:komet/frontend/widgets/liquid_glass.dart';
 import 'package:komet/frontend/widgets/message_actions_overlay.dart'
     show
+        MessageActionItem,
         MessageActionsController,
         MessageActionsInteraction,
         MessageReader,
@@ -29,6 +31,7 @@ import 'package:komet/frontend/widgets/reaction_picker.dart'
 import 'package:komet/frontend/widgets/rich_message_controller.dart';
 import 'package:komet/frontend/widgets/custom_notification.dart';
 import 'package:komet/frontend/widgets/format_selection_toolbar.dart';
+import 'package:komet/frontend/widgets/selectable_message_text.dart';
 import 'package:komet/frontend/widgets/selection_check_circle.dart';
 import 'package:komet/frontend/widgets/small_spinner.dart';
 import 'package:komet/frontend/widgets/sticker_pin.dart';
@@ -229,6 +232,34 @@ class _PinnedMessageTextState extends State<PinnedMessageText> {
   }
 }
 
+class MessageRowHitArea extends SingleChildRenderObjectWidget {
+  final String messageId;
+
+  const MessageRowHitArea({
+    super.key,
+    required this.messageId,
+    super.child,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderMessageRowHitArea(messageId);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderMessageRowHitArea renderObject,
+  ) {
+    renderObject.messageId = messageId;
+  }
+}
+
+class RenderMessageRowHitArea extends RenderProxyBox {
+  RenderMessageRowHitArea(this.messageId);
+
+  String messageId;
+}
+
 class SelectableMessageRow extends StatefulWidget {
   final Widget child;
   final CachedMessage message;
@@ -239,8 +270,18 @@ class SelectableMessageRow extends StatefulWidget {
   final bool Function() isSelectionActive;
   final VoidCallback onToggleSelection;
   final VoidCallback onEnterSelection;
-  final void Function(Offset globalPosition) onStartTextSelection;
+  final void Function(
+    Offset globalPosition,
+    MessageTextSelectionGranularity granularity,
+    bool showHandles,
+  ) onStartTextSelection;
   final void Function(Offset? globalPosition) onDragTextSelection;
+  final MessageTextSelectionController? textSelectionController;
+  final bool Function()? isTextSelectionActive;
+  final VoidCallback? onCopySelected;
+  final VoidCallback? onForwardSelected;
+  final VoidCallback? onDeleteSelected;
+  final VoidCallback? onClearSelection;
   final VoidCallback onDelete;
   final bool allowDelete;
   final VoidCallback? onEdit;
@@ -277,6 +318,12 @@ class SelectableMessageRow extends StatefulWidget {
     required this.onEnterSelection,
     required this.onStartTextSelection,
     required this.onDragTextSelection,
+    this.textSelectionController,
+    this.isTextSelectionActive,
+    this.onCopySelected,
+    this.onForwardSelected,
+    this.onDeleteSelected,
+    this.onClearSelection,
     required this.onDelete,
     this.allowDelete = true,
     this.onEdit,
@@ -308,10 +355,33 @@ class SelectableMessageRow extends StatefulWidget {
 class _SelectableMessageRowState extends State<SelectableMessageRow> {
   static const double _gutterWidth = 40;
 
+  static const Duration _multiClickTimeout = Duration(milliseconds: 400);
+  static const double _multiClickSlop = 4;
+  static const double _mouseDragSlop = 3;
+
   final GlobalKey _boundaryKey = GlobalKey();
   Offset? _lastTapDown;
   Timer? _openTimer;
   bool _menuOpen = false;
+
+  ui.PointerDeviceKind? _lastPointerKind;
+  Offset? _lastMouseDownPosition;
+  Timer? _multiClickTimer;
+  int _mouseClickCount = 0;
+  Offset? _mouseDragOrigin;
+  bool _mouseSelectionStarted = false;
+  bool _suppressMouseTap = false;
+  bool _pointerOverSelectableText = false;
+
+  bool _isDesktopPointer(ui.PointerDeviceKind kind) =>
+      kind == ui.PointerDeviceKind.mouse ||
+      kind == ui.PointerDeviceKind.trackpad;
+
+  bool get _canSelectText =>
+      !widget.isSelectionActive() &&
+      !widget.failedSend &&
+      !widget.message.isControl &&
+      widget.message.selectableText != null;
 
   bool _isPinnedNow() => widget.isPinned();
 
@@ -327,6 +397,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
   @override
   void dispose() {
     _openTimer?.cancel();
+    _multiClickTimer?.cancel();
     super.dispose();
   }
 
@@ -455,6 +526,20 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
   }
 
   void _onSecondaryTapDown(TapDownDetails details) {
+    if (widget.selectedIds.value.isNotEmpty) {
+      _showSelectionMenu(details);
+      return;
+    }
+    final kind = details.kind;
+    final textController = widget.textSelectionController;
+    final textSelected =
+        widget.isTextSelectionActive?.call() ??
+        (textController?.isActive ?? false);
+    final addSelectionActions =
+        textController != null &&
+        textSelected &&
+        kind != null &&
+        _isDesktopPointer(kind);
     final ctx = _boundaryKey.currentContext;
     if (ctx == null) return;
     final renderObject = ctx.findRenderObject();
@@ -465,6 +550,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
     final failed = widget.failedSend;
     final controller = MessageActionsController();
     final stickerId = _stickerId;
+    final offers = _reactionFilter();
     showMessageActions(
       context: ctx,
       originRect: rect,
@@ -496,20 +582,110 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       isPinned: failed ? false : _isPinnedNow(),
       onPinSticker: failed ? null : _pinStickerAction(stickerId),
       isStickerPinned: !failed && _isStickerPinned(stickerId),
+      onReact: !failed && (_reactionsOpen || _selectedReaction != null)
+          ? widget.onReact
+          : null,
+      selectedReaction: failed ? null : _selectedReaction,
+      quickReactions: failed ? const [] : _offeredQuickReactions(offers),
+      loadReactionEmojis: failed
+          ? null
+          : () async {
+              await animojiModule.ensureLoaded();
+              return availableReactions()
+                  .where((reaction) => offers(reaction.emoji))
+                  .toList();
+            },
+      onCopySelection: addSelectionActions && widget.allowCopy
+          ? textController.copy
+          : null,
+      onSelectAllText: addSelectionActions ? textController.selectAll : null,
+      onDispose: controller.dispose,
+    );
+  }
+
+  void _showSelectionMenu(TapDownDetails details) {
+    final ctx = _boundaryKey.currentContext;
+    if (ctx == null) return;
+    final renderObject = ctx.findRenderObject();
+    if (renderObject is! RenderRepaintBoundary) return;
+    final origin = renderObject.localToGlobal(Offset.zero);
+    final rect = origin & renderObject.size;
+    final controller = MessageActionsController();
+    final offers = _reactionFilter();
+    final l10n = AppLocalizations.of(context)!;
+    showMessageActions(
+      context: ctx,
+      originRect: rect,
+      tapPoint: details.globalPosition,
+      outgoing: widget.outgoing,
+      bottomReservedSpace: widget.composerHeight?.value ?? 0,
+      messageText: widget.message.text,
+      copyText: null,
+      controller: controller,
+      style: MessageActionsStyle.list,
+      interaction: MessageActionsInteraction.click,
+      allowCopy: false,
+      allowDelete: false,
+      onReact: (_reactionsOpen || _selectedReaction != null)
+          ? widget.onReact
+          : null,
+      selectedReaction: _selectedReaction,
+      quickReactions: _offeredQuickReactions(offers),
+      loadReactionEmojis: () async {
+        await animojiModule.ensureLoaded();
+        return availableReactions()
+            .where((reaction) => offers(reaction.emoji))
+            .toList();
+      },
+      extraActions: [
+        if (widget.onReply != null)
+          MessageActionItem(
+            Symbols.reply,
+            l10n.msgActionsReply,
+            widget.onReply!,
+          ),
+        if (widget.onCopySelected != null)
+          MessageActionItem(
+            Symbols.content_copy,
+            l10n.selectionCopyText,
+            widget.onCopySelected!,
+          ),
+        if (widget.onForwardSelected != null)
+          MessageActionItem(
+            Symbols.forward,
+            l10n.selectionForward,
+            widget.onForwardSelected!,
+          ),
+        if (widget.onDeleteSelected != null)
+          MessageActionItem(
+            Symbols.delete,
+            l10n.selectionDelete,
+            widget.onDeleteSelected!,
+            destructive: true,
+          ),
+        if (widget.onClearSelection != null)
+          MessageActionItem(
+            Symbols.close,
+            l10n.selectionClear,
+            widget.onClearSelection!,
+          ),
+      ],
       onDispose: controller.dispose,
     );
   }
 
   void _handleTap() {
+    if (_lastPointerKind == ui.PointerDeviceKind.mouse ||
+        _lastPointerKind == ui.PointerDeviceKind.trackpad) {
+      _handleDesktopTap();
+      return;
+    }
     if (widget.isSelectionActive()) {
       if (!widget.failedSend) widget.onToggleSelection();
       return;
     }
     if (widget.failedSend) {
-      _openTimer?.cancel();
-      _openTimer = Timer(const Duration(milliseconds: 200), () {
-        if (mounted && !widget.isSelectionActive()) _openMenu();
-      });
+      _scheduleMenu();
       return;
     }
     final emoji = accountModule.doubleTapReaction.value;
@@ -524,10 +700,123 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       react(emoji);
       return;
     }
+    _scheduleMenu();
+  }
+
+  void _handleDesktopTap() {
+    if (_suppressMouseTap) {
+      _suppressMouseTap = false;
+      return;
+    }
+    if (widget.isSelectionActive()) {
+      if (!widget.failedSend) widget.onToggleSelection();
+      return;
+    }
+    if (_mouseClickCount != 2) return;
+    final emoji = accountModule.doubleTapReaction.value;
+    final react = widget.onDoubleTapReact;
+    if (emoji != null && react != null && _reactionFilter()(emoji)) {
+      Haptics.tap();
+      react(emoji);
+    }
+  }
+
+  bool _isOverSelectableText(Offset globalPosition, int viewId) {
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(result, globalPosition, viewId);
+    return result.path.any(
+      (entry) => entry.target is RenderSelectableTextHitArea,
+    );
+  }
+
+  void _scheduleMenu() {
     _openTimer?.cancel();
     _openTimer = Timer(const Duration(milliseconds: 200), () {
       if (mounted && !widget.isSelectionActive()) _openMenu();
     });
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    _lastPointerKind = event.kind;
+    if (!_isDesktopPointer(event.kind)) {
+      _multiClickTimer?.cancel();
+      _mouseClickCount = 0;
+      _lastMouseDownPosition = null;
+      _mouseDragOrigin = null;
+      _mouseSelectionStarted = false;
+      return;
+    }
+    if (event.buttons & kPrimaryMouseButton == 0) return;
+    _pointerOverSelectableText = _isOverSelectableText(
+      event.position,
+      event.viewId,
+    );
+    final lastPosition = _lastMouseDownPosition;
+    final repeated =
+        (_multiClickTimer?.isActive ?? false) &&
+        lastPosition != null &&
+        (event.position - lastPosition).distance <= _multiClickSlop;
+    _mouseClickCount = repeated
+        ? (_mouseClickCount < 3 ? _mouseClickCount + 1 : 3)
+        : 1;
+    _lastMouseDownPosition = event.position;
+    _multiClickTimer?.cancel();
+    _multiClickTimer = Timer(_multiClickTimeout, () => _mouseClickCount = 0);
+    _mouseDragOrigin = event.position;
+    _mouseSelectionStarted = false;
+    _suppressMouseTap = false;
+    if (_mouseClickCount >= 2 &&
+        _canSelectText &&
+        _pointerOverSelectableText) {
+      _suppressMouseTap = true;
+      _openTimer?.cancel();
+      widget.onStartTextSelection(
+        event.position,
+        _mouseClickCount >= 3
+            ? MessageTextSelectionGranularity.paragraph
+            : MessageTextSelectionGranularity.word,
+        false,
+      );
+      _mouseSelectionStarted = true;
+    }
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (!_isDesktopPointer(event.kind)) return;
+    if (event.buttons & kPrimaryMouseButton == 0) return;
+    final origin = _mouseDragOrigin;
+    if (origin == null) return;
+    if (!_mouseSelectionStarted) {
+      if ((event.position - origin).distance <= _mouseDragSlop) return;
+      if (!_canSelectText) return;
+      _mouseSelectionStarted = true;
+      _suppressMouseTap = true;
+      _mouseClickCount = 0;
+      _multiClickTimer?.cancel();
+      _openTimer?.cancel();
+      widget.onStartTextSelection(
+        origin,
+        MessageTextSelectionGranularity.character,
+        false,
+      );
+    }
+    widget.onDragTextSelection(event.position);
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    if (!_isDesktopPointer(event.kind)) return;
+    _mouseDragOrigin = null;
+    if (!_mouseSelectionStarted) return;
+    _mouseSelectionStarted = false;
+    widget.onDragTextSelection(null);
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    if (!_isDesktopPointer(event.kind)) return;
+    _mouseDragOrigin = null;
+    if (!_mouseSelectionStarted) return;
+    _mouseSelectionStarted = false;
+    widget.onDragTextSelection(null);
   }
 
   bool _textSelectionPress = false;
@@ -558,7 +847,11 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
     final hasText = widget.message.selectableText != null;
     if (selected && hasText && !widget.message.isControl) {
       _textSelectionPress = true;
-      widget.onStartTextSelection(globalPosition);
+      widget.onStartTextSelection(
+        globalPosition,
+        MessageTextSelectionGranularity.word,
+        true,
+      );
     } else {
       widget.onToggleSelection();
     }
@@ -624,66 +917,79 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
                   )
                 : messageChild;
 
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (d) => _lastTapDown = d.globalPosition,
-              onTap: _handleTap,
-              onLongPressStart: (d) => _handleLongPressStart(d.globalPosition),
-              onLongPressMoveUpdate: (d) =>
-                  _handleLongPressMove(d.globalPosition),
-              onLongPressEnd: (_) => _handleLongPressEnd(),
-              onLongPressCancel: _handleLongPressEnd,
-              onSecondaryTapDown: active ? null : _onSecondaryTapDown,
-              child: ColoredBox(
-                color: isSelected
-                    ? cs.primary.withValues(alpha: 0.10)
-                    : Colors.transparent,
-                child: Stack(
-                  children: [
-                    RepaintBoundary(
-                      key: _boundaryKey,
-                      child: Opacity(
-                        key: ValueKey(
-                          'message-actions-source-${widget.message.id}',
+            return Listener(
+              onPointerDown: _onPointerDown,
+              onPointerMove: _onPointerMove,
+              onPointerUp: _onPointerUp,
+              onPointerCancel: _onPointerCancel,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (d) {
+                  _lastTapDown = d.globalPosition;
+                  if (d.kind != null) _lastPointerKind = d.kind;
+                },
+                onTap: _handleTap,
+                onSecondaryTapDown: _onSecondaryTapDown,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  supportedDevices: const {ui.PointerDeviceKind.touch},
+                  onLongPressStart: (d) =>
+                      _handleLongPressStart(d.globalPosition),
+                  onLongPressMoveUpdate: (d) =>
+                      _handleLongPressMove(d.globalPosition),
+                  onLongPressEnd: (_) => _handleLongPressEnd(),
+                  onLongPressCancel: _handleLongPressEnd,
+                  child: ColoredBox(
+                    color: isSelected
+                        ? cs.primary.withValues(alpha: 0.10)
+                        : Colors.transparent,
+                    child: Stack(
+                      children: [
+                        RepaintBoundary(
+                          key: _boundaryKey,
+                          child: Opacity(
+                            key: ValueKey(
+                              'message-actions-source-${widget.message.id}',
+                            ),
+                            opacity: _menuOpen ? 0 : 1,
+                            child: IgnorePointer(
+                              ignoring: active,
+                              child: sourceChild,
+                            ),
+                          ),
                         ),
-                        opacity: _menuOpen ? 0 : 1,
-                        child: IgnorePointer(
-                          ignoring: active,
-                          child: sourceChild,
-                        ),
-                      ),
-                    ),
-                    if (t > 0)
-                      Positioned.fill(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final rowHeight = constraints.maxHeight;
-                            final diameter = SelectionCheckCircle.diameterFor(
-                              rowHeight,
-                            );
-                            return Padding(
-                              padding: EdgeInsetsDirectional.only(
-                                start: 8,
-                                bottom: SelectionCheckCircle.bottomInsetFor(
-                                  rowHeight,
-                                  diameter,
-                                ),
-                              ),
-                              child: Align(
-                                alignment: AlignmentDirectional.bottomStart,
-                                child: Opacity(
-                                  opacity: t,
-                                  child: SelectionCheckCircle(
-                                    selected: isSelected,
-                                    diameter: diameter,
+                        if (t > 0)
+                          Positioned.fill(
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final rowHeight = constraints.maxHeight;
+                                final diameter =
+                                    SelectionCheckCircle.diameterFor(rowHeight);
+                                return Padding(
+                                  padding: EdgeInsetsDirectional.only(
+                                    start: 8,
+                                    bottom: SelectionCheckCircle.bottomInsetFor(
+                                      rowHeight,
+                                      diameter,
+                                    ),
                                   ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                  ],
+                                  child: Align(
+                                    alignment: AlignmentDirectional.bottomStart,
+                                    child: Opacity(
+                                      opacity: t,
+                                      child: SelectionCheckCircle(
+                                        selected: isSelected,
+                                        diameter: diameter,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             );

@@ -1,4 +1,5 @@
-import 'package:flutter/gestures.dart' show DragStartBehavior;
+import 'package:flutter/gestures.dart'
+    show DragStartBehavior, PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -106,6 +107,7 @@ class _SwipeToReplyState extends State<SwipeToReply>
                 (instance) {
                   instance
                     ..dragStartBehavior = DragStartBehavior.down
+                    ..supportedDevices = const {PointerDeviceKind.touch}
                     ..onStart = _onDragStart
                     ..onUpdate = _onDragUpdate
                     ..onEnd = _onDragEnd

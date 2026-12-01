@@ -597,7 +597,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
 
   void _showInfoSheet() {
     final cs = _darkScheme(context);
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

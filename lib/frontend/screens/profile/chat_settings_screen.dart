@@ -294,7 +294,7 @@ class _DoubleTapReactionTileState extends State<_DoubleTapReactionTile> {
   Future<void> _pick(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
     final current = accountModule.doubleTapReaction.value;
-    final picked = await showModalBottomSheet<({String? emoji})>(
+    final picked = await showAppBottomSheet<({String? emoji})>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

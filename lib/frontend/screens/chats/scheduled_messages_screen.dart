@@ -105,7 +105,7 @@ class _ScheduledMessagesScreenState extends State<ScheduledMessagesScreen>
     );
     final cs = Theme.of(context).colorScheme;
 
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showAppBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: cs.surfaceContainerHigh,

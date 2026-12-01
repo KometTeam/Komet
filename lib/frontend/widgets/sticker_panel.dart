@@ -14,6 +14,7 @@ import '../../models/animoji.dart';
 import '../../models/sticker.dart';
 import 'confirm_dialog.dart';
 import 'custom_notification.dart';
+import 'horizontal_wheel_scroll.dart';
 import 'emoji_panel.dart';
 import 'segmented_pill_toggle.dart';
 import 'small_spinner.dart';
@@ -26,19 +27,6 @@ import '../screens/stickers/sticker_sets_screen.dart';
 import '../screens/stickers/sticker_settings_screen.dart';
 import '../../core/config/app_frost.dart';
 import 'liquid_glass.dart';
-
-class _DragScrollBehavior extends MaterialScrollBehavior {
-  const _DragScrollBehavior();
-
-  @override
-  Set<PointerDeviceKind> get dragDevices => const {
-    PointerDeviceKind.touch,
-    PointerDeviceKind.mouse,
-    PointerDeviceKind.trackpad,
-    PointerDeviceKind.stylus,
-    PointerDeviceKind.invertedStylus,
-  };
-}
 
 class _Section {
   final String id;
@@ -91,6 +79,7 @@ class _StickerPanelState extends State<StickerPanel>
   static bool _persistedModeLoaded = false;
 
   final ScrollController _scroll = ScrollController();
+  final ScrollController _tabScroll = ScrollController();
   final ValueNotifier<bool> _scrolling = ValueNotifier(false);
   final TextEditingController _searchCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
@@ -148,6 +137,7 @@ class _StickerPanelState extends State<StickerPanel>
     stickersModule.recentStickerIds.removeListener(_onRecentsChanged);
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
+    _tabScroll.dispose();
     _scrolling.dispose();
     _searchCtrl.dispose();
     _searchFocus.dispose();
@@ -443,9 +433,7 @@ class _StickerPanelState extends State<StickerPanel>
         ),
       );
     }
-    return ScrollConfiguration(
-      behavior: const _DragScrollBehavior(),
-      child: LayoutBuilder(
+    return LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
           final columns = (width / 84).floor().clamp(4, 8);
@@ -476,8 +464,7 @@ class _StickerPanelState extends State<StickerPanel>
             ],
           );
         },
-      ),
-    );
+      );
   }
 
   Future<void> _loadPersistedMode() async {
@@ -587,14 +574,21 @@ class _StickerPanelState extends State<StickerPanel>
     );
   }
 
+  void _onTabScrollSignal(PointerSignalEvent signal) {
+    scrollHorizontallyWithWheel(_tabScroll, signal);
+  }
+
   Widget _buildTabBar(ColorScheme cs) {
     return SizedBox(
       height: _tabBarHeight,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        itemCount: _sections.length,
-        itemBuilder: (context, i) {
+      child: Listener(
+        onPointerSignal: _onTabScrollSignal,
+        child: ListView.builder(
+          controller: _tabScroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          itemCount: _sections.length,
+          itemBuilder: (context, i) {
           final s = _sections[i];
           final selected = i == _selectedTab;
           return GestureDetector(
@@ -629,7 +623,8 @@ class _StickerPanelState extends State<StickerPanel>
                     ),
             ),
           );
-        },
+          },
+        ),
       ),
     );
   }

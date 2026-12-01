@@ -1006,9 +1006,20 @@ class MessageBubble extends StatelessWidget {
   final String? peerAvatarUrl;
   final String? senderNameOverride;
   final String? senderAvatarOverride;
-  final ValueListenable<({String id, Offset pos})?>? textSelection;
+  final ValueListenable<
+    ({
+      String id,
+      Offset pos,
+      MessageTextSelectionGranularity granularity,
+      bool showHandles,
+      bool suppressed,
+    })?
+  >?
+  textSelection;
   final ValueListenable<Offset?>? textSelectionDrag;
-  final VoidCallback? onExitTextSelection;
+  final MessageTextSelectionController? textSelectionController;
+  final bool Function(Offset globalPosition)? textSelectionExitTest;
+  final void Function(String messageId)? onExitTextSelection;
   final String? commentsLabel;
   final VoidCallback? onCommentsTap;
   final CachedMessage? Function(String messageId)? resolveLocalMessage;
@@ -1049,6 +1060,8 @@ class MessageBubble extends StatelessWidget {
     this.senderAvatarOverride,
     this.textSelection,
     this.textSelectionDrag,
+    this.textSelectionController,
+    this.textSelectionExitTest,
     this.onExitTextSelection,
     this.commentsLabel,
     this.onCommentsTap,
@@ -2304,18 +2317,43 @@ class MessageBubble extends StatelessWidget {
     if (listenable == null || message.selectableText == null) {
       return textWidget;
     }
-    return ValueListenableBuilder<({String id, Offset pos})?>(
+    final selectable = SelectableTextHitArea(
+      child: MouseRegion(
+        cursor: SystemMouseCursors.text,
+        child: textWidget,
+      ),
+    );
+    return ValueListenableBuilder<
+      ({
+        String id,
+        Offset pos,
+        MessageTextSelectionGranularity granularity,
+        bool showHandles,
+        bool suppressed,
+      })?
+    >(
       valueListenable: listenable,
       builder: (context, req, child) {
         if (req == null || req.id != message.id) return child!;
         return SelectableMessageText(
+          key: ValueKey((
+            req.id,
+            req.pos,
+            req.granularity,
+            req.showHandles,
+          )),
           initialGlobalPosition: req.pos,
+          granularity: req.granularity,
+          showHandles: req.showHandles,
+          suppressed: req.suppressed,
+          shouldExitAt: textSelectionExitTest,
+          controller: textSelectionController,
           dragPosition: textSelectionDrag,
-          onExit: onExitTextSelection ?? () {},
+          onExit: () => onExitTextSelection?.call(message.id),
           child: child!,
         );
       },
-      child: textWidget,
+      child: selectable,
     );
   }
 

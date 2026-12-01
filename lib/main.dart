@@ -116,6 +116,7 @@ import 'frontend/debug/fps_overlay_layer.dart';
 import 'frontend/debug/performance_monitor.dart';
 import 'frontend/screens/auth/login_screen.dart';
 import 'frontend/widgets/adaptive_shell.dart';
+import 'frontend/widgets/app_scroll_behavior.dart';
 import 'frontend/widgets/chat_wallpaper_view.dart' show WallpaperImages;
 import 'frontend/widgets/theme_wallpaper.dart' show precacheWallpaperTheme;
 import 'frontend/widgets/custom_notification.dart';
@@ -1164,6 +1165,7 @@ class KometAppState extends State<KometApp>
             return MaterialApp(
               title: 'Komet',
               debugShowCheckedModeBanner: false,
+              scrollBehavior: const AppScrollBehavior(),
               locale: _locale,
               themeMode: _effectiveThemeMode,
               themeAnimationDuration: Duration.zero,

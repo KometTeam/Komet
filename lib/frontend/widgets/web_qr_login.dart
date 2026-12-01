@@ -8,7 +8,7 @@ import 'small_spinner.dart';
 import '../../core/config/app_fonts.dart';
 
 Future<bool> showWebQrLoginConfirmSheet(BuildContext context) async {
-  final agreed = await showModalBottomSheet<bool>(
+  final agreed = await showAppBottomSheet<bool>(
     context: context,
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
     shape: kSheetShape,

@@ -97,7 +97,7 @@ class DebugServerSection extends StatelessWidget {
   const DebugServerSection({super.key, required this.controller});
 
   Future<void> _pickHost(BuildContext context) async {
-    final host = await showModalBottomSheet<String>(
+    final host = await showAppBottomSheet<String>(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
       shape: kSheetShape,

@@ -22,7 +22,7 @@ class PollDraft {
 
 Future<PollDraft?> showCreatePollSheet(BuildContext context) {
   final cs = Theme.of(context).colorScheme;
-  return showModalBottomSheet<PollDraft>(
+  return showAppBottomSheet<PollDraft>(
     context: context,
     isScrollControlled: true,
     backgroundColor: cs.surfaceContainerHigh,

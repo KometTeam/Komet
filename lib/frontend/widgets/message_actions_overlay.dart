@@ -21,6 +21,20 @@ import 'small_spinner.dart';
 
 export 'reaction_picker.dart' show ReactionEmoji;
 
+class MessageActionItem {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  const MessageActionItem(
+    this.icon,
+    this.label,
+    this.onTap, {
+    this.destructive = false,
+  });
+}
+
 class MessageReader {
   final int id;
   final String name;
@@ -120,6 +134,9 @@ void showMessageActions({
   VoidCallback? onCopyLink,
   VoidCallback? onSave,
   VoidCallback? onSaveAs,
+  VoidCallback? onCopySelection,
+  VoidCallback? onSelectAllText,
+  List<MessageActionItem> extraActions = const [],
   bool isPinned = false,
   VoidCallback? onPinSticker,
   bool isStickerPinned = false,
@@ -173,6 +190,9 @@ void showMessageActions({
       onCopyLink: onCopyLink,
       onSave: onSave,
       onSaveAs: onSaveAs,
+      onCopySelection: onCopySelection,
+      onSelectAllText: onSelectAllText,
+      extraActions: extraActions,
       isPinned: isPinned,
       onPinSticker: onPinSticker,
       isStickerPinned: isStickerPinned,
@@ -225,6 +245,9 @@ class _MessageActionsLayer extends StatefulWidget {
   final VoidCallback? onCopyLink;
   final VoidCallback? onSave;
   final VoidCallback? onSaveAs;
+  final VoidCallback? onCopySelection;
+  final VoidCallback? onSelectAllText;
+  final List<MessageActionItem> extraActions;
   final bool isPinned;
   final VoidCallback? onPinSticker;
   final bool isStickerPinned;
@@ -264,6 +287,9 @@ class _MessageActionsLayer extends StatefulWidget {
     this.onCopyLink,
     this.onSave,
     this.onSaveAs,
+    this.onCopySelection,
+    this.onSelectAllText,
+    this.extraActions = const [],
     this.isPinned = false,
     this.onPinSticker,
     this.isStickerPinned = false,
@@ -357,9 +383,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   }
 
   bool get _reactionsEnabled =>
-      widget.onReact != null &&
-      widget.quickReactions.isNotEmpty &&
-      widget.interaction != MessageActionsInteraction.click;
+      widget.onReact != null && widget.quickReactions.isNotEmpty;
 
   @override
   void didChangeDependencies() {
@@ -551,7 +575,12 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   List<_Action> _buildActions() {
     final l10n = AppLocalizations.of(context)!;
     final copyText = widget.copyText;
-    final canCopy = widget.allowCopy && copyText != null && copyText.isNotEmpty;
+    final copySelection = widget.onCopySelection;
+    final canCopy =
+        widget.allowCopy &&
+        copyText != null &&
+        copyText.isNotEmpty &&
+        copySelection == null;
     return <_Action>[
       if (widget.onRetry != null)
         _Action(Symbols.refresh, l10n.msgActionsRetry, _retry),
@@ -559,7 +588,12 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
         _Action(Symbols.reply, l10n.msgActionsReply, _reply),
       if (widget.onForward != null)
         _Action(Symbols.forward, l10n.msgActionsForward, _forward),
-      if (canCopy) _Action(Symbols.content_copy, l10n.msgActionsCopy, _copy),
+      if (copySelection != null)
+        _Action(Symbols.content_copy, l10n.msgActionsCopy, _copySelection)
+      else if (canCopy)
+        _Action(Symbols.content_copy, l10n.msgActionsCopy, _copy),
+      if (widget.onSelectAllText != null)
+        _Action(Symbols.select_all, l10n.msgActionsSelectAll, _selectAllText),
       if (widget.onCopyLink != null)
         _Action(Symbols.link, l10n.msgActionsCopyLink, _copyLink),
       if (widget.onSave != null)
@@ -607,6 +641,13 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
           l10n.msgActionsDelete,
           _delete,
           destructive: true,
+        ),
+      for (final action in widget.extraActions)
+        _Action(
+          action.icon,
+          action.label,
+          () => _runExtraAction(action.onTap),
+          destructive: action.destructive,
         ),
     ];
   }
@@ -731,6 +772,23 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
     await _close();
   }
 
+  Future<void> _runExtraAction(VoidCallback action) async {
+    await _close();
+    action();
+  }
+
+  Future<void> _copySelection() async {
+    final copy = widget.onCopySelection;
+    await _close();
+    copy?.call();
+  }
+
+  Future<void> _selectAllText() async {
+    final selectAll = widget.onSelectAllText;
+    await _close();
+    selectAll?.call();
+  }
+
   Future<void> _delete() async {
     final onDelete = widget.onDelete;
     await _close();
@@ -801,7 +859,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isClick = widget.interaction == MessageActionsInteraction.click;
-    final showReactions = _reactionsEnabled && !isClick;
+    final showReactions = _reactionsEnabled;
     return AnimatedBuilder(
       animation: Listenable.merge([_animation, _expandController]),
       builder: (ctx, _) {
@@ -812,6 +870,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
 
         return GestureDetector(
           onTap: _close,
+          onSecondaryTapDown: (_) => _close(),
           behavior: HitTestBehavior.opaque,
           child: Stack(
             children: [

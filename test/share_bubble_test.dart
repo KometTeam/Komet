@@ -138,7 +138,7 @@ void main() {
                 isSelectionActive: () => true,
                 onToggleSelection: () {},
                 onEnterSelection: () {},
-                onStartTextSelection: (_) {},
+                onStartTextSelection: (_, _, _) {},
                 onDragTextSelection: (_) {},
                 onDelete: () {},
                 isPinned: () => false,

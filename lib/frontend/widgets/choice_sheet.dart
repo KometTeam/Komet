@@ -12,7 +12,7 @@ Future<T?> showChoiceSheet<T>(
   required T selected,
   required String Function(T option) labelOf,
 }) {
-  return showModalBottomSheet<T>(
+  return showAppBottomSheet<T>(
     context: context,
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
     shape: kSheetShape,

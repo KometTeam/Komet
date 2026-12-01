@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komet/core/utils/haptics.dart';
@@ -97,6 +98,27 @@ void main() {
     await harness.dispose(tester);
   });
 
+  testWidgets('a mouse drag does not trigger the back swipe', (tester) async {
+    final harness = _Harness();
+    await harness.pump(tester);
+    final initialLeft = tester.getTopLeft(find.byKey(_pageKey)).dx;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(_messageKey)),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(
+      const Offset(450, 0),
+      timeStamp: const Duration(milliseconds: 700),
+    );
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(_pageKey), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(_pageKey)).dx, initialLeft);
+    await harness.dispose(tester);
+  });
+
   testWidgets('an interrupted route releases its active back gesture', (
     tester,
   ) async {
@@ -172,6 +194,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(harness.replies, 0);
     expect(tester.getTopLeft(find.byKey(_messageKey)).dx, 0);
+    await harness.dispose(tester);
+  });
+
+  testWidgets('a mouse drag does not trigger the reply swipe', (tester) async {
+    final harness = _Harness();
+    await harness.pump(tester);
+    final initialLeft = tester.getTopLeft(find.byKey(_messageKey)).dx;
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(_messageKey)),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(const Offset(-120, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(harness.replies, 0);
+    expect(tester.getTopLeft(find.byKey(_messageKey)).dx, initialLeft);
     await harness.dispose(tester);
   });
 

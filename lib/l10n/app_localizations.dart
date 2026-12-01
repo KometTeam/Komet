@@ -1424,6 +1424,30 @@ abstract class AppLocalizations {
   /// **'Delete'**
   String get msgActionsDelete;
 
+  /// No description provided for @selectionCopyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy selected as text'**
+  String get selectionCopyText;
+
+  /// No description provided for @selectionForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward selected'**
+  String get selectionForward;
+
+  /// No description provided for @selectionDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete selected'**
+  String get selectionDelete;
+
+  /// No description provided for @selectionClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selection'**
+  String get selectionClear;
+
   /// No description provided for @msgActionsRetry.
   ///
   /// In en, this message translates to:

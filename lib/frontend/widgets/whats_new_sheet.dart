@@ -18,7 +18,7 @@ Future<void> showWhatsNewSheet(BuildContext context, String version) async {
     Localizations.localeOf(context).languageCode,
   );
   if (!context.mounted) return;
-  await showModalBottomSheet<void>(
+  await showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: cs.surfaceContainerHigh,

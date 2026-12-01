@@ -53,7 +53,7 @@ Future<void> showCallParticipantsSheet(
   required void Function(BuildContext anchor) onCopyLink,
   required VoidCallback onAddParticipants,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -83,7 +83,7 @@ Future<void> showCallParticipantMenu(
   required VoidCallback onMessage,
   required VoidCallback onSwitchCamera,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     showDragHandle: true,
     backgroundColor: scheme.surfaceContainerHigh,

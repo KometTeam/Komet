@@ -14,7 +14,7 @@ Future<String?> showPastePreviewSheet(
   String initialCaption = '',
 }) {
   final cs = Theme.of(context).colorScheme;
-  return showModalBottomSheet<String>(
+  return showAppBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     backgroundColor: cs.surfaceContainerHigh,
