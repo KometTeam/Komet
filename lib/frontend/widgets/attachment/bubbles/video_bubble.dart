@@ -66,8 +66,7 @@ class VideoBubble extends StatelessWidget {
         ? videoWidth / h
         : 16 / 9;
     final box = BubbleContext.mediaBoxSize(
-      width: videoWidth?.toDouble(),
-      height: h?.toDouble(),
+      aspect: aspect,
       hasCaption: hasCaption,
       maxWidth: ctx.maxMediaWidth,
       maxHeight: ctx.mediaMaxHeight,

@@ -106,6 +106,7 @@ class BubbleContext {
   final bool likelyForwarded;
   final Widget Function(Widget)? selectable;
   final double maxMediaWidth;
+  final double mediaMaxHeight;
 
   BubbleContext({
     required this.context,
@@ -137,7 +138,9 @@ class BubbleContext {
     this.likelyForwarded = false,
     this.selectable,
     this.maxMediaWidth = 560,
-  }) : dim = text.withValues(alpha: 0.7),
+    double? mediaMaxHeight,
+  }) : mediaMaxHeight = mediaMaxHeight ?? maxMediaWidth,
+       dim = text.withValues(alpha: 0.7),
        showsStatus = showsStatus ?? isMe;
 
   static Size containedSize(Size box, double aspect) {
@@ -148,29 +151,21 @@ class BubbleContext {
   }
 
   static Size mediaBoxSize({
-    required double? width,
-    required double? height,
+    required double aspect,
     required bool hasCaption,
     required double maxWidth,
     required double maxHeight,
     bool fitWidth = false,
   }) {
     final minWidth = hasCaption ? captionedMediaMinWidth : photoMinSize;
-    final cappedHeight = math.max(photoMinSize, maxHeight);
-    final aspect = (width != null && height != null && width > 0 && height > 0)
-        ? width / height
-        : 1.0;
-    var boxWidth = math.max(minWidth, maxWidth);
-    if (fitWidth) {
-      boxWidth = math.max(minWidth, math.min(boxWidth, cappedHeight * aspect));
-    }
+    final boxWidth = fitWidth
+        ? math.min(maxWidth, math.max(minWidth, maxHeight * aspect))
+        : maxWidth;
     return Size(
-      boxWidth.toDouble(),
-      (boxWidth / aspect).clamp(photoMinSize, cappedHeight).toDouble(),
+      boxWidth,
+      math.min(maxHeight, math.max(photoMinSize, boxWidth / aspect)),
     );
   }
-
-  double get mediaMaxHeight => maxMediaWidth;
 
   String? get contentText =>
       presentation == null ? message.text : presentation!.text;
@@ -212,6 +207,7 @@ class BubbleContext {
     likelyForwarded: likelyForwarded,
     selectable: selectable,
     maxMediaWidth: maxMediaWidth,
+    mediaMaxHeight: mediaMaxHeight,
   );
 
   String get clockText {

@@ -7,6 +7,7 @@ import '../../../../core/utils/haptics.dart';
 import '../../../../models/attachment.dart';
 import '../../formatted_message_text.dart';
 import '../../link_confirm_sheet.dart';
+import '../../thumbnail_provider.dart';
 import 'bubble_context.dart';
 
 class ShareBubble extends StatelessWidget {
@@ -44,10 +45,6 @@ class ShareBubble extends StatelessWidget {
         (image?.width ?? 0) >= _wideImageMinWidth &&
         imageAspect >= _wideImageMinAspect;
     final thumbnail = imageUrl.isNotEmpty && !wideImage;
-    final imageHeight = math.min(
-      width / imageAspect,
-      width * _wideImageHeightShare,
-    ).toDouble();
 
     Widget textBlock({required EdgeInsets padding}) => Padding(
       padding: padding,
@@ -101,14 +98,15 @@ class ShareBubble extends StatelessWidget {
               textBlock(
                 padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
               ),
-              CachedNetworkImage(
-                imageUrl: imageUrl,
-                width: width,
-                height: imageHeight,
-                fit: BoxFit.cover,
-                memCacheWidth: (width * dpr).round(),
-                fadeInDuration: const Duration(milliseconds: 120),
-                errorWidget: (_, _, _) => const SizedBox.shrink(),
+              AspectRatio(
+                aspectRatio: math.max(imageAspect, 1 / _wideImageHeightShare),
+                child: CachedNetworkImage(
+                  imageUrl: imageUrl,
+                  fit: BoxFit.cover,
+                  memCacheWidth: (width * dpr).round(),
+                  fadeInDuration: const Duration(milliseconds: 120),
+                  errorWidget: (_, _, _) => const SizedBox.shrink(),
+                ),
               ),
             ],
           )
@@ -126,14 +124,14 @@ class ShareBubble extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(0, 8, 10, 10),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: CachedNetworkImage(
-                      imageUrl: imageUrl,
-                      width: _thumbnailSize,
-                      height: _thumbnailSize,
-                      fit: BoxFit.cover,
-                      memCacheWidth: (_thumbnailSize * dpr).round(),
-                      fadeInDuration: const Duration(milliseconds: 120),
-                      errorWidget: (_, _, _) => const SizedBox.shrink(),
+                    child: SizedBox.square(
+                      dimension: _thumbnailSize,
+                      child: NetworkThumbnail(
+                        url: imageUrl,
+                        size: (_thumbnailSize * dpr).round(),
+                        fadeInDuration: const Duration(milliseconds: 120),
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                      ),
                     ),
                   ),
                 ),

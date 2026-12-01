@@ -123,8 +123,7 @@ class PhotoBubble extends StatelessWidget {
     double maxWidth = BubbleContext.photoMaxSize,
     double maxHeight = BubbleContext.photoMaxSize,
   }) => BubbleContext.mediaBoxSize(
-    width: _intrinsicWidth(item)?.toDouble(),
-    height: _intrinsicHeight(item)?.toDouble(),
+    aspect: _aspectRatio(item),
     hasCaption: hasCaption,
     maxWidth: maxWidth,
     maxHeight: maxHeight,
