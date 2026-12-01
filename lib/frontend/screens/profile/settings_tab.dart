@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/cache/self_presence.dart';
@@ -371,11 +372,7 @@ class _SettingsTabState extends State<SettingsTab>
   }
 
   static ImageProvider _avatarThumbnail(String url) =>
-      ResizeImage.resizeIfNeeded(
-        _avatarThumbSize,
-        _avatarThumbSize,
-        CachedNetworkImageProvider(url),
-      );
+      thumbnailProvider(CachedNetworkImageProvider(url), _avatarThumbSize);
 
   void _openAvatarMenu() {
     final rect = anchorRectOf(_avatarMenuKey);
@@ -1381,13 +1378,11 @@ class _SettingsTabState extends State<SettingsTab>
                 children: [
                   // #***! уменьшенный кадр показываем сразу, поверх него
                   // догружается полноразмерный — иначе в развёрнутой шапке мыло
-                  CachedNetworkImage(
-                    imageUrl: base,
-                    fit: BoxFit.cover,
-                    memCacheWidth: _avatarThumbSize,
-                    memCacheHeight: _avatarThumbSize,
-                    placeholder: (_, _) => letterFallback,
-                    errorWidget: (_, _, _) => letterFallback,
+                  NetworkThumbnail(
+                    url: base,
+                    size: _avatarThumbSize,
+                    placeholderBuilder: (_) => letterFallback,
+                    errorBuilder: (_, _, _) => letterFallback,
                   ),
                   if (_headerEverExpanded)
                     CachedNetworkImage(

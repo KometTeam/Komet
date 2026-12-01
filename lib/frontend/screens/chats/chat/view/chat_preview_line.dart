@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:komet/core/utils/text_format.dart';
@@ -247,11 +247,11 @@ ImageProvider? _thumbProvider(String source) {
   if (source.startsWith('data:')) {
     provider = _decodeDataUri(source);
   } else if (source.startsWith('http')) {
-    provider = CachedNetworkImageProvider(source, maxWidth: 64, maxHeight: 64);
+    provider = networkThumbnailProvider(source, 64);
   } else if (source.startsWith('file:')) {
-    provider = ResizeImage(
+    provider = thumbnailProvider(
       FileImage(File.fromUri(Uri.parse(source))),
-      width: _localThumbWidth,
+      _localThumbWidth,
     );
   } else {
     provider = null;
