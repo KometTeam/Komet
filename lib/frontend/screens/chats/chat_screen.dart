@@ -5383,14 +5383,14 @@ class _ChatScreenState extends State<ChatScreen>
 
     return LayoutBuilder(
       builder: (context, listConstraints) =>
-          _buildMessagesStack(items, visibleCount, listConstraints.maxWidth),
+          _buildMessagesStack(items, visibleCount, listConstraints.biggest),
     );
   }
 
   Widget _buildMessagesStack(
     List<Object> items,
     int visibleCount,
-    double listWidth,
+    Size listSize,
   ) {
     return Stack(
       key: _listKey,
@@ -5506,7 +5506,8 @@ class _ChatScreenState extends State<ChatScreen>
                             ),
                           ),
                           resolveLocalMessage: _chatController.byId,
-                          listWidth: listWidth,
+                          listWidth: listSize.width,
+                          listHeight: listSize.height,
                           onAvatarTap: _openSenderProfile,
                           onForwardedSourceTap: _openForwardedSource,
                           onStickerTap: _openStickerPack,
