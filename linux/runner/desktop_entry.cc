@@ -1,0 +1,148 @@
+#include "desktop_entry.h"
+
+#include <glib.h>
+#include <glib/gstdio.h>
+
+#include <string>
+
+namespace {
+
+constexpr const char* kSchemeMimeTypes[] = {
+    "x-scheme-handler/komet",
+    "x-scheme-handler/max",
+};
+
+std::string executable_path() {
+  g_autofree gchar* link = g_file_read_link("/proc/self/exe", nullptr);
+  if (link == nullptr) {
+    return {};
+  }
+  g_autofree gchar* path = g_canonicalize_filename(link, nullptr);
+  return path;
+}
+
+std::string applications_dir() {
+  g_autofree gchar* dir =
+      g_build_filename(g_get_user_data_dir(), "applications", nullptr);
+  g_mkdir_with_parents(dir, 0755);
+  return dir;
+}
+
+std::string desktop_file_path() {
+  g_autofree gchar* path = g_build_filename(
+      applications_dir().c_str(), APPLICATION_ID ".desktop", nullptr);
+  return path;
+}
+
+std::string quote_exec_argument(const std::string& argument) {
+  std::string quoted = "\"";
+  for (char c : argument) {
+    if (c == '"' || c == '`' || c == '$' || c == '\\') {
+      quoted += '\\';
+    }
+    quoted += c;
+  }
+  quoted += '"';
+  return quoted;
+}
+
+std::string desktop_entry_contents(const std::string& executable,
+                                   const std::string& icon) {
+  std::string mime_types;
+  for (const char* mime_type : kSchemeMimeTypes) {
+    if (!mime_types.empty()) {
+      mime_types += ';';
+    }
+    mime_types += mime_type;
+  }
+  return "[Desktop Entry]\n"
+         "Type=Application\n"
+         "Name=Komet\n"
+         "Exec=" +
+         quote_exec_argument(executable) +
+         " %u\n"
+         "Icon=" +
+         icon +
+         "\n"
+         "Terminal=false\n"
+         "NoDisplay=true\n"
+         "MimeType=" +
+         mime_types + ";\n";
+}
+
+void run(const std::string& command) {
+  g_spawn_command_line_sync(command.c_str(), nullptr, nullptr, nullptr,
+                            nullptr);
+}
+
+void register_mime_types(const std::string& applications_directory) {
+  g_autofree gchar* quoted_file =
+      g_shell_quote(APPLICATION_ID ".desktop");
+  for (const char* mime_type : kSchemeMimeTypes) {
+    run(std::string("xdg-mime default ") + quoted_file + " " + mime_type);
+  }
+  g_autofree gchar* quoted_dir = g_shell_quote(applications_directory.c_str());
+  run(std::string("update-desktop-database ") + quoted_dir);
+}
+
+bool system_desktop_entry_exists() {
+  const gchar* const* data_dirs = g_get_system_data_dirs();
+  for (const gchar* const* dir = data_dirs; *dir != nullptr; dir++) {
+    g_autofree gchar* path = g_build_filename(
+        *dir, "applications", APPLICATION_ID ".desktop", nullptr);
+    if (g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+std::string desktop_entry_icon_path() {
+  const std::string dir = executable_path();
+  if (dir.empty()) {
+    return {};
+  }
+  g_autofree gchar* executable_dir =
+      g_path_get_dirname(dir.c_str());
+  g_autofree gchar* icon =
+      g_build_filename(executable_dir, "data", "flutter_assets", "assets",
+                       "komet_icon.png", nullptr);
+  return icon;
+}
+
+void desktop_entry_ensure() {
+  const std::string applications_directory = applications_dir();
+  g_autofree gchar* legacy = g_build_filename(
+      applications_directory.c_str(), "komet-url-handler.desktop", nullptr);
+  g_remove(legacy);
+
+  const std::string path = desktop_file_path();
+  if (system_desktop_entry_exists()) {
+    g_remove(path.c_str());
+    return;
+  }
+
+  const std::string executable = executable_path();
+  const std::string icon = desktop_entry_icon_path();
+  if (executable.empty() || icon.empty()) {
+    return;
+  }
+
+  const std::string contents = desktop_entry_contents(executable, icon);
+
+  g_autofree gchar* existing = nullptr;
+  gsize existing_size = 0;
+  if (g_file_get_contents(path.c_str(), &existing, &existing_size, nullptr) &&
+      std::string(existing, existing_size) == contents) {
+    return;
+  }
+
+  if (!g_file_set_contents(path.c_str(), contents.c_str(), contents.size(),
+                           nullptr)) {
+    return;
+  }
+
+  register_mime_types(applications_directory);
+}
