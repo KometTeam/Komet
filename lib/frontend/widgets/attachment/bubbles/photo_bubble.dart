@@ -17,7 +17,7 @@ import '../../text_with_meta.dart';
 import 'album_layout.dart';
 import '../../upload_bytes_label.dart';
 import '../../upload_progress_ring.dart';
-import 'edge_stretch_fill.dart';
+import 'blurred_backdrop.dart';
 import 'bubble_context.dart';
 import 'media_autoplay.dart';
 import 'network_photo.dart';
@@ -117,49 +117,18 @@ class PhotoBubble extends StatelessWidget {
     );
   }
 
-  static double layoutWidth(
-    List<MessageAttachment> media, {
+  static Size _displaySize(
+    MessageAttachment item, {
     bool hasCaption = false,
-  }) {
-    if (media.length != 1) return BubbleContext.photoMaxSize;
-    return _displaySize(media.single, hasCaption: hasCaption).width;
-  }
-
-  static Size _displaySize(MessageAttachment item, {bool hasCaption = false}) {
-    final minWidth = hasCaption
-        ? BubbleContext.captionedMediaMinWidth
-        : BubbleContext.photoMinSize;
-    final width = _intrinsicWidth(item)?.toDouble() ?? 200;
-    final height = _intrinsicHeight(item)?.toDouble() ?? 200;
-
-    final downScale = math.min(
-      1.0,
-      math.min(
-        BubbleContext.photoMaxSize / width,
-        BubbleContext.photoMaxSize / height,
-      ),
-    );
-    var displayWidth = width * downScale;
-    var displayHeight = height * downScale;
-
-    final upScale = math.max(
-      1.0,
-      math.max(
-        minWidth / displayWidth,
-        BubbleContext.photoMinSize / displayHeight,
-      ),
-    );
-    displayWidth *= upScale;
-    displayHeight *= upScale;
-
-    return Size(
-      displayWidth.clamp(minWidth, BubbleContext.photoMaxSize),
-      displayHeight.clamp(
-        BubbleContext.photoMinSize,
-        BubbleContext.photoMaxSize,
-      ),
-    );
-  }
+    double maxWidth = BubbleContext.photoMaxSize,
+    double maxHeight = BubbleContext.photoMaxSize,
+  }) => BubbleContext.mediaBoxSize(
+    aspect: _aspectRatio(item),
+    hasCaption: hasCaption,
+    maxWidth: maxWidth,
+    maxHeight: maxHeight,
+    fitWidth: true,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +164,12 @@ class PhotoBubble extends StatelessWidget {
 
     if (count == 1) {
       return SizedBox(
-        width: layoutWidth(media, hasCaption: true),
+        width: _displaySize(
+          media.single,
+          hasCaption: true,
+          maxWidth: ctx.maxMediaWidth,
+          maxHeight: ctx.mediaMaxHeight,
+        ).width,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,7 +221,12 @@ class PhotoBubble extends StatelessWidget {
     required bool hasCaption,
     required bool hasContentAbove,
   }) {
-    final size = _displaySize(photo, hasCaption: hasCaption);
+    final size = _displaySize(
+      photo,
+      hasCaption: hasCaption,
+      maxWidth: ctx.maxMediaWidth,
+      maxHeight: ctx.mediaMaxHeight,
+    );
     final dpr = MediaQuery.of(ctx.context).devicePixelRatio;
 
     final matchTop = hasCaption && !hasContentAbove;
@@ -346,10 +325,7 @@ class PhotoBubble extends StatelessWidget {
 
   static Size _shownSize(MessageAttachment photo, Size box) {
     if (!_isLetterboxed(photo, box)) return box;
-    final imageAspect = _aspectRatio(photo);
-    return imageAspect < box.width / box.height
-        ? Size(box.height * imageAspect, box.height)
-        : Size(box.width, box.width / imageAspect);
+    return BubbleContext.containedSize(box, _aspectRatio(photo));
   }
 
   Widget _buildLetterboxedImage(
@@ -374,22 +350,21 @@ class PhotoBubble extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _buildEdgeFill(ctx, photo, memWidth: memWidth, memHeight: memHeight),
+          _buildBackdrop(ctx, photo, memWidth: memWidth, memHeight: memHeight),
           Center(child: image),
         ],
       ),
     );
   }
 
-  Widget _buildEdgeFill(
+  Widget _buildBackdrop(
     BubbleContext ctx,
     MessageAttachment photo, {
     required int memWidth,
     required int memHeight,
   }) {
-    Widget fill(ImageProvider? source) => EdgeStretchFill(
+    Widget fill(ImageProvider? source) => BlurredBackdrop(
       source: source,
-      imageAspect: _aspectRatio(photo),
       fallback: ctx.cs.surfaceContainerHighest,
     );
     final preview = dataUriImage(photo, photo.previewData);

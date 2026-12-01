@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:komet/backend/modules/messages.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -4039,11 +4039,7 @@ class _ChatListScreenState extends State<ChatListScreen>
     if (imageUrl.isNotEmpty) {
       unawaited(
         precacheImage(
-          CachedNetworkImageProvider(
-            imageUrl,
-            maxWidth: kAvatarThumbSize,
-            maxHeight: kAvatarThumbSize,
-          ),
+          networkThumbnailProvider(imageUrl, kAvatarThumbSize),
           context,
         ),
       );
@@ -4231,17 +4227,9 @@ class _ChatListScreenState extends State<ChatListScreen>
         backgroundImage: isSavedMessages
             ? null
             : local != null
-            ? ResizeImage(
-                local,
-                width: kAvatarThumbSize,
-                height: kAvatarThumbSize,
-              )
+            ? thumbnailProvider(local, kAvatarThumbSize)
             : imageUrl.isNotEmpty
-            ? CachedNetworkImageProvider(
-                imageUrl,
-                maxWidth: kAvatarThumbSize,
-                maxHeight: kAvatarThumbSize,
-              )
+            ? networkThumbnailProvider(imageUrl, kAvatarThumbSize)
             : null,
         child: isSavedMessages
             ? Icon(

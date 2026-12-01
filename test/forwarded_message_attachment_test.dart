@@ -298,10 +298,6 @@ void main() {
       expect(find.text('0'), findsNothing);
       expect(
         tester.getSize(find.byType(ForwardedHeader)).width,
-        closeTo(200, 0.1),
-      );
-      expect(
-        tester.getSize(find.byType(ForwardedHeader)).width,
         closeTo(tester.getSize(find.byType(PhotoBubble)).width, 0.1),
       );
       expect(
@@ -363,7 +359,7 @@ void main() {
       expect(find.text('0:09'), findsOneWidget);
       final forwardedWidth = tester.getSize(find.byType(ForwardedHeader)).width;
       final videoWidth = tester.getSize(find.byType(VideoBubble)).width;
-      expect(forwardedWidth, closeTo(BubbleContext.photoMaxSize, 0.1));
+      expect(videoWidth, greaterThan(BubbleContext.photoMaxSize));
       expect(forwardedWidth, closeTo(videoWidth, 0.1));
       final preview = find.descendant(
         of: find.byType(VideoBubble),

@@ -400,14 +400,10 @@ void main() {
           .ancestor(of: find.text('Вы'), matching: find.byType(Container))
           .first,
     );
-    final caption = _rectOf(
-      tester,
-      find.textContaining('Вот те раз', findRichText: true),
-    );
+    final photo = _rectOf(tester, find.byType(PhotoBubble));
 
-    expect(quote.width, closeTo(_photoWidth - 16, 1));
-    expect(quote.left, greaterThan(0));
-    expect(quote.right, lessThanOrEqualTo(caption.left + _photoWidth));
+    expect(quote.left, closeTo(photo.left + 8, 1));
+    expect(quote.right, closeTo(photo.right - 8, 1));
   });
 
   testWidgets('a bubble without a header or reply still hugs its text', (
@@ -487,12 +483,13 @@ void main() {
       tester,
       find.textContaining('Приглашаю', findRichText: true),
     );
+    final photo = _rectOf(tester, find.byType(PhotoBubble));
     final clock = _clockRect(tester);
 
     expect(
       caption.width,
       closeTo(
-        _photoWidth -
+        photo.width -
             BubbleContext.captionPaddingHorizontal -
             BubbleContext.captionPaddingRight,
         0.5,
@@ -507,13 +504,17 @@ void main() {
   ) async {
     await _pumpBubble(
       tester,
-      _photoWithCaption('- Если дача для', senderId: _longNamePeer),
+      _photoWithCaption(
+        'Подпись к фото',
+        senderId: _longNamePeer,
+        photoWidth: 180,
+      ),
     );
 
     final photo = _rectOf(tester, find.byType(PhotoBubble));
     final name = _rectOf(tester, find.text(_longName));
 
-    expect(photo.width, closeTo(_photoWidth, 0.5));
+    expect(photo.width, closeTo(_maxBubbleWidth * 180 / 240, 0.5));
     expect(name.right, lessThanOrEqualTo(photo.right + 1));
   });
 
@@ -531,7 +532,7 @@ void main() {
   });
 
   testWidgets('узкое фото без подписи остаётся узким', (tester) async {
-    await _pumpBubble(tester, _photoWithCaption('', photoWidth: 90));
+    await _pumpBubble(tester, _photoWithCaption('', photoWidth: 60));
 
     final photo = _rectOf(tester, find.byType(PhotoBubble));
 

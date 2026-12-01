@@ -2,10 +2,10 @@ import 'dart:async';
 import 'story_reply_quote.dart';
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:komet/main.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../backend/modules/messages.dart';
@@ -1024,6 +1024,7 @@ class MessageBubble extends StatelessWidget {
   final VoidCallback? onCommentsTap;
   final CachedMessage? Function(String messageId)? resolveLocalMessage;
   final double? listWidth;
+  final double? listHeight;
   final BubbleGeometry? geometry;
 
   const MessageBubble({
@@ -1066,6 +1067,7 @@ class MessageBubble extends StatelessWidget {
     this.onCommentsTap,
     this.resolveLocalMessage,
     this.listWidth,
+    this.listHeight,
     this.geometry,
   });
 
@@ -1381,11 +1383,7 @@ class MessageBubble extends StatelessWidget {
     if (senderAvatar != null && senderAvatar.isNotEmpty) {
       avatar = CircleAvatar(
         radius: _groupAvatarSize / 2,
-        backgroundImage: CachedNetworkImageProvider(
-          senderAvatar,
-          maxWidth: 96,
-          maxHeight: 96,
-        ),
+        backgroundImage: networkThumbnailProvider(senderAvatar, 96),
         backgroundColor: cs.primaryContainer,
       );
     } else {
@@ -1441,12 +1439,26 @@ class MessageBubble extends StatelessWidget {
     }
 
     final width = listWidth;
-    if (width != null) {
-      return _buildBubbleContent(context, cs, contentType, width);
+    final height = listHeight;
+    if (width != null && height != null) {
+      return _buildBubbleContent(context, cs, contentType, Size(width, height));
     }
     return LayoutBuilder(
-      builder: (context, constraints) =>
-          _buildBubbleContent(context, cs, contentType, constraints.maxWidth),
+      builder: (context, constraints) {
+        final position = Scrollable.maybeOf(
+          context,
+          axis: Axis.vertical,
+        )?.position;
+        final viewportHeight = position != null && position.hasViewportDimension
+            ? math.min(constraints.maxHeight, position.viewportDimension)
+            : constraints.maxHeight;
+        return _buildBubbleContent(
+          context,
+          cs,
+          contentType,
+          Size(width ?? constraints.maxWidth, height ?? viewportHeight),
+        );
+      },
     );
   }
 
@@ -1472,8 +1484,9 @@ class MessageBubble extends StatelessWidget {
     BuildContext context,
     ColorScheme cs,
     MessageType contentType,
-    double availableWidth,
+    Size viewport,
   ) {
+    if (viewport.isEmpty) return const SizedBox.shrink();
     final shape = _computeShape();
     final hasReactions = _hasReactions();
     final hasPhotoCap =
@@ -1507,10 +1520,10 @@ class MessageBubble extends StatelessWidget {
 
     final keyboard = _inlineKeyboard;
     final isVideoNote = _isVideoNote;
-    final screenWidth = availableWidth;
+    final postSize = viewport * 0.75;
     final maxBubbleWidth = isVideoNote
-        ? math.min(screenWidth - 24, 560.0)
-        : math.min(screenWidth * 0.75, 760.0);
+        ? (viewport.width - 24).clamp(0.0, 560.0).toDouble()
+        : math.min(postSize.width, 640.0);
     final noBubbleBackground =
         isVideoNote || _isSticker || jumboAnimoji != null;
     final bubbleColor = noBubbleBackground || BubbleChrome.hiddenOf(context)
@@ -1533,6 +1546,8 @@ class MessageBubble extends StatelessWidget {
       myId: myId,
       chatType: chatType,
       chatId: chatId,
+      maxMediaWidth: maxBubbleWidth,
+      mediaMaxHeight: math.min(maxBubbleWidth, postSize.height),
       chatName: peerName,
       photoActions: photoActions,
       overrideStatus: overrideStatus,
@@ -1704,19 +1719,13 @@ class MessageBubble extends StatelessWidget {
               _buildLeadingAvatar(cs)
             else if (showAvatarSlot && chatType == "CHAT")
               const SizedBox(width: _groupAvatarSize),
-            Column(
-              crossAxisAlignment: _outgoing
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
-              children: [
-                if (keyboard != null)
-                  _StackMatchTopWidth(
-                    top: bubbleBox,
-                    bottom: _buildInlineKeyboard(context, cs, keyboard),
-                  )
-                else
-                  bubbleBox,
-              ],
+            Flexible(
+              child: keyboard == null
+                  ? bubbleBox
+                  : _StackMatchTopWidth(
+                      top: bubbleBox,
+                      bottom: _buildInlineKeyboard(context, cs, keyboard),
+                    ),
             ),
           ],
         ),
@@ -2280,11 +2289,7 @@ class MessageBubble extends StatelessWidget {
       return CircleAvatar(
         radius: diameter / 2,
         backgroundColor: cs.primaryContainer,
-        backgroundImage: CachedNetworkImageProvider(
-          url,
-          maxWidth: 64,
-          maxHeight: 64,
-        ),
+        backgroundImage: networkThumbnailProvider(url, 64),
       );
     }
     final letter = (name != null && name.isNotEmpty)
