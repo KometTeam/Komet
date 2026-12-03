@@ -1,0 +1,163 @@
+name: Build desktop installers
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.47.0'
+
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      build: ${{ steps.meta.outputs.build }}
+      deb_version: ${{ steps.meta.outputs.deb_version }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: meta
+        shell: bash
+        run: |
+          RAW=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
+          VERSION=${RAW%%+*}
+          BUILD=${RAW#*+}
+          if [ "$RAW" = "$VERSION" ]; then BUILD=$GITHUB_RUN_NUMBER; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "deb_version=${VERSION}+${BUILD}" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: metadata
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: ./.github/actions/setup-rust
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: flutter pub get
+      - name: Build Windows
+        shell: pwsh
+        run: |
+          flutter build windows --release `
+            --build-name="${{ needs.metadata.outputs.version }}" `
+            --build-number="${{ needs.metadata.outputs.build }}" `
+            --dart-define=KOMET_UPDATE_BASE_URL=${{ vars.S3_PUBLIC_BASE_URL || 'https://cdn.komet.pw' }}
+      - name: Build MSI and portable ZIP
+        shell: pwsh
+        run: |
+          .\scripts\build_windows_msi.ps1 `
+            -AppVersion "${{ needs.metadata.outputs.version }}" `
+            -BuildNumber ${{ needs.metadata.outputs.build }}
+          Compress-Archive `
+            -Path build\windows\x64\runner\Release\* `
+            -DestinationPath dist\Komet-windows-x64.zip
+      - name: Verify MSI
+        shell: pwsh
+        run: |
+          if (!(Test-Path dist\Komet-windows-x64.msi)) { throw "MSI missing" }
+          $info = Get-Item dist\Komet-windows-x64.msi
+          if ($info.Length -lt 1MB) { throw "MSI is unexpectedly small" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: |
+            dist/Komet-windows-x64.msi
+            dist/Komet-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  linux:
+    needs: metadata
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config \
+            libgtk-3-dev libsecret-1-dev libjsoncpp-dev libmpv-dev mpv \
+            libopus-dev libogg-dev desktop-file-utils
+      - uses: ./.github/actions/setup-rust
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - run: flutter pub get
+      - name: Build Linux
+        run: |
+          flutter build linux --release \
+            --build-name="${{ needs.metadata.outputs.version }}" \
+            --build-number="${{ needs.metadata.outputs.build }}" \
+            --dart-define=KOMET_UPDATE_BASE_URL=${{ vars.S3_PUBLIC_BASE_URL || 'https://cdn.komet.pw' }}
+      - name: Build DEB and portable tarball
+        run: |
+          chmod +x scripts/package_linux_deb.sh
+          desktop-file-validate linux/packaging/ru.komet.app.desktop
+          scripts/package_linux_deb.sh \
+            build/linux/x64/release/bundle \
+            "${{ needs.metadata.outputs.deb_version }}" \
+            dist/Komet-linux-amd64.deb
+          tar -C build/linux/x64/release/bundle -czf dist/Komet-linux-x64.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: |
+            dist/Komet-linux-amd64.deb
+            dist/Komet-linux-x64.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
+  macos:
+    needs: metadata
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: ./.github/actions/setup-rust
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - run: flutter pub get
+      - run: ./scripts/fix_opus_macos.sh
+      - name: Build macOS
+        run: |
+          flutter config --no-enable-swift-package-manager
+          flutter build macos --release \
+            --build-name="${{ needs.metadata.outputs.version }}" \
+            --build-number="${{ needs.metadata.outputs.build }}" \
+            --dart-define=KOMET_UPDATE_BASE_URL=${{ vars.S3_PUBLIC_BASE_URL || 'https://cdn.komet.pw' }}
+      - name: Build PKG and portable ZIP
+        run: |
+          chmod +x scripts/package_macos_pkg.sh
+          APP=$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)
+          scripts/package_macos_pkg.sh "$APP" "${{ needs.metadata.outputs.version }}" dist/Komet-macos.pkg
+          ditto -c -k --keepParent "$APP" dist/Komet-macos.zip
+          test -s dist/Komet-macos.pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos
+          path: |
+            dist/Komet-macos.pkg
+            dist/Komet-macos.zip
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product
+      Id="*"
+      Name="Komet"
+      Language="1033"
+      Version="$(var.MsiVersion)"
+      Manufacturer="Komet Team"
+      UpgradeCode="{D6089325-558B-4B47-80D0-2A84DA48C6B0}">
+    <Package
+        InstallerVersion="500"
+        Compressed="yes"
+        InstallScope="perUser"
+        InstallPrivileges="limited"
+        Platform="x64" />
+    <MajorUpgrade
+        Schedule="afterInstallInitialize"
+        DowngradeErrorMessage="A newer version of Komet is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Property Id="ARPNOREPAIR" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/KometTeam/Komet" />
+    <Property Id="ARPPRODUCTICON" Value="KometIcon" />
+    <Icon
+        Id="KometIcon"
+        SourceFile="$(var.ProjectDir)\windows\runner\resources\app_icon.ico" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="LocalProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="Komet" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ProgramMenuKometFolder" Name="Komet" />
+      </Directory>
+    </Directory>
+
+    <DirectoryRef Id="ProgramMenuKometFolder">
+      <Component
+          Id="StartMenuShortcut"
+          Guid="{44666535-3398-4208-91C2-A2457B383E05}">
+        <Shortcut
+            Id="KometStartMenuShortcut"
+            Name="Komet"
+            Description="Komet"
+            Target="[INSTALLFOLDER]Komet.exe"
+            WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder
+            Id="RemoveProgramMenuKometFolder"
+            Directory="ProgramMenuKometFolder"
+            On="uninstall" />
+        <RegistryValue
+            Root="HKCU"
+            Key="Software\KometTeam\Komet"
+            Name="Installed"
+            Type="integer"
+            Value="1"
+            KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component
+          Id="KometProtocol"
+          Guid="{140DDE41-FAB9-4498-A124-D51F36C42AB3}">
+        <RegistryValue Root="HKCU" Key="Software\Classes\komet" Type="string" Value="URL:Komet" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\komet" Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\komet\DefaultIcon" Type="string" Value="[INSTALLFOLDER]Komet.exe,0" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\komet\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]Komet.exe&quot; &quot;%1&quot;" />
+      </Component>
+      <Component
+          Id="MaxProtocol"
+          Guid="{298E010E-E875-4603-B2A1-3D0768A2E313}">
+        <RegistryValue Root="HKCU" Key="Software\Classes\max" Type="string" Value="URL:Max" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\max" Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\max\DefaultIcon" Type="string" Value="[INSTALLFOLDER]Komet.exe,0" />
+        <RegistryValue Root="HKCU" Key="Software\Classes\max\shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]Komet.exe&quot; &quot;%1&quot;" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="Complete" Title="Komet" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="KometProtocol" />
+      <ComponentRef Id="MaxProtocol" />
+    </Feature>
+  </Product>
+</Wix>

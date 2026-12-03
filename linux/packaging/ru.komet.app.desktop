@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Komet
+Comment=Desktop client for MAX
+Exec=komet %u
+Icon=ru.komet.app
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+MimeType=x-scheme-handler/komet;x-scheme-handler/max;
+StartupWMClass=ru.komet.app
+StartupNotify=true

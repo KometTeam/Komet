@@ -61,6 +61,9 @@ content_type_for() {
   case "$1" in
     *.apk) echo "application/vnd.android.package-archive" ;;
     *.aab) echo "application/octet-stream" ;;
+    *.msi) echo "application/x-msi" ;;
+    *.pkg) echo "application/vnd.apple.installer+xml" ;;
+    *.deb) echo "application/vnd.debian.binary-package" ;;
     *.ipa) echo "application/octet-stream" ;;
     *.zip) echo "application/zip" ;;
     *.tar.gz) echo "application/gzip" ;;

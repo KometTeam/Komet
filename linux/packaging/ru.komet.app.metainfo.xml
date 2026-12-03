@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>ru.komet.app</id>
+  <name>Komet</name>
+  <summary>Desktop client for MAX</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <description>
+    <p>Komet is a cross-platform desktop client for the MAX messenger.</p>
+  </description>
+  <launchable type="desktop-id">ru.komet.app.desktop</launchable>
+  <url type="homepage">https://github.com/KometTeam/Komet</url>
+  <provides>
+    <binary>komet</binary>
+  </provides>
+  <categories>
+    <category>Network</category>
+    <category>Chat</category>
+  </categories>
+</component>
