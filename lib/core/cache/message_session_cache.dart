@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import '../../backend/modules/messages.dart';
+import '../config/windows_performance_policy.dart';
 
 // #***! сообщения чата плюс докрутили ли до начала
 class CachedChatMessages {
@@ -36,11 +37,18 @@ class MessageSessionCache {
     required bool reachedStart,
   }) {
     if (messages.isEmpty) return;
+    final limit = WindowsPerformancePolicy.messageSessionCacheLimit(
+      messages.length,
+    );
+    final firstKept = messages.length - limit;
+    final cachedMessages = List<CachedMessage>.of(
+      messages.getRange(firstKept, messages.length),
+    );
     final key = _key(accountId, chatId);
     _store.remove(key);
     _store[key] = CachedChatMessages(
-      List<CachedMessage>.of(messages),
-      reachedStart,
+      cachedMessages,
+      reachedStart && firstKept == 0,
     );
     // #***! переполнились, выкидываем старое
     while (_store.length > _capacity) {

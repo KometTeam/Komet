@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 abstract final class WindowsPerformancePolicy {
   static const int _snowFps = 12;
   static const double _messageCacheExtent = 700;
+  static const int _messageSessionCacheLimit = 150;
   static const int _mediaAutoplayLimit = 1;
 
   static bool get active => isActiveFor(
@@ -52,6 +53,11 @@ abstract final class WindowsPerformancePolicy {
   }) {
     if (!isActiveFor(platform: platform, isWeb: isWeb)) return configured;
     return math.min(configured, _messageCacheExtent);
+  }
+
+  static int messageSessionCacheLimit(int configured) {
+    if (!active) return configured;
+    return math.min(configured, _messageSessionCacheLimit);
   }
 
   static int mediaAutoplayLimit(int configured) => mediaAutoplayLimitFor(
