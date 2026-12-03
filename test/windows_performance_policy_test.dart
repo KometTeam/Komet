@@ -35,6 +35,14 @@ void main() {
       ),
       1,
     );
+    expect(
+      WindowsPerformancePolicy.verboseNetworkLoggingFor(
+        platform: TargetPlatform.windows,
+        isWeb: false,
+        debugRequested: false,
+      ),
+      isFalse,
+    );
   });
 
   test('leaves every non-Windows platform unchanged', () {
@@ -71,6 +79,14 @@ void main() {
         ),
         4,
       );
+      expect(
+        WindowsPerformancePolicy.verboseNetworkLoggingFor(
+          platform: platform,
+          isWeb: false,
+          debugRequested: false,
+        ),
+        isTrue,
+      );
     }
   });
 
@@ -89,6 +105,25 @@ void main() {
         configured: 3000,
       ),
       3000,
+    );
+    expect(
+      WindowsPerformancePolicy.verboseNetworkLoggingFor(
+        platform: TargetPlatform.windows,
+        isWeb: true,
+        debugRequested: false,
+      ),
+      isTrue,
+    );
+  });
+
+  test('keeps verbose Windows network logs available in explicit debug mode', () {
+    expect(
+      WindowsPerformancePolicy.verboseNetworkLoggingFor(
+        platform: TargetPlatform.windows,
+        isWeb: false,
+        debugRequested: true,
+      ),
+      isTrue,
     );
   });
 }
