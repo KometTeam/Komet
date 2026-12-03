@@ -214,7 +214,7 @@ abstract class UpdateInstaller {
     if (localAppData == null || localAppData.isEmpty) {
       throw StateError('LOCALAPPDATA is unavailable');
     }
-    final restart = '${localAppData}\\Programs\\Komet\\Komet.exe';
+    final restart = '$localAppData\\Programs\\Komet\\Komet.exe';
     await helper.writeAsString(r'''
 param(
   [int]$ParentPid,
