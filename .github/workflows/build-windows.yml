@@ -56,6 +56,28 @@ jobs:
           .\scripts\build_windows_msi.ps1 -AppVersion $parts[0] -BuildNumber ([int]$parts[1])
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/Komet-windows-x64.zip
 
+      - name: Smoke-test MSI install and uninstall
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path dist\Komet-windows-x64.msi).Path
+          $log = Join-Path $env:RUNNER_TEMP 'komet-msi-smoke.log'
+          $install = Start-Process msiexec.exe `
+            -ArgumentList @('/i', "`"$msi`"", '/qn', '/norestart', '/L*v', "`"$log`"") `
+            -Wait -PassThru
+          if ($install.ExitCode -notin @(0, 3010)) {
+            Get-Content $log -Tail 100
+            throw "MSI install failed with exit code $($install.ExitCode)"
+          }
+          $exe = Join-Path $env:ProgramFiles 'Komet\Komet.exe'
+          if (!(Test-Path $exe)) { throw "Installed executable not found: $exe" }
+          $uninstall = Start-Process msiexec.exe `
+            -ArgumentList @('/x', "`"$msi`"", '/qn', '/norestart') `
+            -Wait -PassThru
+          if ($uninstall.ExitCode -notin @(0, 3010)) {
+            throw "MSI uninstall failed with exit code $($uninstall.ExitCode)"
+          }
+          if (Test-Path $exe) { throw "MSI uninstall left the executable behind" }
+
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
