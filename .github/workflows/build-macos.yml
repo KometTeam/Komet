@@ -50,10 +50,18 @@ jobs:
           flutter config --no-enable-swift-package-manager
           ./scripts/build_dmg.sh
 
+      - name: Build PKG
+        run: |
+          chmod +x scripts/package_macos_pkg.sh
+          VERSION=$(awk '/^version:/ {print $2; exit}' pubspec.yaml | cut -d+ -f1)
+          scripts/package_macos_pkg.sh build/macos/Build/Products/Release/Komet.app "$VERSION" dist/Komet-macos.pkg
+
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
         with:
           name: komet-macos
-          path: dist/*.dmg
+          path: |
+            dist/*.dmg
+            dist/Komet-macos.pkg
           if-no-files-found: error
           retention-days: 30

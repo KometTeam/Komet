@@ -42,7 +42,7 @@ jobs:
       - name: Install Linux desktop dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libjsoncpp-dev libmpv-dev mpv libopus-dev libogg-dev
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libjsoncpp-dev libmpv-dev mpv libopus-dev libogg-dev desktop-file-utils
 
       - name: Setup Rust
         uses: ./.github/actions/setup-rust
@@ -58,12 +58,17 @@ jobs:
       - name: Package Linux
         run: |
           mkdir -p dist
+          chmod +x scripts/package_linux_deb.sh
+          RAW=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
+          scripts/package_linux_deb.sh build/linux/x64/release/bundle "${RAW%%+*}+${RAW#*+}" dist/Komet-linux-amd64.deb
           tar -C build/linux/x64/release/bundle -czf dist/Komet-linux-x64.tar.gz .
 
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
           name: komet-linux-x64
-          path: dist/Komet-linux-x64.tar.gz
+          path: |
+            dist/Komet-linux-amd64.deb
+            dist/Komet-linux-x64.tar.gz
           if-no-files-found: error
           retention-days: 30

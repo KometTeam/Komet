@@ -23,7 +23,7 @@ env:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
     permissions:
       contents: read
     steps:
@@ -51,13 +51,17 @@ jobs:
       - name: Package Windows
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $raw = ((Select-String -Path pubspec.yaml -Pattern '^version:').Line -split '\s+')[1]
+          $parts = $raw.Split('+')
+          .\scripts\build_windows_msi.ps1 -AppVersion $parts[0] -BuildNumber ([int]$parts[1])
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/Komet-windows-x64.zip
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: komet-windows-x64
-          path: dist/Komet-windows-x64.zip
+          path: |
+            dist/Komet-windows-x64.msi
+            dist/Komet-windows-x64.zip
           if-no-files-found: error
           retention-days: 30
