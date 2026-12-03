@@ -2,6 +2,8 @@ import 'dart:async';
 
 import '../protocol/packet.dart';
 import '../protocol/opcode_map.dart';
+import '../config/launch_flags.dart';
+import '../config/windows_performance_policy.dart';
 import '../utils/log_redact.dart';
 import '../utils/logger.dart';
 
@@ -80,17 +82,23 @@ class PacketDispatcher {
   // #***! сюда падает каждый пакет из сокета
   void dispatch(Packet packet) {
     final tag = Opcode.name(packet.opcode);
+    final verboseNetworkLogging =
+        WindowsPerformancePolicy.verboseNetworkLogging(
+          debugRequested: LaunchFlags.debug,
+        );
 
     // #***! ветка ответа на наш запрос
     if (packet.cmd == CmdType.ok ||
         packet.cmd == CmdType.error ||
         packet.cmd == CmdType.notFound) {
-      final payloadLog = packet.opcode == Opcode.login
-          ? '<скрыто: ответ login>'
-          : payloadForLog(packet.payload);
-      logger.i(
-        '<= {ver: ${packet.api}, cmd: ${packet.cmd}, seq: ${packet.seq}, opcode: ${packet.opcode}, payload: $payloadLog}',
-      );
+      if (verboseNetworkLogging) {
+        final payloadLog = packet.opcode == Opcode.login
+            ? '<скрыто: ответ login>'
+            : payloadForLog(packet.payload);
+        logger.i(
+          '<= {ver: ${packet.api}, cmd: ${packet.cmd}, seq: ${packet.seq}, opcode: ${packet.opcode}, payload: $payloadLog}',
+        );
+      }
 
       // #***! ошибки в errorStream, кроме протухшей сессии
       if (packet.isError) {
@@ -130,9 +138,11 @@ class PacketDispatcher {
       }
     // #***! ветка пуша, отдаём обработчику и в стрим
     } else if (packet.isPush) {
-      logger.i(
-        '<= push {ver: ${packet.api}, cmd: ${packet.cmd}, seq: ${packet.seq}, opcode: ${packet.opcode}, payload: ${payloadForLog(packet.payload)}}',
-      );
+      if (verboseNetworkLogging) {
+        logger.i(
+          '<= push {ver: ${packet.api}, cmd: ${packet.cmd}, seq: ${packet.seq}, opcode: ${packet.opcode}, payload: ${payloadForLog(packet.payload)}}',
+        );
+      }
       final handler = _pushHandlers[packet.opcode];
       if (handler != null) {
         try {

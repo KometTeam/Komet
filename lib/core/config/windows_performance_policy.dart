@@ -68,4 +68,20 @@ abstract final class WindowsPerformancePolicy {
     if (!isActiveFor(platform: platform, isWeb: isWeb)) return configured;
     return math.min(configured, _mediaAutoplayLimit);
   }
+
+  static bool verboseNetworkLogging({required bool debugRequested}) =>
+      verboseNetworkLoggingFor(
+        platform: defaultTargetPlatform,
+        isWeb: kIsWeb,
+        debugRequested: debugRequested,
+      );
+
+  static bool verboseNetworkLoggingFor({
+    required TargetPlatform platform,
+    required bool isWeb,
+    required bool debugRequested,
+  }) {
+    if (debugRequested) return true;
+    return !isActiveFor(platform: platform, isWeb: isWeb);
+  }
 }
