@@ -8,6 +8,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 import 'package:komet/main.dart' show messagesModule;
 
 import '../../../../core/config/komet_settings.dart';
+import '../../../../core/config/windows_performance_policy.dart';
 import '../../../../core/media/auto_download_gate.dart';
 import '../../../../core/media/video_preloader.dart';
 import '../../../../core/utils/logger.dart';
@@ -343,7 +344,8 @@ class _MediaAutoplayState extends State<MediaAutoplay>
 }
 
 class _AutoplayPool {
-  static const int _maxLive = 4;
+  static int get _maxLive =>
+      WindowsPerformancePolicy.mediaAutoplayLimit(4);
   static final List<_MediaAutoplayState> _live = [];
 
   static void touch(_MediaAutoplayState state) {

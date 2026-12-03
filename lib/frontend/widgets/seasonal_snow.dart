@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../core/config/komet_settings.dart';
+import '../../core/config/windows_performance_policy.dart';
 
 bool isSeasonalSnowDate(DateTime date) =>
     (date.month == DateTime.december && date.day >= 1) ||
@@ -30,9 +31,12 @@ class SeasonalSnowLayer extends StatefulWidget {
 
 class _SeasonalSnowLayerState extends State<SeasonalSnowLayer>
     with WidgetsBindingObserver {
-  static const _targetFps = 24;
-  static const _frameInterval = Duration(
-    microseconds: Duration.microsecondsPerSecond ~/ _targetFps,
+  static const _defaultTargetFps = 24;
+
+  Duration get _frameInterval => Duration(
+    microseconds:
+        Duration.microsecondsPerSecond ~/
+        WindowsPerformancePolicy.snowFps(_defaultTargetFps),
   );
 
   final ValueNotifier<double> _elapsedSeconds = ValueNotifier(0);

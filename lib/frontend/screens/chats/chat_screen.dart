@@ -73,6 +73,7 @@ import '../../../core/utils/logger.dart';
 import '../../../core/utils/route_settle.dart';
 import '../../../core/config/app_cache_extent.dart';
 import '../../../core/config/app_swipe_back_desktop.dart';
+import '../../../core/config/windows_performance_policy.dart';
 import 'chat/chat_prank_controller.dart';
 import 'chat/chat_controller.dart';
 import 'chat/message_flight.dart';
@@ -5401,10 +5402,14 @@ class _ChatScreenState extends State<ChatScreen>
               ValueListenableBuilder<double?>(
                 valueListenable: _scrollNav.jumpCacheExtent,
                 builder: (context, jumpExtent, _) {
+                  final configuredCacheExtent =
+                      WindowsPerformancePolicy.messageCacheExtent(
+                        userCacheExtent,
+                      );
                   final cacheExtent =
-                      jumpExtent != null && jumpExtent < userCacheExtent
+                      jumpExtent != null && jumpExtent < configuredCacheExtent
                       ? jumpExtent
-                      : userCacheExtent;
+                      : configuredCacheExtent;
                   return ScrollConfiguration(
                     behavior: ScrollConfiguration.of(
                       context,
