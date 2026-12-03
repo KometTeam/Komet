@@ -29,7 +29,7 @@
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLFOLDER" Name="Komet" />
       </Directory>
-      <Directory Id="ProgramMenuFolder">
+      <Directory Id="CommonProgramsFolder">
         <Directory Id="ProgramMenuKometFolder" Name="Komet" />
       </Directory>
     </Directory>
