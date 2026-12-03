@@ -64,6 +64,7 @@ import 'core/cache/cache_janitor.dart';
 import 'core/config/app_video_note_quality.dart';
 import 'core/config/app_pill_gradient.dart';
 import 'core/config/app_visual_style.dart';
+import 'core/config/windows_performance_policy.dart';
 import 'core/config/app_wallpaper_tint.dart';
 import 'core/storage/chat_wallpaper_store.dart';
 import 'core/utils/wallpaper_seed.dart';
@@ -241,7 +242,12 @@ void main(List<String> args) async {
   await NetworkCore.configure();
   debugPrint('KOMET-STARTUP: AppDatabase.init...');
   await AppDatabase.init();
-  await DecryptedPhotoStore.clear();
+  final decryptedPhotoCleanup = DecryptedPhotoStore.clear();
+  if (WindowsPerformancePolicy.deferNonCriticalStartup) {
+    unawaited(decryptedPhotoCleanup);
+  } else {
+    await decryptedPhotoCleanup;
+  }
   debugPrint('KOMET-STARTUP: AppDatabase.init done');
   final activeAccountId = await TokenStorage.getActiveAccountId();
   if (activeAccountId != null) {
@@ -301,7 +307,18 @@ void main(List<String> args) async {
   final debugLogFuture = DebugSessionLog.instance.init();
 
   debugPrint('KOMET-STARTUP: awaiting settings/prefs...');
-  await packageInfoFuture;
+  if (WindowsPerformancePolicy.deferNonCriticalStartup) {
+    unawaited(
+      packageInfoFuture.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stack) {
+          logger.w('package info init failed: $error');
+        },
+      ),
+    );
+  } else {
+    await packageInfoFuture;
+  }
 
   final initialLocale = await localeFuture;
 
@@ -380,8 +397,13 @@ void main(List<String> args) async {
   debugPrint('KOMET-STARTUP: DeviceContactsService.loadFromStartup...');
   unawaited(DeviceContactsService.loadFromStartup());
   CacheJanitor.instance.schedule(CacheJanitor.startupDelay);
-  await trafficCaptureFuture;
-  await debugLogFuture;
+  if (WindowsPerformancePolicy.deferNonCriticalStartup) {
+    unawaited(trafficCaptureFuture);
+    unawaited(debugLogFuture);
+  } else {
+    await trafficCaptureFuture;
+    await debugLogFuture;
+  }
   debugPrint('KOMET-STARTUP: runApp');
   runApp(
     KometApp(

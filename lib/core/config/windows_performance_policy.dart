@@ -90,4 +90,15 @@ abstract final class WindowsPerformancePolicy {
     if (debugRequested) return true;
     return !isActiveFor(platform: platform, isWeb: isWeb);
   }
+
+  static bool get deferNonCriticalStartup => deferNonCriticalStartupFor(
+    platform: defaultTargetPlatform,
+    isWeb: kIsWeb,
+  );
+
+  static bool deferNonCriticalStartupFor({
+    required TargetPlatform platform,
+    required bool isWeb,
+  }) =>
+      isActiveFor(platform: platform, isWeb: isWeb);
 }
