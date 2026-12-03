@@ -43,6 +43,13 @@ void main() {
       ),
       isFalse,
     );
+    expect(
+      WindowsPerformancePolicy.deferNonCriticalStartupFor(
+        platform: TargetPlatform.windows,
+        isWeb: false,
+      ),
+      isTrue,
+    );
   });
 
   test('leaves every non-Windows platform unchanged', () {
@@ -87,6 +94,13 @@ void main() {
         ),
         isTrue,
       );
+      expect(
+        WindowsPerformancePolicy.deferNonCriticalStartupFor(
+          platform: platform,
+          isWeb: false,
+        ),
+        isFalse,
+      );
     }
   });
 
@@ -113,6 +127,13 @@ void main() {
         debugRequested: false,
       ),
       isTrue,
+    );
+    expect(
+      WindowsPerformancePolicy.deferNonCriticalStartupFor(
+        platform: TargetPlatform.windows,
+        isWeb: true,
+      ),
+      isFalse,
     );
   });
 
