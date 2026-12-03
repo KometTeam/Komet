@@ -29,7 +29,7 @@
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLFOLDER" Name="Komet" />
       </Directory>
-      <Directory Id="CommonProgramsFolder">
+      <Directory Id="ProgramMenuFolder">
         <Directory Id="ProgramMenuKometFolder" Name="Komet" />
       </Directory>
     </Directory>
@@ -49,9 +49,9 @@
             Directory="ProgramMenuKometFolder"
             On="uninstall" />
         <RegistryValue
-            Root="HKLM"
+            Root="HKCU"
             Key="Software\KometTeam\Komet"
-            Name="Installed"
+            Name="StartMenuShortcut"
             Type="integer"
             Value="1"
             KeyPath="yes" />
