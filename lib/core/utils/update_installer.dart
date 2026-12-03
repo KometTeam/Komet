@@ -210,11 +210,11 @@ abstract class UpdateInstaller {
     final temp = await getTemporaryDirectory();
     final helper = File('${temp.path}/komet-update-installer.ps1');
     final log = '${temp.path}/komet-msi-update.log';
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData == null || localAppData.isEmpty) {
-      throw StateError('LOCALAPPDATA is unavailable');
+    final programFiles = Platform.environment['ProgramFiles'];
+    if (programFiles == null || programFiles.isEmpty) {
+      throw StateError('ProgramFiles is unavailable');
     }
-    final restart = '$localAppData\\Programs\\Komet\\Komet.exe';
+    final restart = '$programFiles\\Komet\\Komet.exe';
     await helper.writeAsString(r'''
 param(
   [int]$ParentPid,
