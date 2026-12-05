@@ -142,26 +142,32 @@ class WebPushService {
     await cancelAuth();
 
     final socket = MaxWebSocketSession(device: await device());
-    await socket.connect();
-    _authSocket = socket;
+    try {
+      await socket.connect();
+      _authSocket = socket;
 
-    final payload = _asMap(
-      await socket.request(_opcodeQrCreate, null),
-      'создание QR',
-    );
+      final payload = _asMap(
+        await socket.request(_opcodeQrCreate, null),
+        'создание QR',
+      );
 
-    final trackId = payload['trackId'];
-    final qrLink = payload['qrLink'];
-    if (trackId is! String || qrLink is! String) {
-      throw const MaxWebException('сервер не вернул ссылку для входа');
+      final trackId = payload['trackId'];
+      final qrLink = payload['qrLink'];
+      if (trackId is! String || qrLink is! String) {
+        throw const MaxWebException('сервер не вернул ссылку для входа');
+      }
+
+      return WebPushQrTrack(
+        trackId: trackId,
+        qrLink: qrLink,
+        pollInterval: _durationFrom(payload['pollingInterval'], _defaultPoll),
+        lifetime: _durationFrom(payload['ttl'], _defaultLifetime),
+      );
+    } catch (_) {
+      if (identical(_authSocket, socket)) _authSocket = null;
+      await socket.close();
+      rethrow;
     }
-
-    return WebPushQrTrack(
-      trackId: trackId,
-      qrLink: qrLink,
-      pollInterval: _durationFrom(payload['pollingInterval'], _defaultPoll),
-      lifetime: _durationFrom(payload['ttl'], _defaultLifetime),
-    );
   }
 
   Future<WebPushAuthStep> awaitApproval(WebPushQrTrack track) async {

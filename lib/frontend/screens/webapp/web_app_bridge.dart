@@ -88,6 +88,53 @@ const Set<String> _silentMethods = {
   'WebAppBackButtonPressed',
 };
 
+const Set<String> _trustedMaxHosts = {'max.ru'};
+
+Uri? webAppOriginOf(String? url) {
+  final uri = Uri.tryParse(url ?? '');
+  if (uri == null) return null;
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') return null;
+  if (uri.host.isEmpty) return null;
+  return uri;
+}
+
+bool isTrustedWebAppOrigin(Uri uri, Uri? launchOrigin) {
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') return false;
+  return launchOrigin != null && _sameWebOrigin(uri, launchOrigin);
+}
+
+bool isAllowedWebAppNavigation(Uri uri, Uri? launchOrigin) {
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') return false;
+  if (isTrustedWebAppOrigin(uri, launchOrigin)) return true;
+  return scheme == 'https' && _isTrustedMaxHost(uri);
+}
+
+bool isWebAppExternalCallback(Uri uri) {
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') return false;
+  return _isTrustedMaxHost(uri) &&
+      uri.queryParameters['externalCallback'] == '1';
+}
+
+bool _sameWebOrigin(Uri a, Uri b) {
+  return a.scheme.toLowerCase() == b.scheme.toLowerCase() &&
+      _normalizedHost(a) == _normalizedHost(b) &&
+      a.port == b.port;
+}
+
+bool _isTrustedMaxHost(Uri uri) =>
+    _trustedMaxHosts.contains(_normalizedHost(uri));
+
+String _normalizedHost(Uri uri) {
+  var host = uri.host.toLowerCase();
+  if (host.endsWith('.')) host = host.substring(0, host.length - 1);
+  if (host.startsWith('www.')) host = host.substring(4);
+  return host;
+}
+
 const String _shim = r'''
 (function(){
   if (window.__kometWebAppBridge) { return; }
@@ -114,12 +161,14 @@ const String _shim = r'''
     flush();
   };
   function post(name, data, priv){
+    if (window.top !== window) { return; }
     try {
       window.flutter_inappwebview.callHandler('webAppEvent', name, data, priv);
     } catch (e) {}
   }
   var lastGesture = 0;
   function gesture(){
+    if (window.top !== window) { return; }
     var now = Date.now();
     if (now - lastGesture < 400) { return; }
     lastGesture = now;
@@ -154,6 +203,7 @@ class WebAppBridge {
     required this.contextResolver,
     required this.viewportResolver,
     required this.onClose,
+    this.trustedOriginResolver,
     this.privateChannel = false,
     this.mobileIdVerifier,
     this.emitter,
@@ -164,6 +214,7 @@ class WebAppBridge {
   final BuildContext? Function() contextResolver;
   final Size Function() viewportResolver;
   final VoidCallback onClose;
+  final Uri? Function()? trustedOriginResolver;
   final bool privateChannel;
   final WebAppMobileIdVerifier? mobileIdVerifier;
   final WebAppEmitter? emitter;
@@ -186,12 +237,13 @@ class WebAppBridge {
     _controller = controller;
     controller.addJavaScriptHandler(
       handlerName: 'webAppEvent',
-      callback: (args) {
+      callback: (args) async {
+        if (!await _isTrustedPage()) return null;
         final name = args.isNotEmpty ? args[0]?.toString() : null;
         if (name == null || name.isEmpty) return null;
         final raw = args.length > 1 ? args[1]?.toString() : null;
         final private = args.length > 2 && args[2] == true;
-        handleEvent(name, raw, private);
+        await handleEvent(name, raw, private);
         return null;
       },
     );
@@ -378,6 +430,22 @@ class WebAppBridge {
         if (_silentMethods.contains(method)) return;
         _fail(method, requestId, 'unsupported_method', private: private);
     }
+  }
+
+  Future<bool> _isTrustedPage() async {
+    final controller = _controller;
+    final resolver = trustedOriginResolver;
+    if (controller == null || resolver == null) return false;
+    WebUri? current;
+    try {
+      current = await controller.getUrl();
+    } catch (_) {
+      return false;
+    }
+    if (current == null) return false;
+    final uri = Uri.tryParse(current.toString());
+    if (uri == null) return false;
+    return isTrustedWebAppOrigin(uri, resolver());
   }
 
   bool get _hasRecentGesture {

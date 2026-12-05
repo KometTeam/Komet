@@ -101,6 +101,8 @@ class Ws2CommandException implements Exception {
 /// - ответ:  `{"sequence": N, "response": "<command>", "type": "response"}`
 /// - пуш:    `{..., "notification": "<name>", "type": "notification"}`
 class Ws2Signaling {
+  static const Duration _connectTimeout = Duration(seconds: 15);
+
   final Ws2Config config;
 
   kb.CallSignaling? _call;
@@ -120,10 +122,26 @@ class Ws2Signaling {
   bool get isConnected => _call?.isConnected() ?? false;
 
   Future<void> connect() async {
-    final call = await kb.connectCallSignaling(
+    final pending = kb.connectCallSignaling(
       url: config.uri.toString(),
       userAgent: 'okhttp/4.12.0',
     );
+    final kb.CallSignaling call;
+    try {
+      call = await pending.timeout(_connectTimeout);
+    } on TimeoutException {
+      unawaited(
+        pending
+            .then<void>(
+              (lateCall) => lateCall.close(),
+              onError: (Object _) {},
+            )
+            .catchError((Object _) {}),
+      );
+      throw TimeoutException(
+        'ws2: сервер не ответил за ${_connectTimeout.inSeconds} с',
+      );
+    }
     _call = call;
     _notifSub = call.notifications().listen(
       (json) {
