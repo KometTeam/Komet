@@ -19,6 +19,7 @@ import 'folder_action_sheet.dart';
 import 'folder_edit_sheet.dart';
 import '../contacts/add_contact_sheet.dart';
 import '../../widgets/adaptive_shell.dart';
+import '../../widgets/desktop_chat_navigation.dart';
 import '../../widgets/chat_call_badge.dart';
 import '../../../core/crypto/message_decryption_cache.dart';
 import '../../widgets/decrypted_text.dart';
@@ -4788,13 +4789,23 @@ class _ChatListScreenState extends State<ChatListScreen>
       }
     }
     final name = AppLocalizations.of(context)!.chatListSavedMessages;
+    final selection = DesktopChatSelection(
+      chatId: 0,
+      name: name,
+      imageUrl: self?.iconUrl ?? '',
+      chatType: self?.type ?? 'DIALOG',
+    );
+    if (widget.onChatSelected != null) {
+      widget.onChatSelected!(selection);
+      return;
+    }
     pushSwipeable(
       context,
       (_) => ChatScreen(
-        chatId: 0,
-        name: name,
-        imageUrl: self?.iconUrl ?? '',
-        chatType: self?.type ?? 'DIALOG',
+        chatId: selection.chatId,
+        name: selection.name,
+        imageUrl: selection.imageUrl,
+        chatType: selection.chatType,
       ),
     );
   }

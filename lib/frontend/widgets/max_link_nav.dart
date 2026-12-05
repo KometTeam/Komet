@@ -15,6 +15,7 @@ import '../screens/contacts/open_contact_profile.dart';
 import '../screens/webapp/web_app_bridge.dart';
 import '../screens/webapp/web_app_screen.dart';
 import 'custom_notification.dart';
+import 'desktop_chat_navigation.dart';
 import 'sticker_pack_sheet.dart';
 import 'swipe_route.dart';
 
@@ -88,16 +89,30 @@ Future<bool> openChatAtMessage(
       chat.iconUrl ??
       '';
 
+  final selection = DesktopChatSelection(
+    chatId: chatId,
+    name: name,
+    imageUrl: imageUrl,
+    chatType: chat.type,
+    initialMessageId: messageId,
+    initialMessageTime: messageTime,
+    initialText: initialText,
+  );
+  if (desktopChatNavigation.open(selection)) {
+    popToAppRoot(context);
+    return true;
+  }
+
   await pushSwipeable(
     context,
     (_) => ChatScreen(
-      chatId: chatId,
-      name: name,
-      imageUrl: imageUrl,
-      chatType: chat.type,
-      initialMessageId: messageId,
-      initialMessageTime: messageTime,
-      initialText: initialText,
+      chatId: selection.chatId,
+      name: selection.name,
+      imageUrl: selection.imageUrl,
+      chatType: selection.chatType,
+      initialMessageId: selection.initialMessageId,
+      initialMessageTime: selection.initialMessageTime,
+      initialText: selection.initialText,
     ),
   );
   return true;
@@ -114,13 +129,23 @@ Future<void> openDialogWith(
   final existing = await AppDatabase.findDialogChatByParticipant(myId, userId);
   final chatId = existing ?? (myId ^ userId);
   if (ChatScreen.revealOpenChat(chatId) || !context.mounted) return;
+  final selection = DesktopChatSelection(
+    chatId: chatId,
+    name: name,
+    imageUrl: avatarUrl ?? ContactCache.getAvatar(userId) ?? '',
+    chatType: 'DIALOG',
+  );
+  if (desktopChatNavigation.open(selection)) {
+    popToAppRoot(context);
+    return;
+  }
   await pushSwipeable(
     context,
     (_) => ChatScreen(
-      chatId: chatId,
-      name: name,
-      imageUrl: avatarUrl ?? ContactCache.getAvatar(userId) ?? '',
-      chatType: 'DIALOG',
+      chatId: selection.chatId,
+      name: selection.name,
+      imageUrl: selection.imageUrl,
+      chatType: selection.chatType,
     ),
   );
 }
@@ -205,14 +230,26 @@ Future<bool> shareTextToChat(BuildContext context, String text) async {
   final target = await openForwardScreen(context: context);
   if (target == null || !context.mounted) return true;
 
+  final selection = DesktopChatSelection(
+    chatId: target.chatId,
+    name: target.name,
+    imageUrl: target.imageUrl,
+    chatType: target.chatType,
+    initialText: text,
+  );
+  if (desktopChatNavigation.open(selection)) {
+    popToAppRoot(context);
+    return true;
+  }
+
   await pushSwipeable(
     context,
     (_) => ChatScreen(
-      chatId: target.chatId,
-      name: target.name,
-      imageUrl: target.imageUrl,
-      chatType: target.chatType,
-      initialText: text,
+      chatId: selection.chatId,
+      name: selection.name,
+      imageUrl: selection.imageUrl,
+      chatType: selection.chatType,
+      initialText: selection.initialText,
     ),
   );
   return true;

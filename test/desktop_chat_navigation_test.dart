@@ -1,7 +1,42 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komet/frontend/widgets/desktop_chat_navigation.dart';
 
 void main() {
+  test('split view is restricted to native desktop at 900 pixels', () {
+    for (final platform in [
+      TargetPlatform.windows,
+      TargetPlatform.macOS,
+      TargetPlatform.linux,
+    ]) {
+      expect(
+        useDesktopChatSplit(platform: platform, isWeb: false, width: 900),
+        isTrue,
+      );
+      expect(
+        useDesktopChatSplit(platform: platform, isWeb: false, width: 899),
+        isFalse,
+      );
+    }
+
+    expect(
+      useDesktopChatSplit(
+        platform: TargetPlatform.android,
+        isWeb: false,
+        width: 1400,
+      ),
+      isFalse,
+    );
+    expect(
+      useDesktopChatSplit(
+        platform: TargetPlatform.windows,
+        isWeb: true,
+        width: 1400,
+      ),
+      isFalse,
+    );
+  });
+
   test('desktop chat navigation delivers external chats to the split pane', () {
     final navigation = DesktopChatNavigation();
     final owner = Object();

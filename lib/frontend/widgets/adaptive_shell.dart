@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -13,6 +14,7 @@ import '../../l10n/app_localizations.dart';
 import '../screens/chats/chat_list_screen.dart';
 import '../screens/chats/chat_screen.dart';
 import 'auth_limits_sheet.dart';
+import 'desktop_chat_navigation.dart';
 import 'update_dialog.dart';
 
 class AdaptiveShell extends StatefulWidget {
@@ -22,26 +24,7 @@ class AdaptiveShell extends StatefulWidget {
   State<AdaptiveShell> createState() => _AdaptiveShellState();
 }
 
-class DesktopChatSelection {
-  final int chatId;
-  final String name;
-  final String imageUrl;
-  final String chatType;
-  final String? initialMessageId;
-  final int? initialMessageTime;
-
-  const DesktopChatSelection({
-    required this.chatId,
-    required this.name,
-    required this.imageUrl,
-    required this.chatType,
-    this.initialMessageId,
-    this.initialMessageTime,
-  });
-}
-
 class _AdaptiveShellState extends State<AdaptiveShell> {
-  static const double _breakpoint = 900;
   static const double _defaultListWidth = 380;
   static const double _minListWidth = 280;
   static const double _maxListWidth = 560;
@@ -53,6 +36,8 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   double _listWidth = _defaultListWidth;
   DesktopChatSelection? _selected;
   StreamSubscription<int>? _departedChatsSub;
+  final Object _desktopNavigationOwner = Object();
+  bool _desktopNavigationAttached = false;
 
   @override
   void initState() {
@@ -63,7 +48,25 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = useDesktopChatSplit(
+      platform: defaultTargetPlatform,
+      isWeb: kIsWeb,
+      width: MediaQuery.sizeOf(context).width,
+    );
+    if (active && !_desktopNavigationAttached) {
+      desktopChatNavigation.attach(_desktopNavigationOwner, _onChatSelected);
+      _desktopNavigationAttached = true;
+    } else if (!active && _desktopNavigationAttached) {
+      desktopChatNavigation.detach(_desktopNavigationOwner);
+      _desktopNavigationAttached = false;
+    }
+  }
+
+  @override
   void dispose() {
+    desktopChatNavigation.detach(_desktopNavigationOwner);
     _departedChatsSub?.cancel();
     super.dispose();
   }
@@ -132,7 +135,11 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < _breakpoint) {
+        if (!useDesktopChatSplit(
+          platform: defaultTargetPlatform,
+          isWeb: kIsWeb,
+          width: constraints.maxWidth,
+        )) {
           return const ChatListScreen();
         }
         final totalWidth = constraints.maxWidth;
@@ -172,6 +179,7 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
                         chatType: _selected!.chatType,
                         initialMessageId: _selected!.initialMessageId,
                         initialMessageTime: _selected!.initialMessageTime,
+                        initialText: _selected!.initialText,
                         embedded: true,
                         onClose: _closeChat,
                       ),
