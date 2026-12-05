@@ -60,6 +60,7 @@ import '../../../core/storage/chat_wallpaper_store.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/storage/draft_store.dart';
 import '../../../core/utils/desktop_platform.dart';
+import '../../../core/utils/desktop_file_selection.dart';
 import '../../../core/storage/archived_chats_store.dart';
 import '../../../core/cache/chat_scroll_memory.dart';
 import '../../../core/cache/info_cache.dart';
@@ -6026,18 +6027,27 @@ class _ChatScreenState extends State<ChatScreen>
 
   Future<void> _pickAndUploadFile({int? scheduledTime}) async {
     final initialDirectory = await _filePickerStartDirectory();
+    final allowMultiple = useDesktopMultiFileSelection(
+      platform: defaultTargetPlatform,
+      isWeb: kIsWeb,
+    );
     final result = await AppLock.instance.external(
-      () => FilePicker.platform.pickFiles(initialDirectory: initialDirectory),
+      () => FilePicker.platform.pickFiles(
+        dialogTitle: AppLocalizations.of(context)!.attachmentPanelPickFile,
+        initialDirectory: initialDirectory,
+        allowMultiple: allowMultiple,
+      ),
     );
-    if (result == null || result.files.isEmpty) return;
-    final picked = result.files.first;
-    if (picked.path == null) return;
-    await _mediaSend.uploadAsFile(
-      source: File(picked.path!),
-      filename: picked.name,
-      size: picked.size,
-      scheduledTime: scheduledTime,
-    );
+    final pickedFiles = uploadablePickedFiles(result);
+    for (final picked in pickedFiles) {
+      if (!mounted) return;
+      await _mediaSend.uploadAsFile(
+        source: File(picked.path!),
+        filename: picked.name,
+        size: picked.size,
+        scheduledTime: scheduledTime,
+      );
+    }
   }
 }
 
