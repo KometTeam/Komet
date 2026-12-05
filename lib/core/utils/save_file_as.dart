@@ -50,7 +50,7 @@ Future<SaveFileAsResult> saveFileAs({
       try {
         initialDirectory = (await getDownloadsDirectory())?.path;
       } catch (_) {}
-      return saveFileToSelectedPath(
+      return await saveFileToSelectedPath(
         source: source,
         fileName: name,
         dialogTitle: dialogTitle,
