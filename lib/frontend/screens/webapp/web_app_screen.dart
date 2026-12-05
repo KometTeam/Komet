@@ -65,6 +65,7 @@ class _WebAppScreenState extends State<WebAppScreen> {
   InAppWebViewController? _controller;
   WebAppBridge? _bridge;
   WebAppLaunch? _launch;
+  Uri? _launchOrigin;
   String? _loadError;
   String _userAgent = '';
   double _progress = 0;
@@ -86,6 +87,7 @@ class _WebAppScreenState extends State<WebAppScreen> {
     setState(() {
       _loadError = null;
       _launch = null;
+      _launchOrigin = null;
       _bridge?.dispose();
       _bridge = null;
     });
@@ -110,6 +112,7 @@ class _WebAppScreenState extends State<WebAppScreen> {
       if (!mounted) return;
       setState(() {
         _launch = launch;
+        _launchOrigin = webAppOriginOf(launch.url);
         _bridge = _createBridge(launch.botId);
       });
     } catch (e) {
@@ -126,6 +129,7 @@ class _WebAppScreenState extends State<WebAppScreen> {
     contextResolver: () => mounted ? context : null,
     viewportResolver: () => _viewport,
     onClose: _closeFromWebApp,
+    trustedOriginResolver: () => _launchOrigin,
   );
 
   void _closeFromWebApp() {
@@ -160,10 +164,15 @@ class _WebAppScreenState extends State<WebAppScreen> {
     NavigationAction action,
   ) async {
     final uri = action.request.url;
+    final parsed = uri == null ? null : Uri.tryParse(uri.toString());
+    final isMainFrame = action.isForMainFrame;
     final callback = widget.onExternalCallback;
-    if (callback != null && uri?.queryParameters['externalCallback'] == '1') {
+    if (isMainFrame &&
+        callback != null &&
+        parsed != null &&
+        isWebAppExternalCallback(parsed)) {
       try {
-        final launch = await callback(uri.toString());
+        final launch = await callback(parsed.toString());
         if (!mounted) return NavigationActionPolicy.CANCEL;
         if (widget.closeAfterExternalCallback) {
           Navigator.of(context).pop(launch);
@@ -171,6 +180,7 @@ class _WebAppScreenState extends State<WebAppScreen> {
         }
         setState(() {
           _launch = launch;
+          _launchOrigin = webAppOriginOf(launch.url);
           _loadError = null;
         });
         await controller.loadUrl(
@@ -184,8 +194,18 @@ class _WebAppScreenState extends State<WebAppScreen> {
     final handler = widget.shouldOverrideUrlLoading;
     if (handler != null) return handler(controller, action, _launch?.url);
 
-    if (uri != null && leavesWebView(uri.scheme)) {
+    if (uri == null) return NavigationActionPolicy.ALLOW;
+    if (parsed == null) return NavigationActionPolicy.CANCEL;
+    if (leavesWebView(uri.scheme)) {
       if (mounted) await openExternalUrl(context, uri.toString());
+      return NavigationActionPolicy.CANCEL;
+    }
+
+    final scheme = parsed.scheme.toLowerCase();
+    if (isMainFrame &&
+        (scheme == 'http' || scheme == 'https') &&
+        !isAllowedWebAppNavigation(parsed, _launchOrigin)) {
+      if (mounted) await openExternalUrl(context, parsed.toString());
       return NavigationActionPolicy.CANCEL;
     }
     return NavigationActionPolicy.ALLOW;

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 
@@ -95,6 +96,7 @@ Future<MediaSaveResult> _persist(
   required String saveName,
   required SaveMediaKind kind,
 }) async {
+  final safeName = _sanitizeSaveName(saveName);
   final toGallery = kind == SaveMediaKind.image || kind == SaveMediaKind.video;
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS) && toGallery) {
     final state = await PhotoManager.requestPermissionExtend();
@@ -102,18 +104,35 @@ Future<MediaSaveResult> _persist(
       return const MediaSaveResult(ok: false, error: 'нет доступа к галерее');
     }
     if (kind == SaveMediaKind.video) {
-      await PhotoManager.editor.saveVideo(file, title: saveName);
+      await PhotoManager.editor.saveVideo(file, title: safeName);
     } else {
       final bytes = await file.readAsBytes();
-      await PhotoManager.editor.saveImage(bytes, filename: saveName);
+      await PhotoManager.editor.saveImage(bytes, filename: safeName);
     }
     return const MediaSaveResult(ok: true, toGallery: true);
   }
 
   final dir = await _targetDirectory();
-  final target = File('${dir.path}${Platform.pathSeparator}$saveName');
+  final target = File(p.join(dir.path, safeName));
+  if (!p.isWithin(dir.path, target.path)) {
+    return const MediaSaveResult(ok: false, error: 'некорректное имя файла');
+  }
   await file.copy(target.path);
   return MediaSaveResult(ok: true, location: target.path);
+}
+
+String _sanitizeSaveName(String name) {
+  final leaf = p.basename(name.replaceAll('\\', '/'));
+  var cleaned = leaf
+      .replaceAll(RegExp(r'[\x00-\x1f<>:"/\\|?*]'), '_')
+      .trim();
+  while (cleaned.endsWith('.') || cleaned.endsWith(' ')) {
+    cleaned = cleaned.substring(0, cleaned.length - 1);
+  }
+  if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') {
+    return 'download_${DateTime.now().millisecondsSinceEpoch}';
+  }
+  return cleaned;
 }
 
 Future<Directory> _targetDirectory() async {
