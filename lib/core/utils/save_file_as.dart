@@ -4,7 +4,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
+import 'desktop_platform.dart';
 import 'logger.dart';
 import '../security/app_lock.dart';
 
@@ -25,6 +27,12 @@ class SaveFileAsResult {
   });
 }
 
+typedef SavePathPicker = Future<String?> Function({
+  required String dialogTitle,
+  required String fileName,
+  String? initialDirectory,
+});
+
 // #***! на андроиде системное сохранить файл, на остальных выбор папки и копирование
 Future<SaveFileAsResult> saveFileAs({
   required File source,
@@ -37,6 +45,30 @@ Future<SaveFileAsResult> saveFileAs({
     if (!kIsWeb && Platform.isAndroid) {
       return await _exportDocument(source, name);
     }
+    if (isDesktopPlatform) {
+      String? initialDirectory;
+      try {
+        initialDirectory = (await getDownloadsDirectory())?.path;
+      } catch (_) {}
+      return saveFileToSelectedPath(
+        source: source,
+        fileName: name,
+        dialogTitle: dialogTitle,
+        initialDirectory: initialDirectory,
+        pickPath:
+            ({
+              required dialogTitle,
+              required fileName,
+              initialDirectory,
+            }) => AppLock.instance.external(
+              () => FilePicker.platform.saveFile(
+                dialogTitle: dialogTitle,
+                fileName: fileName,
+                initialDirectory: initialDirectory,
+              ),
+            ),
+      );
+    }
     final directory = await AppLock.instance.external(
       () => FilePicker.platform.getDirectoryPath(dialogTitle: dialogTitle),
     );
@@ -44,6 +76,36 @@ Future<SaveFileAsResult> saveFileAs({
       return const SaveFileAsResult(saved: false, cancelled: true);
     }
     final target = await availableSaveTarget(directory, name);
+    if (p.equals(p.absolute(source.path), p.absolute(target.path))) {
+      return SaveFileAsResult(saved: true, path: target.path);
+    }
+    await source.copy(target.path);
+    return SaveFileAsResult(saved: true, path: target.path);
+  } catch (error) {
+    logger.w('[saveAs] $name: $error');
+    return SaveFileAsResult(saved: false, error: error.toString());
+  }
+}
+
+Future<SaveFileAsResult> saveFileToSelectedPath({
+  required File source,
+  required String fileName,
+  required String dialogTitle,
+  required SavePathPicker pickPath,
+  String? initialDirectory,
+}) async {
+  final safeName = p.basename(fileName).trim();
+  final name = safeName.isEmpty ? p.basename(source.path) : safeName;
+  try {
+    final selected = await pickPath(
+      dialogTitle: dialogTitle,
+      fileName: name,
+      initialDirectory: initialDirectory,
+    );
+    if (selected == null || selected.trim().isEmpty) {
+      return const SaveFileAsResult(saved: false, cancelled: true);
+    }
+    final target = File(selected);
     if (p.equals(p.absolute(source.path), p.absolute(target.path))) {
       return SaveFileAsResult(saved: true, path: target.path);
     }
