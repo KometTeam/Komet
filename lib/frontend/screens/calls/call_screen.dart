@@ -261,6 +261,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     if (existing != null) _attachStream(existing);
     _resolveParticipants();
     _syncVideo();
+    _isMuted = session.isMuted;
     _isSpeaker = session.isSpeaker;
     _publishActiveCall();
   }
