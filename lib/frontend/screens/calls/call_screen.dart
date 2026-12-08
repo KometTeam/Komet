@@ -562,7 +562,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
       }
       return CallVideoView(
         renderer: _localRenderer,
-        mirror: !session.localScreen,
+        mirror: session.mirrorsLocalVideo,
         objectFit: session.localScreen
             ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain
             : fit,
@@ -688,7 +688,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
           child: _localRendererReady && _localRenderer.srcObject != null
               ? CallVideoView(
                   renderer: _localRenderer,
-                  mirror: _session?.localScreen != true,
+                  mirror: _session?.mirrorsLocalVideo ?? true,
                   objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
                   placeholder: _localPreviewIcon(cs),
                 )
@@ -824,7 +824,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
       media: (avatar) => _localRendererReady && _localRenderer.srcObject != null
           ? CallVideoView(
               renderer: _localRenderer,
-              mirror: !session.localScreen,
+              mirror: session.mirrorsLocalVideo,
               objectFit: session.localScreen
                   ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain
                   : RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,

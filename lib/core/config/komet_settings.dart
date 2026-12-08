@@ -40,6 +40,7 @@ class KometSettings {
   static final ValueNotifier<bool> ghostMode = ValueNotifier(false);
   static final ValueNotifier<bool> antiRead = ValueNotifier(false);
   static bool get readReceiptsStayLocal => antiRead.value;
+  static bool get readsHeldLocally => ghostMode.value || antiRead.value;
   static final ValueNotifier<bool> antiStoryView = ValueNotifier(false);
   static final ValueNotifier<bool> selfOnlineCheck = ValueNotifier(true);
   static final ValueNotifier<bool> hideAllChatsFolder = ValueNotifier(false);

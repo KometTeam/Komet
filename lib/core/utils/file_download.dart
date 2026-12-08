@@ -1,4 +1,4 @@
-import 'package:open_filex/open_filex.dart';
+import 'file_opener.dart';
 
 import 'download_history.dart';
 import 'media_cache.dart';
@@ -43,12 +43,12 @@ Future<FileDownloadResult> openCachedFile(
   );
   if (!result.ok || result.path == null) return result;
   try {
-    final opened = await OpenFilex.open(result.path!);
+    final opened = await FileOpener.open(result.path!);
     return FileDownloadResult(
-      ok: opened.type == ResultType.done,
+      ok: opened.opened,
       path: result.path,
-      error: opened.type == ResultType.done ? null : opened.message,
-      noAppToOpen: opened.type == ResultType.noAppToOpen,
+      error: opened.opened ? null : opened.message,
+      noAppToOpen: opened.outcome == FileOpenOutcome.noAppToOpen,
     );
   } catch (e) {
     return FileDownloadResult(

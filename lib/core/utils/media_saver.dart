@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/attachment.dart';
 import '../config/device_profile.dart';
 import 'download_history.dart';
 import 'download_progress.dart';
@@ -152,6 +153,51 @@ Future<MediaSaveResult> saveVoiceMessage({
   } finally {
     MediaDownloadProgress.set(cacheName, null);
   }
+}
+
+Future<MediaSaveResult> saveVideoNote({
+  required VideoAttachment note,
+  required Future<String?> Function() resolveUrl,
+  required int messageTime,
+  DownloadMetadata? download,
+}) async {
+  final stamp = formatFileStamp(
+    DateTime.fromMillisecondsSinceEpoch(messageTime),
+  );
+  final saveName = 'VIDEO_NOTE_$stamp.mp4';
+  final local = note.localPath;
+  if (local != null && local.isNotEmpty && await File(local).exists()) {
+    return saveLocalMedia(
+      File(local),
+      saveName: saveName,
+      kind: SaveMediaKind.video,
+    );
+  }
+  if (note.videoId == null) {
+    return const MediaSaveResult(ok: false, failure: MediaSaveFailure.noLink);
+  }
+  final cacheName = videoNoteCacheName(note.videoId);
+  try {
+    return await saveMediaFile(
+      cacheName: cacheName,
+      resolveUrl: resolveUrl,
+      saveName: saveName,
+      kind: SaveMediaKind.video,
+      download: download,
+      onProgress: (value) => MediaDownloadProgress.set(cacheName, value),
+    );
+  } finally {
+    MediaDownloadProgress.set(cacheName, null);
+  }
+}
+
+String mediaSaveNotice(AppLocalizations l10n, MediaSaveResult result) {
+  if (!result.ok) return l10n.notificationsSaveFailed(result.errorText(l10n));
+  final location = result.location;
+  if (result.toGallery || location == null) {
+    return l10n.photoViewerSavedToGallery;
+  }
+  return l10n.photoViewerSavedTo(location);
 }
 
 // #***! подсказываем где искать сохранённое голосовое

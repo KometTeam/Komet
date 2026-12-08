@@ -1132,7 +1132,6 @@
   "attachSheetMoreActions": "More",
   "attachSheetSendSeparately": "Send separately",
   "attachSheetLimitedAccessInfo": "Not all photos are accessible",
-  "attachSheetSectionInProgress": "Section under development",
   "attachSheetContact": "Contact",
   "attachSheetContactSearchHint": "Search contacts",
   "attachSheetNoContacts": "You have no contacts yet",
@@ -2836,5 +2835,89 @@
   "storyHiddenUndo": "Undo",
   "storyMenuShow": "Show author's stories",
   "storyShownNotice": "The author's stories are visible again",
-  "storyShowFailed": "Couldn't show the stories"
+  "storyShowFailed": "Couldn't show the stories",
+  "mentionSelfLabel": "you",
+  "@mentionSelfLabel": {
+    "description": "Shown next to your own name in the mention suggestions"
+  },
+  "searchCategoryAll": "All",
+  "@searchCategoryAll": {
+    "description": "Search category tab: everything"
+  },
+  "searchCategoryChats": "Chats",
+  "@searchCategoryChats": {
+    "description": "Search category tab: people, groups and dialogs"
+  },
+  "searchCategoryChannels": "Channels",
+  "@searchCategoryChannels": {
+    "description": "Search category tab: channels"
+  },
+  "searchCategoryBots": "Bots",
+  "@searchCategoryBots": {
+    "description": "Search category tab: bots"
+  },
+  "searchCategoryMessages": "Messages",
+  "@searchCategoryMessages": {
+    "description": "Search category tab: messages"
+  },
+  "searchRecent": "Recent",
+  "@searchRecent": {
+    "description": "Header of recently opened search results"
+  },
+  "searchRecentClear": "Clear",
+  "@searchRecentClear": {
+    "description": "Button that clears the recent search results"
+  },
+  "searchRecentForget": "Remove from recent",
+  "@searchRecentForget": {
+    "description": "Tooltip of the button removing one recent search result"
+  },
+  "searchChannelsInList": "Channels in your chat list",
+  "@searchChannelsInList": {
+    "description": "Header of channels already in the chat list"
+  },
+  "searchBotsInList": "Bots in your chat list",
+  "@searchBotsInList": {
+    "description": "Header of bots already in the chat list"
+  },
+  "searchShowMore": "Show more",
+  "@searchShowMore": {
+    "description": "Expands a shortened list in search"
+  },
+  "searchShowLess": "Show less",
+  "@searchShowLess": {
+    "description": "Collapses an expanded list in search"
+  },
+  "searchMessagesHint": "Type to search messages",
+  "@searchMessagesHint": {
+    "description": "Hint on the empty messages search tab"
+  },
+  "searchCategoryEmpty": "Nothing found in this category",
+  "@searchCategoryEmpty": {
+    "description": "Shown when a search category has no results"
+  },
+  "chatTonesTitle": "Sounds",
+  "@chatTonesTitle": {
+    "description": "Header of the per-chat sound settings in a profile"
+  },
+  "chatTonesMessage": "Message sound",
+  "@chatTonesMessage": {
+    "description": "Row that picks the notification sound for this chat"
+  },
+  "chatTonesCall": "Ringtone",
+  "@chatTonesCall": {
+    "description": "Row that picks the ringtone for calls from this person"
+  },
+  "chatTonesDefault": "Default",
+  "@chatTonesDefault": {
+    "description": "Shown when the chat uses the default sound"
+  },
+  "chatTonesCustom": "Custom sound",
+  "@chatTonesCustom": {
+    "description": "Shown when a custom sound is set but its name is unknown"
+  },
+  "chatTonesReset": "Reset",
+  "@chatTonesReset": {
+    "description": "Tooltip of the button returning the default sound"
+  }
 }

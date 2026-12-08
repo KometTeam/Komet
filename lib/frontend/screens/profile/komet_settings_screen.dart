@@ -219,7 +219,7 @@ class KometSettingsScreen extends StatelessWidget {
   Future<void> _setGhostMode(bool value) async {
     await KometSettings.setGhostMode(value);
     api.sendPing(interactive: !value);
-    if (!KometSettings.readReceiptsStayLocal) {
+    if (!value && !KometSettings.readReceiptsStayLocal) {
       await chats.revealAllLocalReads(api);
     }
   }

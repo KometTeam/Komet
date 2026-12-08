@@ -34,6 +34,7 @@ import '../../../core/config/app_fonts.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../widgets/official_name.dart';
 import '../../../core/utils/media_cache_names.dart';
+import '../../../core/media/video_audio.dart';
 
 const Duration _photoDuration = Duration(seconds: 5);
 
@@ -344,8 +345,15 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     if (!mounted || epoch != _videoEpoch) return;
     final uri = Uri.parse(url);
     final controller = cached != null
-        ? VideoPlayerController.file(cached)
-        : VideoPlayerController.networkUrl(uri, httpHeaders: _cdnHeaders(uri));
+        ? VideoPlayerController.file(
+            cached,
+            videoPlayerOptions: VideoAudio.audible,
+          )
+        : VideoPlayerController.networkUrl(
+            uri,
+            httpHeaders: _cdnHeaders(uri),
+            videoPlayerOptions: VideoAudio.audible,
+          );
     if (cached == null) _cacheVideo(story, url);
     _video = controller;
     try {

@@ -5240,12 +5240,6 @@ abstract class AppLocalizations {
   /// **'Not all photos are accessible'**
   String get attachSheetLimitedAccessInfo;
 
-  /// No description provided for @attachSheetSectionInProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'Section under development'**
-  String get attachSheetSectionInProgress;
-
   /// No description provided for @attachSheetContact.
   ///
   /// In en, this message translates to:
@@ -13345,6 +13339,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t show the stories'**
   String get storyShowFailed;
+
+  /// Shown next to your own name in the mention suggestions
+  ///
+  /// In en, this message translates to:
+  /// **'you'**
+  String get mentionSelfLabel;
+
+  /// Search category tab: everything
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchCategoryAll;
+
+  /// Search category tab: people, groups and dialogs
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get searchCategoryChats;
+
+  /// Search category tab: channels
+  ///
+  /// In en, this message translates to:
+  /// **'Channels'**
+  String get searchCategoryChannels;
+
+  /// Search category tab: bots
+  ///
+  /// In en, this message translates to:
+  /// **'Bots'**
+  String get searchCategoryBots;
+
+  /// Search category tab: messages
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get searchCategoryMessages;
+
+  /// Header of recently opened search results
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get searchRecent;
+
+  /// Button that clears the recent search results
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get searchRecentClear;
+
+  /// Tooltip of the button removing one recent search result
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from recent'**
+  String get searchRecentForget;
+
+  /// Header of channels already in the chat list
+  ///
+  /// In en, this message translates to:
+  /// **'Channels in your chat list'**
+  String get searchChannelsInList;
+
+  /// Header of bots already in the chat list
+  ///
+  /// In en, this message translates to:
+  /// **'Bots in your chat list'**
+  String get searchBotsInList;
+
+  /// Expands a shortened list in search
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get searchShowMore;
+
+  /// Collapses an expanded list in search
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get searchShowLess;
+
+  /// Hint on the empty messages search tab
+  ///
+  /// In en, this message translates to:
+  /// **'Type to search messages'**
+  String get searchMessagesHint;
+
+  /// Shown when a search category has no results
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found in this category'**
+  String get searchCategoryEmpty;
+
+  /// Header of the per-chat sound settings in a profile
+  ///
+  /// In en, this message translates to:
+  /// **'Sounds'**
+  String get chatTonesTitle;
+
+  /// Row that picks the notification sound for this chat
+  ///
+  /// In en, this message translates to:
+  /// **'Message sound'**
+  String get chatTonesMessage;
+
+  /// Row that picks the ringtone for calls from this person
+  ///
+  /// In en, this message translates to:
+  /// **'Ringtone'**
+  String get chatTonesCall;
+
+  /// Shown when the chat uses the default sound
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get chatTonesDefault;
+
+  /// Shown when a custom sound is set but its name is unknown
+  ///
+  /// In en, this message translates to:
+  /// **'Custom sound'**
+  String get chatTonesCustom;
+
+  /// Tooltip of the button returning the default sound
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get chatTonesReset;
 }
 
 class _AppLocalizationsDelegate

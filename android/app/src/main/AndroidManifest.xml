@@ -44,6 +44,15 @@
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher">
+        <provider
+            android:name="ru.komet.app.KometFileProvider"
+            android:authorities="${applicationId}.komet.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/komet_file_paths" />
+        </provider>
         <activity
             android:name="ru.komet.app.MainActivity"
             android:exported="true"

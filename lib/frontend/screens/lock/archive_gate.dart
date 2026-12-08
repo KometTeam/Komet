@@ -9,6 +9,8 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/config/app_fonts.dart';
 import '../../../core/security/archive_lock.dart';
+import '../../../core/storage/archived_chats_store.dart';
+import '../../../core/storage/token_storage.dart';
 import '../../../l10n/app_localizations.dart';
 import 'lock_glyph.dart';
 import 'passcode_prompt.dart';
@@ -192,16 +194,10 @@ class _ArchiveGate extends StatefulWidget {
   State<_ArchiveGate> createState() => _ArchiveGateState();
 }
 
-class _ArchiveGateState extends State<_ArchiveGate>
-    with SingleTickerProviderStateMixin {
-  static const double _glyphSize = 72;
+class _ArchiveGateState extends State<_ArchiveGate> {
   static const double _panelInteractiveFrom = 0.3;
 
   final ArchiveLock _lock = ArchiveLock.instance;
-  late final AnimationController _opening = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 240),
-  );
   late final CurvedAnimation _reveal = CurvedAnimation(
     parent: widget.route.animation!,
     curve: Interval(
@@ -224,24 +220,10 @@ class _ArchiveGateState extends State<_ArchiveGate>
 
   @override
   void dispose() {
-    _opening.dispose();
     _reveal.dispose();
     _panel.dispose();
     _lock.release();
     super.dispose();
-  }
-
-  Future<bool> _submit(String pin) async {
-    final ok = await _lock.unlock(pin);
-    if (ok) unawaited(_enter());
-    return ok;
-  }
-
-  Future<void> _enter() async {
-    if (!(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
-      await _opening.forward();
-    }
-    if (mounted) widget.route.enter();
   }
 
   Paint _fill(ColorScheme cs) {
@@ -282,7 +264,12 @@ class _ArchiveGateState extends State<_ArchiveGate>
                   begin: const Offset(0, 0.03),
                   end: Offset.zero,
                 ).animate(_panel),
-                child: SafeArea(child: _buildPanel(cs)),
+                child: SafeArea(
+                  child: ArchiveLockPanel(
+                    onBack: () => Navigator.of(context).maybePop(),
+                    onUnlocked: widget.route.enter,
+                  ),
+                ),
               ),
             ),
           ),
@@ -290,8 +277,54 @@ class _ArchiveGateState extends State<_ArchiveGate>
       ),
     );
   }
+}
 
-  Widget _buildPanel(ColorScheme cs) {
+class ArchiveLockPanel extends StatefulWidget {
+  final VoidCallback onBack;
+  final VoidCallback onUnlocked;
+
+  const ArchiveLockPanel({
+    super.key,
+    required this.onBack,
+    required this.onUnlocked,
+  });
+
+  @override
+  State<ArchiveLockPanel> createState() => _ArchiveLockPanelState();
+}
+
+class _ArchiveLockPanelState extends State<ArchiveLockPanel>
+    with SingleTickerProviderStateMixin {
+  static const double _glyphSize = 72;
+
+  final ArchiveLock _lock = ArchiveLock.instance;
+  late final AnimationController _opening = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+  );
+
+  @override
+  void dispose() {
+    _opening.dispose();
+    super.dispose();
+  }
+
+  Future<bool> _submit(String pin) async {
+    final ok = await _lock.unlock(pin);
+    if (ok) unawaited(_enter());
+    return ok;
+  }
+
+  Future<void> _enter() async {
+    if (!(MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
+      await _opening.forward();
+    }
+    if (mounted) widget.onUnlocked();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     return Column(
       children: [
@@ -302,7 +335,7 @@ class _ArchiveGateState extends State<_ArchiveGate>
             child: IconButton(
               icon: Icon(Symbols.arrow_back, color: cs.onSurface),
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: () => Navigator.of(context).maybePop(),
+              onPressed: widget.onBack,
             ),
           ),
         ),
@@ -458,6 +491,101 @@ class ArchiveLockBadge extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class ArchivedChatGate extends StatefulWidget {
+  final int chatId;
+  final int? accountId;
+  final VoidCallback onBack;
+  final WidgetBuilder builder;
+
+  const ArchivedChatGate({
+    super.key,
+    required this.chatId,
+    required this.onBack,
+    required this.builder,
+    this.accountId,
+  });
+
+  @override
+  State<ArchivedChatGate> createState() => _ArchivedChatGateState();
+}
+
+class _ArchivedChatGateState extends State<ArchivedChatGate> {
+  final ArchiveLock _lock = ArchiveLock.instance;
+  final ArchivedChatsStore _archive = ArchivedChatsStore.instance;
+  bool _holding = false;
+  late bool _open;
+
+  @override
+  void initState() {
+    super.initState();
+    _lock.expireIfDue();
+    _open = !_shut;
+    _hold(_guarded);
+    _lock.enabled.addListener(_sync);
+    _lock.locked.addListener(_sync);
+    _archive.revision.addListener(_sync);
+  }
+
+  @override
+  void didUpdateWidget(ArchivedChatGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.chatId != widget.chatId ||
+        oldWidget.accountId != widget.accountId) {
+      _sync();
+    }
+  }
+
+  @override
+  void dispose() {
+    _lock.enabled.removeListener(_sync);
+    _lock.locked.removeListener(_sync);
+    _archive.revision.removeListener(_sync);
+    _hold(false);
+    super.dispose();
+  }
+
+  bool get _guarded {
+    final accountId = widget.accountId ?? TokenStorage.knownActiveAccountId;
+    return _lock.enabled.value &&
+        accountId != null &&
+        _archive.isArchived(accountId, widget.chatId);
+  }
+
+  bool get _shut => _guarded && _lock.locked.value;
+
+  void _hold(bool value) {
+    if (value == _holding) return;
+    _holding = value;
+    value ? _lock.retain() : _lock.release();
+  }
+
+  void _sync() {
+    if (!mounted) return;
+    _hold(_guarded);
+    final shut = _shut;
+    if (shut && _open) {
+      setState(() => _open = false);
+    } else if (!_guarded && !_open) {
+      setState(() => _open = true);
+    }
+  }
+
+  void _unlocked() {
+    if (mounted && !_open) setState(() => _open = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_open) return widget.builder(context);
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      child: SafeArea(
+        child: ArchiveLockPanel(onBack: widget.onBack, onUnlocked: _unlocked),
+      ),
     );
   }
 }

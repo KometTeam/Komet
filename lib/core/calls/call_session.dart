@@ -184,6 +184,7 @@ class CallSession {
 
   bool _localVideo = false;
   bool _localScreen = false;
+  CameraFacing _cameraFacing = CameraFacing.front;
   MediaStream? _cameraStream;
   MediaStream? _screenStream;
   // #***! отправители аудио камеры и экрана, треки подменяем на лету
@@ -341,6 +342,7 @@ class CallSession {
 
   bool get localVideo => _localVideo;
   bool get localScreen => _localScreen;
+  bool get mirrorsLocalVideo => !_localScreen && _cameraFacing.mirrored;
   MediaStream? get localVideoStream =>
       _localScreen ? _screenStream : _cameraStream;
   MediaStream? get localCameraStream => _cameraStream;
@@ -3461,6 +3463,7 @@ class CallSession {
     final tracks = stream.getVideoTracks();
     final track = tracks.isEmpty ? null : tracks.first;
     if (track != null) {
+      _cameraFacing = await CameraDevices.facingOfTrack(track);
       if (_videoSender == null) {
         _videoSender = await pc.addTrack(track, stream);
       } else {

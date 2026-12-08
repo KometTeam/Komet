@@ -407,8 +407,10 @@ class Api {
         .requestMapFull(opcode, Map<String, dynamic>.from(payload))
         .timeout(
           ServerConfig.requestTimeout,
-          onTimeout: () =>
-              throw TimeoutException('${Opcode.name(opcode)} таймаут'),
+          onTimeout: () {
+            if (identical(session, _session)) unawaited(_probeLiveness());
+            throw TimeoutException('${Opcode.name(opcode)} таймаут');
+          },
         );
 
     final packet = Packet(

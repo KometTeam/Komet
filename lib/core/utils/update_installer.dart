@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'file_opener.dart';
 import 'update_checker.dart';
 
 // #***! чем кончилась установка
@@ -66,11 +66,11 @@ abstract class UpdateInstaller {
       );
     }
 
-    final opened = await OpenFilex.open(
+    final opened = await FileOpener.open(
       file.path,
       type: 'application/vnd.android.package-archive',
     );
-    if (opened.type != ResultType.done) {
+    if (!opened.opened) {
       return UpdateInstallResult(
         UpdateInstallStatus.installFailed,
         error: opened.message,

@@ -2769,9 +2769,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get attachSheetLimitedAccessInfo => 'Доступны не все фото';
 
   @override
-  String get attachSheetSectionInProgress => 'Раздел в разработке';
-
-  @override
   String get attachSheetContact => 'Контакт';
 
   @override
@@ -7553,4 +7550,67 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get storyShowFailed => 'Не удалось вернуть истории';
+
+  @override
+  String get mentionSelfLabel => 'это вы';
+
+  @override
+  String get searchCategoryAll => 'Все';
+
+  @override
+  String get searchCategoryChats => 'Чаты';
+
+  @override
+  String get searchCategoryChannels => 'Каналы';
+
+  @override
+  String get searchCategoryBots => 'Боты';
+
+  @override
+  String get searchCategoryMessages => 'Сообщения';
+
+  @override
+  String get searchRecent => 'Недавние';
+
+  @override
+  String get searchRecentClear => 'Очистить';
+
+  @override
+  String get searchRecentForget => 'Убрать из недавних';
+
+  @override
+  String get searchChannelsInList => 'Каналы в списке чатов';
+
+  @override
+  String get searchBotsInList => 'Боты в списке чатов';
+
+  @override
+  String get searchShowMore => 'Показать больше';
+
+  @override
+  String get searchShowLess => 'Свернуть';
+
+  @override
+  String get searchMessagesHint => 'Введите запрос, чтобы найти сообщения';
+
+  @override
+  String get searchCategoryEmpty => 'В этой категории ничего не нашлось';
+
+  @override
+  String get chatTonesTitle => 'Мелодии';
+
+  @override
+  String get chatTonesMessage => 'Звук сообщений';
+
+  @override
+  String get chatTonesCall => 'Мелодия звонка';
+
+  @override
+  String get chatTonesDefault => 'По умолчанию';
+
+  @override
+  String get chatTonesCustom => 'Своя мелодия';
+
+  @override
+  String get chatTonesReset => 'Сбросить';
 }

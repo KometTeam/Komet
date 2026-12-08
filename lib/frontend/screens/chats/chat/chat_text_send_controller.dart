@@ -401,13 +401,12 @@ class ChatTextSendController {
     final elements = encrypted
         ? const <Map<String, dynamic>>[]
         : trimmedElements(content.elements, rawText, text);
-    final Map<String, dynamic>? composedPayload =
-        (reply == null && elements.isEmpty)
-        ? null
-        : {
-            if (reply != null) 'link': reply.linkIn(chatId),
-            if (elements.isNotEmpty) 'elements': elements,
-          };
+    final clientId = MessagesModule.newClientId();
+    final composedPayload = <String, dynamic>{
+      'cid': clientId,
+      if (reply != null) 'link': reply.linkIn(chatId),
+      if (elements.isNotEmpty) 'elements': elements,
+    };
 
     final composed = CachedMessage(
       id: tempId,
@@ -496,6 +495,7 @@ class ChatTextSendController {
               elements: elements,
               beforeSend: checkSession,
               encryptedPayload: encrypted,
+              clientId: clientId,
             );
       final actualId = accepted.id;
       final sentText = encrypted ? wireText : (accepted.text ?? wireText);
@@ -587,6 +587,9 @@ class ChatTextSendController {
       final queued = composed.withSendFailure(e);
       final status = queued.status!;
       if (status == 'error') logger.w('Отправка отклонена сервером: $e');
+      if (status == 'pending' && !commentsMode) {
+        OutboxService.instance.retrySoon();
+      }
       if (!commentsMode &&
           !await AppDatabase.updateSendingMessageStatus(
             accountId,

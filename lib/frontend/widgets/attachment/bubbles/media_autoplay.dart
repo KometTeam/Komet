@@ -13,6 +13,7 @@ import '../../../../core/media/video_preloader.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../models/attachment.dart';
 import '../../../../core/utils/media_cache_names.dart';
+import '../../../../core/media/video_audio.dart';
 
 typedef MediaAutoplayBuilder =
     Widget Function(BuildContext context, Widget surface, bool playing);
@@ -233,7 +234,7 @@ class _MediaAutoplayState extends State<MediaAutoplay>
     if (file == null || !mounted || !_allowed || !_visible) return;
     final controller = VideoPlayerController.file(
       file,
-      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+      videoPlayerOptions: VideoAudio.silent,
     );
     try {
       await controller.initialize();

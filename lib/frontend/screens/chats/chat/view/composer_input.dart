@@ -26,6 +26,8 @@ import 'package:komet/frontend/widgets/reply_preview.dart';
 import 'package:komet/frontend/widgets/rich_message_controller.dart';
 import 'package:komet/l10n/app_localizations.dart';
 
+import 'composer_metrics.dart';
+
 class ComposerInputBar extends StatelessWidget {
   const ComposerInputBar({
     super.key,
@@ -35,6 +37,7 @@ class ComposerInputBar extends StatelessWidget {
     required this.background,
     this.backdropKey,
     required this.attachAnim,
+    this.trayAnim,
     required this.replyTo,
     required this.forward,
     required this.myId,
@@ -81,6 +84,7 @@ class ComposerInputBar extends StatelessWidget {
   final ComposerBackground background;
   final BackdropKey? backdropKey;
   final Animation<double> attachAnim;
+  final Animation<double>? trayAnim;
   final ValueListenable<CachedMessage?> replyTo;
   final ValueListenable<ForwardRequest?> forward;
   final int myId;
@@ -393,15 +397,15 @@ class ComposerInputBar extends StatelessWidget {
                   ),
                 ),
                 AnimatedBuilder(
-                  animation: attachAnim,
+                  animation: _actionCollapse,
                   builder: (context, child) {
-                    final t = attachAnim.value;
+                    final t = _actionCollapsed;
                     return ClipRect(
                       clipper: _ButtonClipper(t),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         widthFactor: (1 - t).clamp(0.0, 1.0),
-                        child: child,
+                        child: IgnorePointer(ignoring: t > 0.5, child: child),
                       ),
                     );
                   },
@@ -410,9 +414,9 @@ class ComposerInputBar extends StatelessWidget {
                     children: [
                       SizedBox(width: _actionGap),
                       AnimatedBuilder(
-                        animation: attachAnim,
+                        animation: _actionCollapse,
                         builder: (context, child) {
-                          final t = attachAnim.value;
+                          final t = _actionCollapsed;
                           return Transform.translate(
                             offset: Offset(t * 80, 0),
                             child: Opacity(
@@ -558,7 +562,22 @@ class ComposerInputBar extends StatelessWidget {
     return SelectionToolbarFloor(child: _barSurface(cs, bar));
   }
 
-  bool get _flat => !ComposerChrome.isGlossy(style);
+  ComposerMetrics get _metrics => ComposerMetrics.of(style);
+
+  Animation<double>? get _trayCollapse =>
+      _metrics.trayHidesAction ? trayAnim : null;
+
+  Listenable get _actionCollapse =>
+      Listenable.merge([attachAnim, ?_trayCollapse]);
+
+  double get _actionCollapsed {
+    final tray = Curves.easeOutCubic.transform(
+      (_trayCollapse?.value ?? 0).clamp(0.0, 1.0),
+    );
+    return attachAnim.value > tray ? attachAnim.value : tray;
+  }
+
+  bool get _flat => !_metrics.glossy;
 
   bool get _frost => ComposerMaterial.isFrost(background);
 
@@ -566,11 +585,11 @@ class ComposerInputBar extends StatelessWidget {
 
   bool get _translucent => _frost || _liquid;
 
-  double get _controlSize => _flat ? 48 : 54;
+  double get _controlSize => _metrics.controlSize;
 
-  double get _barSideInset => _flat ? 0 : 12;
+  double get _barSideInset => _metrics.barSideInset;
 
-  double get _barVerticalInset => _flat ? 4 : 8;
+  double get _barVerticalInset => _metrics.barVerticalInset;
 
   double get _fieldSideInset => _flat ? 12 : 14;
 
@@ -594,13 +613,9 @@ class ComposerInputBar extends StatelessWidget {
     );
   }
 
-  Color _solidPillColor(ColorScheme cs) => Color.alphaBlend(
-    cs.surfaceContainerHighest.withValues(alpha: 0.92),
-    cs.surface,
-  );
+  Color _solidPillColor(ColorScheme cs) => ComposerMetrics.solidPillColor(cs);
 
-  BorderSide _pillBorder(ColorScheme cs) =>
-      BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5), width: 0.5);
+  BorderSide _pillBorder(ColorScheme cs) => ComposerMetrics.pillBorder(cs);
 
   Widget _fieldSurface(ColorScheme cs, Widget child) {
     if (_flat) return child;

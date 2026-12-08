@@ -22,6 +22,7 @@ import 'photo_hero.dart';
 import 'preview_chrome.dart';
 import 'video_edit.dart';
 import 'video_editor.dart';
+import '../../../core/media/video_audio.dart';
 
 const int _kStripFrames = 12;
 
@@ -123,7 +124,10 @@ class _VideoPreviewScreenState extends State<VideoPreviewScreen> {
     _sourceBytes = await file.length().catchError((_) => 0);
     _info = await VideoTranscoder.probe(file.path);
     if (!mounted) return;
-    final controller = VideoPlayerController.file(file);
+    final controller = VideoPlayerController.file(
+      file,
+      videoPlayerOptions: VideoAudio.audible,
+    );
     try {
       await controller.initialize();
     } catch (_) {

@@ -2754,9 +2754,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachSheetLimitedAccessInfo => 'Not all photos are accessible';
 
   @override
-  String get attachSheetSectionInProgress => 'Section under development';
-
-  @override
   String get attachSheetContact => 'Contact';
 
   @override
@@ -7500,4 +7497,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storyShowFailed => 'Couldn\'t show the stories';
+
+  @override
+  String get mentionSelfLabel => 'you';
+
+  @override
+  String get searchCategoryAll => 'All';
+
+  @override
+  String get searchCategoryChats => 'Chats';
+
+  @override
+  String get searchCategoryChannels => 'Channels';
+
+  @override
+  String get searchCategoryBots => 'Bots';
+
+  @override
+  String get searchCategoryMessages => 'Messages';
+
+  @override
+  String get searchRecent => 'Recent';
+
+  @override
+  String get searchRecentClear => 'Clear';
+
+  @override
+  String get searchRecentForget => 'Remove from recent';
+
+  @override
+  String get searchChannelsInList => 'Channels in your chat list';
+
+  @override
+  String get searchBotsInList => 'Bots in your chat list';
+
+  @override
+  String get searchShowMore => 'Show more';
+
+  @override
+  String get searchShowLess => 'Show less';
+
+  @override
+  String get searchMessagesHint => 'Type to search messages';
+
+  @override
+  String get searchCategoryEmpty => 'Nothing found in this category';
+
+  @override
+  String get chatTonesTitle => 'Sounds';
+
+  @override
+  String get chatTonesMessage => 'Message sound';
+
+  @override
+  String get chatTonesCall => 'Ringtone';
+
+  @override
+  String get chatTonesDefault => 'Default';
+
+  @override
+  String get chatTonesCustom => 'Custom sound';
+
+  @override
+  String get chatTonesReset => 'Reset';
 }

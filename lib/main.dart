@@ -89,6 +89,8 @@ import 'backend/modules/shared_content.dart';
 import 'backend/modules/webapp.dart';
 import 'backend/modules/digital_id.dart';
 import 'core/calls/call_bridge.dart';
+import 'core/calls/call_proximity.dart';
+import 'core/calls/ringback_tone.dart';
 import 'core/calls/call_controller.dart';
 import 'core/media/audio_playback_controller.dart';
 import 'core/media/media_kit_video_platform.dart';
@@ -530,6 +532,8 @@ class KometAppState extends State<KometApp>
     );
     CallController.instance.appResumed = true;
     CallBridge.instance.init();
+    CallProximity.instance.start();
+    RingbackTone.instance.start();
     NotificationBridge.instance.init();
     unawaited(LauncherBadge.instance.init());
     ShareIntentBridge.instance.init();

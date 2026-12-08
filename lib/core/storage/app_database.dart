@@ -1872,6 +1872,33 @@ class AppDatabase {
     });
   }
 
+  static Future<String?> findUnconfirmedByClientId(
+    int accountId,
+    int chatId,
+    int clientId,
+  ) async {
+    final db = await _instance;
+    final rows = await db.query(
+      'messages',
+      columns: ['id', 'payload'],
+      where:
+          'account_id = ? AND chat_id = ? AND deleted = 0 '
+          "AND status IN ('pending', 'sending', 'error')",
+      whereArgs: [accountId, chatId],
+    );
+    for (final row in rows) {
+      final raw = row['payload'];
+      if (raw is! String || !raw.contains('$clientId')) continue;
+      try {
+        final payload = jsonDecode(raw);
+        if (payload is Map && payload['cid'] == clientId) {
+          return row['id']?.toString();
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
   // #***! неотправленные, их подхватит outbox при коннекте
   static Future<List<Map<String, dynamic>>> loadPendingMessages(
     int accountId,

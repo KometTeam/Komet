@@ -97,6 +97,7 @@ class CallForegroundService : Service() {
 
         fun stop(ctx: Context) {
             CallState.inCall = false
+            ProximityScreen.release()
             screenShare = false
             caller = DEFAULT_CALLER
             val service = running

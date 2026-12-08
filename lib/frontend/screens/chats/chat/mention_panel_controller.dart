@@ -3,31 +3,51 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../../backend/modules/chats.dart' show chats;
+import '../../../../backend/modules/chats.dart' show ChatMembersPage, chats;
 import '../../../../main.dart' show api;
+
+typedef MentionPageLoader =
+    Future<ChatMembersPage?> Function(int chatId, int marker, int count);
 
 class MentionCandidate {
   final int id;
   final String name;
   final String? avatarUrl;
   final bool isContact;
+  final bool verified;
+  final bool isSelf;
 
   const MentionCandidate({
     required this.id,
     required this.name,
     this.avatarUrl,
     this.isContact = false,
+    this.verified = false,
+    this.isSelf = false,
   });
+
+  MentionCandidate asSelf() => MentionCandidate(
+    id: id,
+    name: name,
+    avatarUrl: avatarUrl,
+    isContact: isContact,
+    verified: verified,
+    isSelf: true,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is MentionCandidate &&
       other.id == id &&
       other.name == name &&
-      other.isContact == isContact;
+      other.avatarUrl == avatarUrl &&
+      other.isContact == isContact &&
+      other.verified == verified &&
+      other.isSelf == isSelf;
 
   @override
-  int get hashCode => Object.hash(id, name, isContact);
+  int get hashCode =>
+      Object.hash(id, name, avatarUrl, isContact, verified, isSelf);
 }
 
 class MentionQuery {
@@ -75,7 +95,9 @@ class MentionPanelController {
     required this.selfId,
     required this.valueOf,
     required this.onSelected,
-  }) {
+    MentionPageLoader? loadPage,
+    this.loadSelf,
+  }) : _loadPage = loadPage ?? _serverPage {
     anim = AnimationController(
       vsync: vsync,
       duration: const Duration(milliseconds: 200),
@@ -92,6 +114,14 @@ class MentionPanelController {
   final TextEditingValue Function() valueOf;
   final void Function(MentionCandidate candidate, MentionQuery query)
   onSelected;
+  final Future<MentionCandidate?> Function()? loadSelf;
+  final MentionPageLoader _loadPage;
+
+  static Future<ChatMembersPage?> _serverPage(
+    int chatId,
+    int marker,
+    int count,
+  ) => chats.getChatMembers(api, chatId, marker: marker, count: count);
 
   late final AnimationController anim;
   final ValueNotifier<List<MentionCandidate>> matches = ValueNotifier(const []);
@@ -103,6 +133,9 @@ class MentionPanelController {
   bool _end = false;
   bool _fetching = false;
   bool _visible = false;
+  bool _selfRequested = false;
+  bool _disposed = false;
+  MentionCandidate? _self;
   MentionQuery? _query;
 
   bool get hasMore => !_end;
@@ -116,6 +149,7 @@ class MentionPanelController {
       return;
     }
 
+    if (!_selfRequested) unawaited(_loadSelf());
     if (_members.isEmpty && !_end) unawaited(_fetchPage());
 
     final found = _match(query.text);
@@ -144,13 +178,34 @@ class MentionPanelController {
   List<MentionCandidate> _match(String raw) {
     final me = selfId();
     final query = raw.toLowerCase().trim();
-    final found = _members
-        .where((c) => c.id != me)
-        .where((c) => query.isEmpty || _matchesQuery(c.name, query));
+    bool fits(MentionCandidate c) =>
+        query.isEmpty || _matchesQuery(c.name, query);
+    final others = _members.where((c) => c.id != me).where(fits);
+    final self =
+        _members.where((c) => c.id == me).firstOrNull?.asSelf() ?? _self;
     return [
-      ...found.where((c) => c.isContact),
-      ...found.where((c) => !c.isContact),
+      ...others.where((c) => c.isContact),
+      ...others.where((c) => !c.isContact),
+      if (self != null && fits(self)) self,
     ];
+  }
+
+  Future<void> _loadSelf() async {
+    _selfRequested = true;
+    final load = loadSelf;
+    if (load == null) return;
+    final self = await load();
+    if (self == null || self.id != selfId()) return;
+    _self = self.asSelf();
+    _refresh();
+  }
+
+  void _refresh() {
+    final query = _query;
+    if (query == null || _disposed) return;
+    final found = _match(query.text);
+    if (!listEquals(matches.value, found)) matches.value = found;
+    _setVisible(found.isNotEmpty || (_members.isEmpty && !_end));
   }
 
   bool _matchesQuery(String name, String query) {
@@ -167,12 +222,7 @@ class MentionPanelController {
     _fetching = true;
     loadingMore.value = true;
     try {
-      final page = await chats.getChatMembers(
-        api,
-        chatId,
-        marker: _marker,
-        count: _pageSize,
-      );
+      final page = await _loadPage(chatId, _marker, _pageSize);
       if (page == null) {
         _end = true;
         return;
@@ -190,6 +240,7 @@ class MentionPanelController {
             name: name,
             avatarUrl: member.avatarUrl,
             isContact: member.isContact,
+            verified: member.verified,
           ),
         );
         added++;
@@ -200,18 +251,15 @@ class MentionPanelController {
       }
       _marker = page.marker;
 
-      if (added > 0 && _query != null) {
-        final found = _match(_query!.text);
-        if (!listEquals(matches.value, found)) matches.value = found;
-        _setVisible(found.isNotEmpty);
-      }
+      if (added > 0) _refresh();
     } finally {
       _fetching = false;
-      loadingMore.value = false;
+      if (!_disposed) loadingMore.value = false;
     }
   }
 
   void _setVisible(bool show) {
+    if (_disposed) return;
     if (show == _visible) return;
     _visible = show;
     if (show) {
@@ -222,6 +270,7 @@ class MentionPanelController {
   }
 
   void dispose() {
+    _disposed = true;
     anim.dispose();
     matches.dispose();
     loadingMore.dispose();

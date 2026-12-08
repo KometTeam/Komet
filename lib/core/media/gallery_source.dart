@@ -41,6 +41,14 @@ abstract class GalleryItem {
   static GalleryItem fromFile(File file) => _FileGalleryItem(file);
 }
 
+List<GalleryItem> inSelectionOrder(
+  Iterable<String> selectedIds,
+  Iterable<GalleryItem> items,
+) {
+  final byId = {for (final item in items) item.id: item};
+  return [for (final id in selectedIds) ?byId[id]];
+}
+
 // #***! страница выдачи
 class GalleryPage {
   const GalleryPage({required this.items, required this.hasMore});

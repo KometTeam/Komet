@@ -7,6 +7,7 @@ const List<String> _photoPrefixes = ['photo_', 'avatar_', 'audioart_'];
 const List<String> _videoPrefixes = [
   'video_',
   'videopreview_',
+  'videonote_',
   'gif_',
   'story_',
 ];
@@ -21,6 +22,8 @@ String videoCacheName(VideoAttachment video, String messageId) =>
     'video_${video.videoId ?? messageId}.mp4';
 
 String videoPreviewCacheName(int? videoId) => 'videopreview_$videoId.mp4';
+
+String videoNoteCacheName(int? videoId) => 'videonote_$videoId.mp4';
 
 String gifCacheName(int photoId) => 'gif_$photoId.mp4';
 

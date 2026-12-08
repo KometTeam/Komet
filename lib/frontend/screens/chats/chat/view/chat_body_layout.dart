@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:komet/backend/modules/chats.dart' show CachedChat;
 import 'package:komet/core/config/app_chat_chrome.dart';
+import 'package:komet/core/config/app_composer_style.dart';
 import 'package:komet/core/config/app_visual_style.dart';
 import 'package:komet/core/storage/chat_wallpaper_store.dart'
     show ChatWallpaper;
@@ -16,6 +17,7 @@ import 'package:komet/frontend/widgets/toast_placement.dart';
 
 import 'chat_call_banner.dart';
 import 'command_panel_view.dart';
+import 'composer_metrics.dart';
 import 'measure_size.dart';
 import 'mention_panel_view.dart';
 import 'message_list_decorations.dart';
@@ -112,16 +114,36 @@ class ChatBodyLayout extends StatelessWidget {
     );
   }
 
-  Widget _panelsColumn() {
-    return TextFieldTapRegion(
-      enabled: IosRelease.isIOS,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MentionPanelView(mentionPanel: mentionPanel),
-          CommandPanelView(commandPanel: commandPanel),
-        ],
-      ),
+  Widget _composerPanels({required double composerTop}) {
+    return ValueListenableBuilder<ComposerStyle>(
+      valueListenable: AppComposerStyle.current,
+      builder: (context, style, _) {
+        final tuck = ComposerMetrics.of(style).trayTuck;
+        return Positioned(
+          left: 0,
+          right: 0,
+          bottom: composerTop - tuck,
+          child: TextFieldTapRegion(
+            enabled: IosRelease.isIOS,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MentionPanelView(mentionPanel: mentionPanel),
+                ListenableBuilder(
+                  listenable: mentionPanel.anim,
+                  builder: (context, child) => Padding(
+                    padding: EdgeInsets.only(
+                      bottom: mentionPanel.anim.value == 0 ? tuck : 0,
+                    ),
+                    child: child,
+                  ),
+                  child: CommandPanelView(commandPanel: commandPanel),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -145,6 +167,7 @@ class ChatBodyLayout extends StatelessWidget {
           Expanded(
             child: Stack(
               fit: StackFit.expand,
+              clipBehavior: Clip.none,
               children: [
                 if (wallpaper != null)
                   Positioned.fill(
@@ -154,12 +177,8 @@ class ChatBodyLayout extends StatelessWidget {
                 Positioned.fill(child: messagesArea),
                 ValueListenableBuilder<double>(
                   valueListenable: composerHeight,
-                  builder: (context, height, _) => Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: frosted ? height : 0,
-                    child: _panelsColumn(),
-                  ),
+                  builder: (context, height, _) =>
+                      _composerPanels(composerTop: frosted ? height : 0),
                 ),
                 VideoNoteRecordingLayer(controller: note),
                 if (frosted)
@@ -263,12 +282,7 @@ class ChatBodyLayout extends StatelessWidget {
         ),
         ValueListenableBuilder<double>(
           valueListenable: composerHeight,
-          builder: (context, height, _) => Positioned(
-            left: 0,
-            right: 0,
-            bottom: height,
-            child: _panelsColumn(),
-          ),
+          builder: (context, height, _) => _composerPanels(composerTop: height),
         ),
         VideoNoteRecordingLayer(controller: note),
         Positioned(

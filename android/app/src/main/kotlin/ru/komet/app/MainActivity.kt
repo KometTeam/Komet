@@ -121,6 +121,8 @@ class MainActivity : AudioServiceFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        FileOpener.attach(flutterEngine.dartExecutor.binaryMessenger, this)
+        TonePicker.attach(flutterEngine.dartExecutor.binaryMessenger, this)
 
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
 
@@ -369,12 +371,29 @@ class MainActivity : AudioServiceFragmentActivity() {
                         ),
                     )
                 }
+                "ringIncoming" -> {
+                    CallRinger.start(
+                        applicationContext,
+                        call.argument<String>("conversationId") ?: "",
+                        call.argument<String>("tone")?.let(Uri::parse),
+                    )
+                    result.success(null)
+                }
+                "setRingback" -> {
+                    Ringback.set(call.argument<Boolean>("on") ?: false)
+                    result.success(null)
+                }
+                "setProximity" -> {
+                    ProximityScreen.set(applicationContext, call.argument<Boolean>("enabled") ?: false)
+                    result.success(null)
+                }
                 "dropOngoing" -> {
                     CallForegroundService.stop(applicationContext)
                     result.success(null)
                 }
                 "notifyEnded" -> {
                     CallRinger.stop(call.argument<String>("conversationId"))
+                    Ringback.set(false)
                     NotificationManagerCompat.from(this).cancel(CallConst.NOTIF_ID)
                     CallForegroundService.stop(applicationContext)
                     clearCallWindowFlags()
@@ -544,6 +563,7 @@ class MainActivity : AudioServiceFragmentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         MediaExport.onActivityResult(this, requestCode, resultCode, data)
+        TonePicker.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

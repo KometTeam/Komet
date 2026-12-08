@@ -37,6 +37,7 @@ import 'package:komet/frontend/widgets/chat_menu_overlay.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../../main.dart';
 import '../../../l10n/app_localizations.dart';
+import '../lock/archive_gate.dart';
 import '../../../backend/api.dart';
 import '../../../backend/modules/messages.dart';
 import '../../../backend/modules/contacts.dart';
@@ -152,6 +153,7 @@ import '../../../core/utils/download_history.dart';
 import '../../../core/utils/download_progress.dart';
 import '../../../core/utils/file_download.dart';
 import '../../../core/utils/media_cache.dart';
+import '../../../core/utils/media_cache_names.dart';
 import '../../../core/utils/media_saver.dart';
 import '../../../core/utils/save_file_as.dart';
 import '../../widgets/attachment/bubbles/file_bubble.dart';
@@ -243,6 +245,49 @@ class ChatScreen extends StatefulWidget {
     }
     return false;
   }
+
+  @override
+  State<ChatScreen> createState() => _ChatScreenGateState();
+}
+
+class _ChatScreenGateState extends State<ChatScreen> {
+  void _back() {
+    final onClose = widget.onClose;
+    if (onClose != null) {
+      onClose();
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ArchivedChatGate(
+    chatId: widget.chatId,
+    onBack: _back,
+    builder: (_) => _UnlockedChatScreen(widget),
+  );
+}
+
+class _UnlockedChatScreen extends ChatScreen {
+  _UnlockedChatScreen(ChatScreen screen)
+    : super(
+        chatId: screen.chatId,
+        name: screen.name,
+        imageUrl: screen.imageUrl,
+        chatType: screen.chatType,
+        channelSubscribed: screen.channelSubscribed,
+        embedded: screen.embedded,
+        preview: screen.preview,
+        onClose: screen.onClose,
+        forwardRequest: screen.forwardRequest,
+        replyRequest: screen.replyRequest,
+        initialMessageId: screen.initialMessageId,
+        initialMessageTime: screen.initialMessageTime,
+        commentPostId: screen.commentPostId,
+        postMessage: screen.postMessage,
+        botStartPayload: screen.botStartPayload,
+        initialText: screen.initialText,
+      );
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -801,6 +846,7 @@ class _ChatScreenState extends State<ChatScreen>
       selfId: () => _myId,
       valueOf: () => _messageController.value,
       onSelected: _onMentionSelected,
+      loadSelf: _ownMentionCandidate,
     );
     _selectionAnim = AnimationController(
       vsync: this,
@@ -1805,6 +1851,49 @@ class _ChatScreenState extends State<ChatScreen>
     showCustomNotification(
       context,
       voiceSaveNotice(AppLocalizations.of(context)!, result),
+    );
+  }
+
+  bool _canSaveVideoNote(CachedMessage message) {
+    final note = message.videoNoteAttachment;
+    if (note == null) return false;
+    final local = note.localPath;
+    if (local != null && local.isNotEmpty) return true;
+    return note.videoId != null && note.videoToken != null;
+  }
+
+  Future<void> _saveVideoNote(CachedMessage message) async {
+    final note = message.videoNoteAttachment;
+    if (note == null) return;
+    final forwarded = message.forwardedAttachment;
+    final videoId = note.videoId;
+    final token = note.videoToken;
+    final result = await saveVideoNote(
+      note: note,
+      messageTime: message.time,
+      resolveUrl: () async => videoId == null || token == null
+          ? null
+          : messagesModule.getVideoUrl(
+              messageId: forwarded?.originalMessageId ?? message.id,
+              chatId: forwarded?.originalChatId ?? message.chatId,
+              token: token,
+              videoId: videoId,
+            ),
+      download: videoId == null
+          ? null
+          : DownloadMetadata(
+              cacheName: videoNoteCacheName(videoId),
+              kind: DownloadKind.video,
+              sourceName: _chatName,
+              chatId: message.chatId,
+              messageId: message.id,
+              messageTime: message.time,
+            ),
+    );
+    if (!mounted) return;
+    showCustomNotification(
+      context,
+      mediaSaveNotice(AppLocalizations.of(context)!, result),
     );
   }
 
@@ -2844,6 +2933,19 @@ class _ChatScreenState extends State<ChatScreen>
     return _canPostToChannel;
   }
 
+  Future<MentionCandidate?> _ownMentionCandidate() async {
+    final me = _myId;
+    if (me == 0) return null;
+    final profile = await AppDatabase.loadProfile(me);
+    if (profile == null) return null;
+    final name = [
+      profile.firstName,
+      profile.lastName ?? '',
+    ].where((part) => part.trim().isNotEmpty).join(' ');
+    if (name.isEmpty) return null;
+    return MentionCandidate(id: me, name: name, avatarUrl: profile.baseUrl);
+  }
+
   void _onMentionSelected(MentionCandidate candidate, MentionQuery query) {
     _messageController.insertMention(
       userId: candidate.id,
@@ -3271,6 +3373,7 @@ class _ChatScreenState extends State<ChatScreen>
       selectionAnim: _selectionAnim,
       searchAnim: _searchAnim,
       attachAnim: _attachAnim,
+      trayAnim: _mentionPanel.anim,
       stickers: _stickers,
       selectedCommand: _selectedCommand,
       commandArgumentControllers: _commandArgumentControllers,
@@ -5590,6 +5693,8 @@ class _ChatScreenState extends State<ChatScreen>
                               : null,
                           onSave: _canSaveVoice(message)
                               ? () => _saveVoice(message)
+                              : _canSaveVideoNote(message)
+                              ? () => _saveVideoNote(message)
                               : null,
                           onSaveAs: _savableFile(message) == null
                               ? null

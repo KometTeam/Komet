@@ -41,6 +41,7 @@ void showCustomNotificationOnOverlay(
     builder: (context) => CustomNotification(
       message: message,
       duration: total,
+      onDismissed: () => _removeNotification(entry),
       action: action == null
           ? null
           : (
@@ -70,10 +71,12 @@ class CustomNotification extends StatefulWidget {
   final String message;
   final Duration duration;
   final NotificationAction? action;
+  final VoidCallback? onDismissed;
   const CustomNotification({
     required this.message,
     this.duration = _defaultNotificationDuration,
     this.action,
+    this.onDismissed,
     super.key,
   });
 
@@ -130,14 +133,13 @@ class _CustomNotificationState extends State<CustomNotification>
       minBottom: _bottomGap,
       bandHeight: 48,
       minWidth: 160,
-      child: IgnorePointer(
-        ignoring: action == null,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Center(
-            child: FadeTransition(
-              opacity: _opacity,
-              child: Container(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Center(
+          child: FadeTransition(
+            opacity: _opacity,
+            child: _swipeable(
+              Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 12,
@@ -172,6 +174,18 @@ class _CustomNotificationState extends State<CustomNotification>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _swipeable(Widget pill) {
+    final onDismissed = widget.onDismissed;
+    if (onDismissed == null) return pill;
+    return Dismissible(
+      key: const ValueKey('custom-notification'),
+      direction: DismissDirection.horizontal,
+      resizeDuration: null,
+      onDismissed: (_) => onDismissed(),
+      child: pill,
     );
   }
 }

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../screens/chats/chat/mention_panel_controller.dart';
 import 'komet_avatar.dart';
 import 'small_spinner.dart';
+import 'verified_mark.dart';
 
 class MentionSuggestionsPanel extends StatefulWidget {
   final List<MentionCandidate> candidates;
@@ -17,7 +19,7 @@ class MentionSuggestionsPanel extends StatefulWidget {
     required this.onSelected,
     required this.onLoadMore,
     this.loadingMore = false,
-    this.maxHeight = 220,
+    this.maxHeight = 232,
   });
 
   @override
@@ -53,81 +55,84 @@ class _MentionSuggestionsPanelState extends State<MentionSuggestionsPanel> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final candidates = widget.candidates;
+    final spinner = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: Center(child: SmallSpinner(size: 20, color: cs.onSurfaceVariant)),
+    );
 
-    return Material(
-      type: MaterialType.transparency,
-      child: Container(
-        constraints: BoxConstraints(maxHeight: widget.maxHeight),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.3)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: candidates.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                child: Center(
-                  child: SmallSpinner(size: 20, color: cs.onSurfaceVariant),
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: widget.maxHeight),
+      child: candidates.isEmpty
+          ? spinner
+          : ListView.builder(
+              controller: _controller,
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(top: 6, bottom: 4),
+              itemCount: candidates.length + (widget.loadingMore ? 1 : 0),
+              itemBuilder: (context, i) {
+                if (i >= candidates.length) return spinner;
+                final candidate = candidates[i];
+                return MentionSuggestionTile(
+                  key: ValueKey(candidate.id),
+                  candidate: candidate,
+                  onTap: () => widget.onSelected(candidate),
+                );
+              },
+            ),
+    );
+  }
+}
+
+class MentionSuggestionTile extends StatelessWidget {
+  const MentionSuggestionTile({
+    super.key,
+    required this.candidate,
+    required this.onTap,
+  });
+
+  final MentionCandidate candidate;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        child: Row(
+          children: [
+            KometAvatar(
+              name: candidate.name,
+              imageUrl: candidate.avatarUrl,
+              size: 36,
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                candidate.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: cs.onSurface,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
                 ),
-              )
-            : ListView.separated(
-                controller: _controller,
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                itemCount: candidates.length + (widget.loadingMore ? 1 : 0),
-                separatorBuilder: (_, _) => Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: 14,
-                  endIndent: 14,
-                  color: cs.outlineVariant.withValues(alpha: 0.18),
-                ),
-                itemBuilder: (context, i) {
-                  if (i >= candidates.length) {
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Center(
-                        child: SmallSpinner(
-                          size: 18,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    );
-                  }
-                  final candidate = candidates[i];
-                  return InkWell(
-                    onTap: () => widget.onSelected(candidate),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          KometAvatar(
-                            name: candidate.name,
-                            imageUrl: candidate.avatarUrl,
-                            size: 32,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              candidate.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: cs.onSurface,
-                                fontSize: 15,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
               ),
+            ),
+            if (candidate.verified) ...[
+              const SizedBox(width: 4),
+              const VerifiedMark(size: 16),
+            ],
+            if (candidate.isSelf) ...[
+              const SizedBox(width: 8),
+              Text(
+                AppLocalizations.of(context)!.mentionSelfLabel,
+                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

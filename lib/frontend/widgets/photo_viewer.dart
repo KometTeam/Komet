@@ -37,6 +37,7 @@ import 'chat_menu_overlay.dart';
 import 'custom_notification.dart';
 import 'liquid_glass.dart';
 import 'small_spinner.dart';
+import '../../core/media/video_audio.dart';
 
 Future<void> openAvatarViewer(
   BuildContext context,
@@ -1747,6 +1748,7 @@ class _VideoPlaybackSession extends ChangeNotifier {
     final controller = VideoPlayerController.networkUrl(
       uri,
       httpHeaders: headers,
+      videoPlayerOptions: VideoAudio.audible,
     );
     var installed = false;
     _quality = quality;

@@ -4,6 +4,8 @@ import '../../backend/api.dart';
 import '../../backend/modules/calls.dart';
 import '../protocol/opcode_map.dart';
 import '../push/fkm_controller.dart';
+import '../storage/chat_tones_store.dart';
+import '../storage/token_storage.dart';
 import '../protocol/packet.dart';
 import '../utils/logger.dart';
 import '../utils/parse.dart';
@@ -184,11 +186,30 @@ class CallController {
     if (_pending?.conversationId == incoming.conversationId) return;
     _pending = incoming;
     _incoming.add(incoming);
+    if (!incoming.autoAccept) unawaited(_ring(incoming));
+  }
+
+  Future<void> _ring(IncomingCall incoming) async {
+    final accountId = TokenStorage.knownActiveAccountId;
+    String? tone;
+    if (accountId != null && accountId != 0) {
+      await ChatTonesStore.instance.load();
+      tone = ChatTonesStore.instance.callToneFrom(accountId, incoming.callerId);
+    }
+    if (!identical(_pending, incoming)) return;
+    await CallBridge.instance.ringIncoming(
+      conversationId: incoming.conversationId,
+      tone: tone,
+    );
   }
 
   void dismissIncoming() {
-    if (_pending == null) return;
+    final pending = _pending;
+    if (pending == null) return;
     _pending = null;
+    CallBridge.instance.cancelIncoming(
+      conversationId: pending.conversationId,
+    );
     _canceled.add(null);
   }
 

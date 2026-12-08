@@ -409,6 +409,7 @@ class ChatMemberEntry {
   final int presenceStatus;
   final bool blocked;
   final bool isContact;
+  final bool verified;
 
   const ChatMemberEntry({
     required this.id,
@@ -419,6 +420,7 @@ class ChatMemberEntry {
     required this.presenceStatus,
     this.blocked = false,
     this.isContact = false,
+    this.verified = false,
   });
 
   bool get isOnline => presenceStatus == 1;
@@ -576,7 +578,7 @@ class ChatsModule {
     if ((row['unread_count'] as int? ?? 0) == 0) return;
 
     final readsStayLocal = _readsStayLocal;
-    if (readsStayLocal) {
+    if (_readsHeldLocally) {
       await _rememberLocalRead(
         accountId,
         chatId,
@@ -634,7 +636,7 @@ class ChatsModule {
     final rows = await AppDatabase.loadChat(accountId, chatId);
     if (rows.isEmpty) return;
     final next = remaining < 0 ? 0 : remaining;
-    if (readsStayLocal) {
+    if (_readsHeldLocally) {
       await _rememberLocalRead(
         accountId,
         chatId,
@@ -949,6 +951,8 @@ class ChatsModule {
 
   static bool get _readsStayLocal => KometSettings.readReceiptsStayLocal;
 
+  static bool get _readsHeldLocally => KometSettings.readsHeldLocally;
+
   Future<void> _rememberLocalRead(
     int accountId,
     int chatId,
@@ -973,7 +977,7 @@ class ChatsModule {
     final local = GhostReadStore.instance.of(accountId, server.id);
     if (local == null) return server;
     final serverMark = server.participants[accountId] ?? 0;
-    if (serverMark >= local.mark) {
+    if (!local.outranks(serverMark, held: _readsHeldLocally)) {
       unawaited(GhostReadStore.instance.forget(accountId, server.id));
       return server;
     }
@@ -1003,6 +1007,10 @@ class ChatsModule {
   }) {
     final local = GhostReadStore.instance.of(accountId, chatId);
     if (local == null) return serverUnread;
+    if (!local.keptBy(held: _readsHeldLocally)) {
+      unawaited(GhostReadStore.instance.forget(accountId, chatId));
+      return serverUnread;
+    }
     unawaited(
       GhostReadStore.instance.noteServer(
         accountId,
@@ -1038,6 +1046,7 @@ class ChatsModule {
   }
 
   Future<bool> _revealStoredRead(Api api, int accountId, int chatId) async {
+    if (KometSettings.ghostMode.value) return false;
     final read = GhostReadStore.instance.of(accountId, chatId);
     if (read == null || !read.needsReveal) return true;
     var messageId = int.tryParse(read.messageId ?? '');
@@ -1169,7 +1178,9 @@ class ChatsModule {
     _globalPushSub?.cancel();
     _globalStateSub?.cancel();
     _globalPushSub = api.pushStream.listen(_enqueueGlobalPush);
-    _globalStateSub = api.stateStream.listen(_handleSessionState);
+    _globalStateSub = api.stateStream.listen(
+      (state) => _handleSessionState(api, state),
+    );
   }
 
   void dispose() {
@@ -1188,8 +1199,20 @@ class ChatsModule {
     _chatNotifiers.clear();
   }
 
+  Future<String?> _unconfirmedEchoOf(
+    int accountId,
+    int chatId,
+    Object? clientId,
+  ) async {
+    if (clientId is! int) return null;
+    return AppDatabase.findUnconfirmedByClientId(accountId, chatId, clientId);
+  }
+
   // #***! при обрыве чистим кэши, пока нас не было всё устарело
-  void _handleSessionState(SessionState state) {
+  void _handleSessionState(Api api, SessionState state) {
+    if (state == SessionState.online && !_readsHeldLocally) {
+      unawaited(revealAllLocalReads(api));
+    }
     if (state == SessionState.disconnected) {
       ContactInfoFetch.clear();
       PresenceFetch.clear();
@@ -1458,6 +1481,9 @@ class ChatsModule {
         MessageEditedEvent(chatId, CachedMessage.fromDbRow(newRow)),
       );
     } else if (msgIdStr != null && existing == null) {
+      final echoOf = senderId == accountId
+          ? await _unconfirmedEchoOf(accountId, chatId, msg['cid'])
+          : null;
       final cached = await E2eeService.instance.inspect(
         CachedMessage.fromPushPayload(
           accountId,
@@ -1469,7 +1495,12 @@ class ChatsModule {
       await AppDatabase.saveMessages([cached.toDbRow()]);
       await _extendHistoryCoverage(accountId, chatId, rows.first, cached.time);
       _applyMembershipControl(accountId, chatId, cached);
-      _messageEventsController.add(MessageAddedEvent(chatId, cached));
+      if (echoOf != null) {
+        await AppDatabase.deleteMessage(accountId, chatId, echoOf);
+        _messageEventsController.add(MessageSentEvent(chatId, echoOf, cached));
+      } else {
+        _messageEventsController.add(MessageAddedEvent(chatId, cached));
+      }
     }
 
     final cached = CachedChat.fromDbRow(rows.first);
@@ -1755,7 +1786,8 @@ class ChatsModule {
     final local = ownRead
         ? GhostReadStore.instance.of(accountId, chatId)
         : null;
-    final keepsLocal = local != null && mark < local.mark;
+    final keepsLocal =
+        local != null && local.outranks(mark, held: _readsHeldLocally);
     if (local != null && !keepsLocal) {
       await GhostReadStore.instance.forget(accountId, chatId);
     }
@@ -2731,6 +2763,7 @@ class ChatsModule {
             presenceStatus: status,
             blocked: info.isDeleted,
             isContact: info.isSavedContact,
+            verified: info.isOfficial,
           ),
         );
       }

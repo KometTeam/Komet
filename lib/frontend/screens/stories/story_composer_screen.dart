@@ -11,6 +11,7 @@ import '../../../main.dart' show fileUploader, messagesModule, storiesModule;
 import '../../widgets/custom_notification.dart';
 import '../../widgets/primary_loading_button.dart';
 import '../../../core/config/app_frost.dart';
+import '../../../core/media/video_audio.dart';
 
 const int _storyExpiration = 86400000;
 
@@ -42,7 +43,10 @@ class _StoryComposerScreenState extends State<StoryComposerScreen> {
   }
 
   Future<void> _initVideo() async {
-    final controller = VideoPlayerController.file(widget.file);
+    final controller = VideoPlayerController.file(
+      widget.file,
+      videoPlayerOptions: VideoAudio.audible,
+    );
     _video = controller;
     try {
       await controller.initialize();

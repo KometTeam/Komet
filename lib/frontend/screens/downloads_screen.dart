@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/utils/download_history.dart';
+import '../../core/utils/file_opener.dart';
 import '../../core/media/audio_file_track.dart';
 import '../../core/media/audio_file_metadata.dart';
 import '../../core/media/media_playback.dart';
@@ -154,9 +154,9 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       }
       return;
     }
-    final result = await OpenFilex.open(file.path);
-    if (!mounted || result.type == ResultType.done) return;
-    if (result.type == ResultType.noAppToOpen) {
+    final result = await FileOpener.open(file.path);
+    if (!mounted || result.opened) return;
+    if (result.outcome == FileOpenOutcome.noAppToOpen) {
       await shareUnopenableFile(context, file.path);
       return;
     }

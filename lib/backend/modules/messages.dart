@@ -563,6 +563,12 @@ class CachedMessage {
           ?.whereType<AudioAttachment>()
           .firstOrNull;
 
+  VideoAttachment? get videoNoteAttachment =>
+      (forwardedAttachment?.originalAttachments ?? attachments)
+          ?.whereType<VideoAttachment>()
+          .where((video) => video.isNote)
+          .firstOrNull;
+
   FileAttachment? get fileAttachment =>
       (forwardedAttachment?.originalAttachments ?? attachments)
           ?.whereType<FileAttachment>()
@@ -614,6 +620,11 @@ class CachedMessage {
     e2ee: e2ee ?? this.e2ee,
     typingMs: typingMs ?? this.typingMs,
   );
+
+  int? get clientId {
+    final cid = payload?['cid'];
+    return cid is int ? cid : null;
+  }
 
   CachedMessage withSendFailure(Object error) =>
       copyWith(status: isPermanentSendFailure(error) ? 'error' : 'pending');
@@ -816,6 +827,27 @@ class MessagesModule {
     return _lastCid;
   }
 
+  static int newClientId() => -_nextCid();
+
+  Future<void> _adoptConfirmedSends(
+    int accountId,
+    int chatId,
+    List<CachedMessage> confirmed,
+  ) async {
+    for (final message in confirmed) {
+      final clientId = message.clientId;
+      if (message.senderId != accountId || clientId == null) continue;
+      final localId = await AppDatabase.findUnconfirmedByClientId(
+        accountId,
+        chatId,
+        clientId,
+      );
+      if (localId == null || localId == message.id) continue;
+      await AppDatabase.deleteMessage(accountId, chatId, localId);
+      chats.emitMessageSent(chatId, localId, message);
+    }
+  }
+
   // #***! история с сервера
   Future<List<CachedMessage>> fetchHistory(
     int accountId,
@@ -884,6 +916,7 @@ class MessagesModule {
         return toSave;
       }
     }
+    await _adoptConfirmedSends(accountId, chatId, toSave);
 
     await _recordCoverage(
       accountId,
@@ -1166,10 +1199,11 @@ class MessagesModule {
     List<Map<String, dynamic>> elements = const [],
     List<Map<String, dynamic>> attaches = const [],
     void Function()? beforeSend,
+    int? clientId,
   }) async {
     final message = <String, dynamic>{
       'text': text,
-      'cid': -_nextCid(),
+      'cid': clientId ?? newClientId(),
       'elements': elements,
       'attaches': [...attaches],
     };

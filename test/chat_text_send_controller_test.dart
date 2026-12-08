@@ -569,4 +569,53 @@ void main() {
     expect(harness.api.requests, isEmpty);
     expect(harness.composer.text, isEmpty);
   });
+
+  test('a failed send keeps the client id the server already saw', () async {
+    final harness = _Harness(encrypt: false);
+    addTearDown(harness.dispose);
+    final sending = harness.sender.sendTextMessage();
+    await harness.api.started.future;
+    harness.api.response.completeError(TimeoutException('Synthetic timeout'));
+    await sending;
+
+    final sentCid = (harness.api.requests.single['message'] as Map)['cid'];
+    expect(sentCid, isA<int>());
+    expect(sentCid as int, isNegative);
+    final pending = CachedMessage.fromDbRow(
+      (await AppDatabase.loadPendingMessages(101)).single,
+    );
+    expect(pending.clientId, sentCid);
+    expect(
+      await AppDatabase.findUnconfirmedByClientId(101, 303, sentCid),
+      pending.id,
+    );
+    expect(await AppDatabase.findUnconfirmedByClientId(101, 303, -1), isNull);
+    expect(await AppDatabase.findUnconfirmedByClientId(101, 404, sentCid), isNull);
+  });
+
+  test('a confirmed message is no longer waiting for its echo', () async {
+    final harness = _Harness(encrypt: false);
+    addTearDown(harness.dispose);
+    final sending = harness.sender.sendTextMessage();
+    await harness.api.started.future;
+    final sentCid =
+        (harness.api.requests.single['message'] as Map)['cid'] as int;
+    harness.api.response.complete(
+      Packet(
+        cmd: 1,
+        opcode: 64,
+        payload: {
+          'message': {
+            'id': 900777,
+            'cid': sentCid,
+            'text': 'Synthetic plaintext',
+            'time': 1700000000000,
+          },
+        },
+      ),
+    );
+    await sending;
+
+    expect(await AppDatabase.findUnconfirmedByClientId(101, 303, sentCid), isNull);
+  });
 }

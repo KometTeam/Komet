@@ -12,6 +12,7 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -90,7 +91,12 @@ object CallNotifier {
             Log.d("KometFcm", "call push ignored: another call is in progress")
             return
         }
-        if (!CallRinger.start(ctx, conversationId)) {
+        val tone = ChatTones.callTone(
+            ctx,
+            account.toLongOrNull() ?: 0L,
+            callerId.toLongOrNull() ?: 0L,
+        )
+        if (!CallRinger.start(ctx, conversationId, tone)) {
             Log.d("KometFcm", "call push ignored: $conversationId already rings or ended")
             return
         }
@@ -235,7 +241,7 @@ object CallRinger {
     private val finished = LinkedHashSet<String>()
 
     @Synchronized
-    fun start(ctx: Context, conversationId: String): Boolean {
+    fun start(ctx: Context, conversationId: String, tone: Uri? = null): Boolean {
         if (conversationId.isNotEmpty()) {
             if (conversationId in finished) return false
             if (conversationId == ringing) return false
@@ -252,7 +258,7 @@ object CallRinger {
         val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val mode = audio.ringerMode
         if (mode == AudioManager.RINGER_MODE_NORMAL) {
-            playRingtone(ctx)
+            playRingtone(ctx, tone)
             vibrate(ctx)
         } else if (mode == AudioManager.RINGER_MODE_VIBRATE) {
             vibrate(ctx)
@@ -304,9 +310,9 @@ object CallRinger {
         NotificationManagerCompat.from(ctx).cancel(CallConst.NOTIF_ID)
     }
 
-    private fun playRingtone(ctx: Context) {
+    private fun playRingtone(ctx: Context, tone: Uri?) {
         try {
-            val uri = RingtoneManager.getActualDefaultRingtoneUri(
+            val uri = tone ?: RingtoneManager.getActualDefaultRingtoneUri(
                 ctx, RingtoneManager.TYPE_RINGTONE,
             ) ?: RingtoneManager.getActualDefaultRingtoneUri(
                 ctx, RingtoneManager.TYPE_NOTIFICATION,
