@@ -59,6 +59,19 @@ class ChatTonesStore extends PerChatJsonStore<ChatTones> {
   Future<void> setCallTone(int accountId, int chatId, String? uri) =>
       _update(accountId, chatId, tonesOf(accountId, chatId).withCall(uri));
 
+  Future<void> eraseAccount(int accountId) async {
+    await load();
+    final chats = [
+      for (final entry in allEntries)
+        if (entry.key.startsWith('$accountId/'))
+          int.parse(entry.key.split('/').last),
+    ];
+    for (final chatId in chats) {
+      await write(accountId, chatId, null);
+    }
+    await flush();
+  }
+
   Future<void> _update(int accountId, int chatId, ChatTones next) async {
     await write(accountId, chatId, next.isEmpty ? null : next);
     await flush();

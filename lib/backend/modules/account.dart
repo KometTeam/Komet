@@ -19,6 +19,8 @@ import '../../core/crypto/encrypted_photo_cache.dart';
 import '../../core/crypto/decrypted_photo_store.dart';
 import '../../core/crypto/chat_crypto_service.dart';
 import '../../core/crypto/message_decryption_cache.dart';
+import '../../core/storage/chat_tones_store.dart';
+import '../../core/storage/search_history_store.dart';
 import '../../core/storage/chat_encryption_store.dart';
 import '../../core/storage/webapp_storage.dart';
 import '../../core/storage/app_database.dart';
@@ -908,6 +910,8 @@ class AccountModule {
     await TokenStorage.deleteAccount(accountId);
     await SpoofingService.clearAccountSpoof(accountId);
     await ProfileDeletionStore.clear(accountId);
+    await SearchHistoryStore.instance.clear(accountId);
+    await ChatTonesStore.instance.eraseAccount(accountId);
     logger.i('Аккаунт $accountId удалён локально');
   }
 

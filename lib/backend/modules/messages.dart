@@ -9,6 +9,7 @@ import '../../core/config/komet_settings.dart';
 import '../../core/contacts/device_contacts_service.dart';
 import '../../core/protocol/opcode_map.dart';
 import '../../core/protocol/packet.dart';
+import '../../core/crypto/message_decryption_cache.dart';
 import '../../core/crypto/e2ee_service.dart';
 import '../../core/crypto/outgoing_message_policy.dart';
 import '../../core/storage/app_database.dart';
@@ -829,23 +830,30 @@ class MessagesModule {
 
   static int newClientId() => -_nextCid();
 
-  Future<void> _adoptConfirmedSends(
-    int accountId,
-    int chatId,
-    List<CachedMessage> confirmed,
-  ) async {
-    for (final message in confirmed) {
-      final clientId = message.clientId;
-      if (message.senderId != accountId || clientId == null) continue;
-      final localId = await AppDatabase.findUnconfirmedByClientId(
-        accountId,
-        chatId,
-        clientId,
-      );
-      if (localId == null || localId == message.id) continue;
-      await AppDatabase.deleteMessage(accountId, chatId, localId);
-      chats.emitMessageSent(chatId, localId, message);
+  Future<({List<CachedMessage> messages, Map<String, CachedMessage> echoes})>
+  _confirmEchoes(int accountId, int chatId, List<CachedMessage> list) async {
+    final none = (messages: list, echoes: const <String, CachedMessage>{});
+    if (!list.any((m) => m.senderId == accountId && m.clientId != null)) {
+      return none;
     }
+    final waiting = await AppDatabase.unconfirmedByClientId(accountId, chatId);
+    if (waiting.isEmpty) return none;
+    final echoes = <String, CachedMessage>{};
+    final messages = <CachedMessage>[];
+    for (final message in list) {
+      final row = message.senderId == accountId
+          ? waiting[message.clientId]
+          : null;
+      final local = row == null ? null : CachedMessage.fromDbRow(row);
+      if (local == null || local.id == message.id) {
+        messages.add(message);
+        continue;
+      }
+      final confirmed = confirmEcho(local, message);
+      echoes[local.id] = confirmed;
+      messages.add(confirmed);
+    }
+    return (messages: messages, echoes: echoes);
   }
 
   // #***! история с сервера
@@ -902,10 +910,15 @@ class MessagesModule {
     final merged = results.isNotEmpty
         ? await _mergeLocalFields(accountId, chatId, results)
         : results;
-    final toSave = await E2eeService.instance.inspectHistory(
+    final inspected = await E2eeService.instance.inspectHistory(
       accountId,
       chatId,
       merged,
+    );
+    final (messages: toSave, :echoes) = await _confirmEchoes(
+      accountId,
+      chatId,
+      inspected,
     );
 
     if (toSave.isNotEmpty) {
@@ -916,7 +929,10 @@ class MessagesModule {
         return toSave;
       }
     }
-    await _adoptConfirmedSends(accountId, chatId, toSave);
+    for (final MapEntry(key: localId, value: confirmed) in echoes.entries) {
+      await AppDatabase.deleteMessage(accountId, chatId, localId);
+      chats.emitMessageSent(chatId, localId, confirmed);
+    }
 
     await _recordCoverage(
       accountId,
@@ -2624,4 +2640,16 @@ class MessagesModule {
       return false;
     }
   }
+}
+
+CachedMessage confirmEcho(CachedMessage local, CachedMessage confirmed) {
+  final sealed = local.sealedText;
+  if (sealed == null && local.e2ee == CachedMessage.e2eeNone) return confirmed;
+  MessageDecryptionCache.instance.adopt(
+    local.id,
+    confirmed.id,
+    accountId: confirmed.accountId,
+    chatId: confirmed.chatId,
+  );
+  return confirmed.copyWith(sealedText: sealed, e2ee: local.e2ee);
 }

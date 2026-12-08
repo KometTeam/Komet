@@ -28,7 +28,7 @@ import '../api.dart';
 import 'chat_parsing.dart';
 import 'chat_preview.dart';
 import 'folders.dart';
-import 'messages.dart' show ContactCache, CachedMessage;
+import 'messages.dart' show ContactCache, CachedMessage, confirmEcho;
 
 // #***! участники картой id -> время прочтения, в базе строкой
 Map<int, int> parseParticipants(dynamic raw) {
@@ -1199,13 +1199,15 @@ class ChatsModule {
     _chatNotifiers.clear();
   }
 
-  Future<String?> _unconfirmedEchoOf(
+  Future<CachedMessage?> _unconfirmedEchoOf(
     int accountId,
     int chatId,
     Object? clientId,
   ) async {
     if (clientId is! int) return null;
-    return AppDatabase.findUnconfirmedByClientId(accountId, chatId, clientId);
+    final waiting = await AppDatabase.unconfirmedByClientId(accountId, chatId);
+    final row = waiting[clientId];
+    return row == null ? null : CachedMessage.fromDbRow(row);
   }
 
   // #***! при обрыве чистим кэши, пока нас не было всё устарело
@@ -1484,7 +1486,7 @@ class ChatsModule {
       final echoOf = senderId == accountId
           ? await _unconfirmedEchoOf(accountId, chatId, msg['cid'])
           : null;
-      final cached = await E2eeService.instance.inspect(
+      final inspected = await E2eeService.instance.inspect(
         CachedMessage.fromPushPayload(
           accountId,
           chatId,
@@ -1492,12 +1494,17 @@ class ChatsModule {
         ).copyWith(typingMs: typingMs),
         commit: (decrypted) => AppDatabase.saveMessages([decrypted.toDbRow()]),
       );
+      final cached = echoOf == null || echoOf.id == inspected.id
+          ? inspected
+          : confirmEcho(echoOf, inspected);
       await AppDatabase.saveMessages([cached.toDbRow()]);
       await _extendHistoryCoverage(accountId, chatId, rows.first, cached.time);
       _applyMembershipControl(accountId, chatId, cached);
-      if (echoOf != null) {
-        await AppDatabase.deleteMessage(accountId, chatId, echoOf);
-        _messageEventsController.add(MessageSentEvent(chatId, echoOf, cached));
+      if (echoOf != null && echoOf.id != cached.id) {
+        await AppDatabase.deleteMessage(accountId, chatId, echoOf.id);
+        _messageEventsController.add(
+          MessageSentEvent(chatId, echoOf.id, cached),
+        );
       } else {
         _messageEventsController.add(MessageAddedEvent(chatId, cached));
       }

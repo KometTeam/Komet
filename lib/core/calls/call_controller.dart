@@ -203,6 +203,14 @@ class CallController {
     );
   }
 
+  void abandonIncoming(IncomingCall call) {
+    if (!identical(_pending, call)) return;
+    _pending = null;
+    unawaited(
+      CallBridge.instance.cancelIncoming(conversationId: call.conversationId),
+    );
+  }
+
   void dismissIncoming() {
     final pending = _pending;
     if (pending == null) return;
@@ -273,7 +281,9 @@ class CallController {
   Future<CallSession> acceptIncoming(IncomingCall call) async {
     await CallPermissions.requireMicrophone();
     _pending = null;
-    CallBridge.instance.cancelIncoming(conversationId: call.conversationId);
+    unawaited(
+      CallBridge.instance.cancelIncoming(conversationId: call.conversationId),
+    );
     final config = Ws2Config.fromVcp(
       call.params,
       conversationId: call.conversationId,

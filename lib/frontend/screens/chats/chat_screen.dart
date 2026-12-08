@@ -227,7 +227,7 @@ class ChatScreen extends StatefulWidget {
 
   static bool revealOpenChat(int chatId) {
     for (final screen in _open.reversed) {
-      if (screen.widget.chatId != chatId || !screen.mounted) continue;
+      if (screen._screen.chatId != chatId || !screen.mounted) continue;
       final route = ModalRoute.of(screen.context);
       if (route == null) return false;
       Navigator.of(screen.context).popUntil((r) => r == route);
@@ -238,7 +238,7 @@ class ChatScreen extends StatefulWidget {
 
   static bool startBotInVisibleChat(int chatId, String startPayload) {
     for (final screen in _open.reversed) {
-      if (screen.widget.chatId != chatId) continue;
+      if (screen._screen.chatId != chatId) continue;
       if (!screen.mounted || !screen._isRouteCurrent) continue;
       unawaited(screen._sendBotStart(startPayload));
       return true;
@@ -264,37 +264,22 @@ class _ChatScreenGateState extends State<ChatScreen> {
   Widget build(BuildContext context) => ArchivedChatGate(
     chatId: widget.chatId,
     onBack: _back,
-    builder: (_) => _UnlockedChatScreen(widget),
+    builder: (_) => _ChatScreenBody(screen: widget),
   );
 }
 
-class _UnlockedChatScreen extends ChatScreen {
-  _UnlockedChatScreen(ChatScreen screen)
-    : super(
-        chatId: screen.chatId,
-        name: screen.name,
-        imageUrl: screen.imageUrl,
-        chatType: screen.chatType,
-        channelSubscribed: screen.channelSubscribed,
-        embedded: screen.embedded,
-        preview: screen.preview,
-        onClose: screen.onClose,
-        forwardRequest: screen.forwardRequest,
-        replyRequest: screen.replyRequest,
-        initialMessageId: screen.initialMessageId,
-        initialMessageTime: screen.initialMessageTime,
-        commentPostId: screen.commentPostId,
-        postMessage: screen.postMessage,
-        botStartPayload: screen.botStartPayload,
-        initialText: screen.initialText,
-      );
+class _ChatScreenBody extends StatefulWidget {
+  const _ChatScreenBody({required this.screen});
+
+  final ChatScreen screen;
 
   @override
-  State<ChatScreen> createState() => _ChatScreenState();
+  State<_ChatScreenBody> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen>
+class _ChatScreenState extends State<_ChatScreenBody>
     with TickerProviderStateMixin, WidgetsBindingObserver, ReloadOnReconnect {
+  ChatScreen get _screen => widget.screen;
   final RichMessageController _messageController = RichMessageController();
   final FocusNode _messageFocusNode = FocusNode();
   double _keyboardReserve = 0;
@@ -342,7 +327,7 @@ class _ChatScreenState extends State<ChatScreen>
   StreamSubscription<CommentAddedEvent>? _commentSub;
   final Map<String, int> _commentCounts = {};
   final Set<String> _commentCountsRequested = {};
-  bool get _commentsMode => widget.commentPostId != null;
+  bool get _commentsMode => _screen.commentPostId != null;
   bool _commentsLoadingMore = false;
   bool _commentsHasMore = true;
   StreamSubscription<SessionState>? _connSub;
@@ -399,14 +384,14 @@ class _ChatScreenState extends State<ChatScreen>
   );
 
   Future<void> _loadReactionSettings() async {
-    final type = widget.chatType;
+    final type = _screen.chatType;
     if (_commentsMode) return;
     if (type != 'CHAT' && type != 'GROUP' && type != 'CHANNEL') return;
     _reactionUpdatesSub = chatAdminModule.reactionUpdates
-        .where((update) => update.chatId == widget.chatId)
+        .where((update) => update.chatId == _screen.chatId)
         .listen((update) => _reactionSettings.value = update.settings);
     try {
-      final settings = await chatAdminModule.reactionSettingsFor(widget.chatId);
+      final settings = await chatAdminModule.reactionSettingsFor(_screen.chatId);
       if (mounted) _reactionSettings.value = settings;
     } catch (_) {}
   }
@@ -415,7 +400,7 @@ class _ChatScreenState extends State<ChatScreen>
     if (!mounted) return;
     var added = false;
     for (final message in messages) {
-      if (message.chatId != widget.chatId) continue;
+      if (message.chatId != _screen.chatId) continue;
       if (_chatController.containsId(message.id)) continue;
       _chatController.addMessage(message);
       added = true;
@@ -478,8 +463,8 @@ class _ChatScreenState extends State<ChatScreen>
     ({bool ok, Map<String, dynamic>? info}) result;
     try {
       result = isToggleOff
-          ? await messagesModule.cancelReaction(widget.chatId, message.id)
-          : await messagesModule.setReaction(widget.chatId, message.id, emoji);
+          ? await messagesModule.cancelReaction(_screen.chatId, message.id)
+          : await messagesModule.setReaction(_screen.chatId, message.id, emoji);
     } catch (_) {
       result = (ok: false, info: null);
     }
@@ -681,7 +666,7 @@ class _ChatScreenState extends State<ChatScreen>
 
   bool get _composerPaintsSurface {
     if (!_commentsMode &&
-        widget.chatType == 'CHANNEL' &&
+        _screen.chatType == 'CHANNEL' &&
         _pendingForward.value == null) {
       return false;
     }
@@ -748,8 +733,8 @@ class _ChatScreenState extends State<ChatScreen>
   @override
   void initState() {
     super.initState();
-    _previewChat = widget.channelSubscribed == false;
-    _chatController.chatId = widget.chatId;
+    _previewChat = _screen.channelSubscribed == false;
+    _chatController.chatId = _screen.chatId;
     _chatController.isMounted = () => mounted;
     _mediaSend = ChatMediaSendController(
       chatController: _chatController,
@@ -768,12 +753,12 @@ class _ChatScreenState extends State<ChatScreen>
       confirmSend: _confirmSend,
       takeReply: () => _commentsMode ? null : _textSend.takeReply(),
     );
-    if (!_commentsMode && !widget.preview) ChatScreen._open.add(this);
-    if (!widget.preview) {
-      unawaited(PushService.clearChatNotification(widget.chatId));
+    if (!_commentsMode && !_screen.preview) ChatScreen._open.add(this);
+    if (!_screen.preview) {
+      unawaited(PushService.clearChatNotification(_screen.chatId));
     }
-    if (!_commentsMode && !widget.preview) {
-      unawaited(NotificationBridge.instance.pushActiveChat(widget.chatId));
+    if (!_commentsMode && !_screen.preview) {
+      unawaited(NotificationBridge.instance.pushActiveChat(_screen.chatId));
     }
     unawaited(
       animojiModule
@@ -798,7 +783,7 @@ class _ChatScreenState extends State<ChatScreen>
     _scrollController.addListener(_maybeLoadMoreHistory);
     _scrollController.addListener(_recordScrollPixels);
     _scrollController.addListener(_scheduleReadMarker);
-    if (!widget.preview) MediaPlayback.instance.enterChat(widget.chatId);
+    if (!_screen.preview) MediaPlayback.instance.enterChat(_screen.chatId);
     AppVisualStyle.current.addListener(_onVisualStyleChanged);
     AppChatChrome.current.addListener(_onVisualStyleChanged);
     AppComposerStyle.current.addListener(_onVisualStyleChanged);
@@ -814,16 +799,16 @@ class _ChatScreenState extends State<ChatScreen>
     );
     _stickers = StickerPanelController(
       vsync: this,
-      onSendTyping: () => messagesModule.sendTyping(widget.chatId, 'STICKER'),
+      onSendTyping: () => messagesModule.sendTyping(_screen.chatId, 'STICKER'),
       softKeyboard: !isDesktopPlatform,
     );
     _composerHeight = ComposerHeight(_stickers);
     if (_channelFeed) {
       _recommendations = ChannelRecommendations(
-        chatId: widget.chatId,
+        chatId: _screen.chatId,
         fetch: () => ChannelSuggestions.forChannel(
           api,
-          widget.chatId,
+          _screen.chatId,
           accountId: _myId,
           ownChannelIds: chats
               .chatsSnapshot()
@@ -841,7 +826,7 @@ class _ChatScreenState extends State<ChatScreen>
     );
     _mentionPanel = MentionPanelController(
       vsync: this,
-      chatId: widget.chatId,
+      chatId: _screen.chatId,
       enabled: _mentionsAvailable,
       selfId: () => _myId,
       valueOf: () => _messageController.value,
@@ -859,7 +844,7 @@ class _ChatScreenState extends State<ChatScreen>
       reverseDuration: const Duration(milliseconds: 220),
     );
     _search = ChatSearchController(
-      chatId: widget.chatId,
+      chatId: _screen.chatId,
       isMounted: () => mounted,
     );
     _textSend = ChatTextSendController(
@@ -869,7 +854,7 @@ class _ChatScreenState extends State<ChatScreen>
       replyTo: _replyTo,
       pendingForward: _pendingForward,
       commentsMode: _commentsMode,
-      commentPostId: widget.commentPostId,
+      commentPostId: _screen.commentPostId,
       bumpMessages: _bumpMessages,
       scrollToBottom: () => _scrollNav.scrollToBottom(),
       focusComposer: _messageFocusNode.requestFocus,
@@ -885,15 +870,15 @@ class _ChatScreenState extends State<ChatScreen>
       checkPrankTrigger: _prank.checkTrigger,
       confirmSend: _confirmSend,
     );
-    final incomingReply = widget.replyRequest;
+    final incomingReply = _screen.replyRequest;
     if (incomingReply != null) {
       _replyTo.value = incomingReply.message;
       _textSend.replySourceChatId =
-          incomingReply.sourceChatId == widget.chatId
+          incomingReply.sourceChatId == _screen.chatId
           ? null
           : incomingReply.sourceChatId;
     }
-    _pendingForward.value = widget.forwardRequest;
+    _pendingForward.value = _screen.forwardRequest;
     _pushSub = api.pushStream
         .where(
           (p) =>
@@ -903,13 +888,13 @@ class _ChatScreenState extends State<ChatScreen>
         )
         .listen(_onIncomingPush);
     _messageEventSub = chats.messageEvents
-        .where((e) => e.chatId == widget.chatId)
+        .where((e) => e.chatId == _screen.chatId)
         .listen(_onMessageEvent);
     if (_commentsMode) {
       _commentSub = commentsModule.commentStream
           .where(
             (e) =>
-                e.chatId == widget.chatId && e.postId == widget.commentPostId,
+                e.chatId == _screen.chatId && e.postId == _screen.commentPostId,
           )
           .listen(_onLiveComment);
     } else {
@@ -918,10 +903,10 @@ class _ChatScreenState extends State<ChatScreen>
       _commentsInfoSub = commentsModule.infoStream.listen(_onCommentsInfo);
     }
     ChatActivityStore.instance
-        .listenable(widget.chatId)
+        .listenable(_screen.chatId)
         .addListener(_recomputeHeaderStatus);
     ChatMembersStore.instance
-        .listenable(widget.chatId)
+        .listenable(_screen.chatId)
         .addListener(_recomputeHeaderStatus);
     _connSub = api.stateStream.listen((state) {
       if (!mounted) return;
@@ -969,8 +954,8 @@ class _ChatScreenState extends State<ChatScreen>
       notifyState: setState,
       showNotification: (message) => showCustomNotification(context, message),
       localizations: () => AppLocalizations.of(context)!,
-      initialMessageIdOf: () => widget.initialMessageId,
-      initialMessageTimeOf: () => widget.initialMessageTime,
+      initialMessageIdOf: () => _screen.initialMessageId,
+      initialMessageTimeOf: () => _screen.initialMessageTime,
       onNavigated: _maybeLoadMoreHistory,
     );
     _scrollController.addListener(_scrollNav.updateScrollDownVisible);
@@ -991,18 +976,18 @@ class _ChatScreenState extends State<ChatScreen>
 
   Future<void> _loadParticipantsCount() async {
     if (_commentsMode) return;
-    if (widget.chatType != 'CHAT' && widget.chatType != 'CHANNEL') return;
-    final info = await chats.getChatInfo(api, widget.chatId);
+    if (_screen.chatType != 'CHAT' && _screen.chatType != 'CHANNEL') return;
+    final info = await chats.getChatInfo(api, _screen.chatId);
     if (!mounted) return;
-    if (widget.chatType == 'CHANNEL') {
+    if (_screen.chatType == 'CHANNEL') {
       final link = info?['link'];
       if (link is String && link.isNotEmpty) _channelLink = link;
     }
   }
 
   Future<void> _loadPeerKind() async {
-    if (widget.chatType != 'DIALOG' || _myId == 0) return;
-    final peerId = widget.chatId ^ _myId;
+    if (_screen.chatType != 'DIALOG' || _myId == 0) return;
+    final peerId = _screen.chatId ^ _myId;
     if (peerId <= 0) return;
     final cached = ContactInfoFetch.peek(peerId);
     if (cached != null) _applyPeerInfo(peerId, cached);
@@ -1046,14 +1031,14 @@ class _ChatScreenState extends State<ChatScreen>
     if (_commentsMode) return;
     final accountId = TokenStorage.knownActiveAccountId;
     if (accountId == null || accountId == 0) return;
-    final cached = chats.cachedChat(accountId, widget.chatId);
+    final cached = chats.cachedChat(accountId, _screen.chatId);
     if (cached == null) return;
     _primedChat = true;
     _myId = accountId;
     chat = cached.chat;
-    if (widget.chatType == 'CHANNEL') _previewChat = !cached.inList;
-    if (widget.chatType == 'DIALOG') {
-      final peerId = widget.chatId ^ accountId;
+    if (_screen.chatType == 'CHANNEL') _previewChat = !cached.inList;
+    if (_screen.chatType == 'DIALOG') {
+      final peerId = _screen.chatId ^ accountId;
       final peer = peerId > 0 ? ContactInfoFetch.peek(peerId) : null;
       if (peer != null) _takePeerInfo(peerId, peer);
     }
@@ -1061,7 +1046,7 @@ class _ChatScreenState extends State<ChatScreen>
     _syncOtherReadTime();
     _resolveUnreadAnchor();
 
-    final session = MessageSessionCache.get(accountId, widget.chatId);
+    final session = MessageSessionCache.get(accountId, _screen.chatId);
     if (session == null || session.messages.isEmpty) return;
     _primedMessages = true;
     _messages = List<CachedMessage>.of(session.messages);
@@ -1101,11 +1086,11 @@ class _ChatScreenState extends State<ChatScreen>
       _recomputeHeaderStatus();
     } else {
       try {
-        final chatRows = await chats.getChat(_myId, widget.chatId);
+        final chatRows = await chats.getChat(_myId, _screen.chatId);
         if (!mounted) return;
-        final inList = await AppDatabase.isChatInList(_myId, widget.chatId);
+        final inList = await AppDatabase.isChatInList(_myId, _screen.chatId);
         if (!mounted) return;
-        if (widget.chatType == 'CHANNEL') {
+        if (_screen.chatType == 'CHANNEL') {
           final preview = !inList;
           if (preview != _previewChat) setState(() => _previewChat = preview);
         }
@@ -1126,7 +1111,7 @@ class _ChatScreenState extends State<ChatScreen>
 
     if (_primedMessages) return;
 
-    final cached = MessageSessionCache.get(_myId, widget.chatId);
+    final cached = MessageSessionCache.get(_myId, _screen.chatId);
     if (cached != null && cached.messages.isNotEmpty) {
       setState(() {
         _messages = List<CachedMessage>.of(cached.messages);
@@ -1164,10 +1149,10 @@ class _ChatScreenState extends State<ChatScreen>
       final myMark = c.participants[_myId] ?? 0;
       _unreadAnchorTime = myMark > 0 ? myMark : null;
     }
-    final settled = widget.initialMessageId != null || _initialPositionDone;
+    final settled = _screen.initialMessageId != null || _initialPositionDone;
     _restorePoint = unread || settled || _commentsMode || _myId == 0
         ? null
-        : ChatScrollMemory.of(_myId, widget.chatId);
+        : ChatScrollMemory.of(_myId, _screen.chatId);
     _awaitingPosition = !settled && (unread || _restorePoint != null);
   }
 
@@ -1209,7 +1194,7 @@ class _ChatScreenState extends State<ChatScreen>
   void _onFirstFrameRendered(Duration _) {
     if (!mounted) return;
     if (!_commentsMode) unawaited(_loadLocalHistoryFast());
-    if (widget.embedded) {
+    if (_screen.embedded) {
       _routeSettle.settleNow();
     } else {
       _routeSettle.bind(_route);
@@ -1273,7 +1258,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _sendPendingBotStart() async {
-    final payload = widget.botStartPayload;
+    final payload = _screen.botStartPayload;
     if (payload == null || _botStartRequested || !mounted) return;
     _botStartRequested = true;
     await _sendBotStart(payload);
@@ -1287,7 +1272,7 @@ class _ChatScreenState extends State<ChatScreen>
     }
     try {
       final sent = await messagesModule.sendBotStart(
-        widget.chatId,
+        _screen.chatId,
         startPayload,
       );
       if (!mounted) return false;
@@ -1299,7 +1284,7 @@ class _ChatScreenState extends State<ChatScreen>
         return false;
       }
       await _chatController.persistOutgoing(
-        CachedMessage.fromPushPayload(_myId, widget.chatId, sent),
+        CachedMessage.fromPushPayload(_myId, _screen.chatId, sent),
       );
       return true;
     } catch (_) {
@@ -1392,7 +1377,7 @@ class _ChatScreenState extends State<ChatScreen>
       if (!_hasMoreHistory) _markPositioned();
       return;
     }
-    if (widget.initialMessageId != null) {
+    if (_screen.initialMessageId != null) {
       _markPositioned();
       return;
     }
@@ -1461,7 +1446,7 @@ class _ChatScreenState extends State<ChatScreen>
   Future<void> _restoreScrollAsync(ChatScrollPoint point) async {
     final restored = await _scrollNav.restore(point);
     if (!mounted) return;
-    if (!restored) ChatScrollMemory.forget(_myId, widget.chatId);
+    if (!restored) ChatScrollMemory.forget(_myId, _screen.chatId);
     setState(_markPositioned);
     _afterInitialPositioned();
   }
@@ -1487,15 +1472,15 @@ class _ChatScreenState extends State<ChatScreen>
   // #***! пока идёт позиционирование или прыжок, раскладка промежуточная;
   // у самого низа позицию забываем, чат откроется как обычно
   void _captureScrollPoint() {
-    if (!mounted || _commentsMode || widget.preview || _myId == 0) return;
+    if (!mounted || _commentsMode || _screen.preview || _myId == 0) return;
     if (!_initialPositionDone || _awaitingPosition || _scrollNav.busy) return;
     if (_messages.isEmpty || !_scrollController.hasClients) return;
     if (_scrollNav.isNearBottom()) {
-      ChatScrollMemory.remember(_myId, widget.chatId, null);
+      ChatScrollMemory.remember(_myId, _screen.chatId, null);
       return;
     }
     final point = _scrollNav.captureScrollPoint();
-    if (point != null) ChatScrollMemory.remember(_myId, widget.chatId, point);
+    if (point != null) ChatScrollMemory.remember(_myId, _screen.chatId, point);
   }
 
   void _openChatInfo({ChatInfoTab? initialTab}) {
@@ -1504,15 +1489,15 @@ class _ChatScreenState extends State<ChatScreen>
     navigator.push(
       FirstFramePageRoute(
         builder: (_) => ChatInfoScreen(
-          chatId: widget.chatId,
+          chatId: _screen.chatId,
           name: _headerName(),
           imageUrl: _headerAvatarUrl(),
-          chatType: widget.chatType,
+          chatType: _screen.chatType,
           heroTag: _profileHeroTag,
-          initialOfficial: widget.chatType == 'DIALOG' && _peerOfficial,
+          initialOfficial: _screen.chatType == 'DIALOG' && _peerOfficial,
           initialTab: initialTab,
           openedFromChat: true,
-          onJumpToMessage: (chatRoute == null || widget.embedded)
+          onJumpToMessage: (chatRoute == null || _screen.embedded)
               ? null
               : (messageId, time) {
                   navigator.popUntil((r) => r == chatRoute);
@@ -1576,7 +1561,7 @@ class _ChatScreenState extends State<ChatScreen>
   void _releaseReadMarker() => _readMarker.release();
 
   void _updateReadMarker() {
-    if (_commentsMode || widget.preview) return;
+    if (_commentsMode || _screen.preview) return;
     if (!mounted || _myId == 0 || _messages.isEmpty) return;
     if (_awaitingPosition || !_initialPositionDone) return;
     if (_readMarker.held) return;
@@ -1626,7 +1611,7 @@ class _ChatScreenState extends State<ChatScreen>
       chats.markReadUpTo(
         api,
         _myId,
-        widget.chatId,
+        _screen.chatId,
         candidate.id,
         candidate.time,
         remaining: _unreadAfterMark,
@@ -1635,7 +1620,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   bool get _tracksUnreadBelow =>
-      !_commentsMode && !widget.preview && widget.chatId != 0;
+      !_commentsMode && !_screen.preview && _screen.chatId != 0;
 
   int _incomingCount({required int after, int? upTo}) {
     var count = 0;
@@ -1705,7 +1690,7 @@ class _ChatScreenState extends State<ChatScreen>
     final unread = await chats.markUnread(
       api,
       _myId,
-      widget.chatId,
+      _screen.chatId,
       message.time,
     );
     if (!mounted) return;
@@ -1720,8 +1705,8 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _leaveChat() {
-    if (widget.embedded) {
-      widget.onClose?.call();
+    if (_screen.embedded) {
+      _screen.onClose?.call();
       return;
     }
     final route = _route;
@@ -1737,14 +1722,14 @@ class _ChatScreenState extends State<ChatScreen>
   bool _canShowReadBy(CachedMessage message) {
     if (message.isControl || message.deleted) return false;
     if (int.tryParse(message.id) == null) return false;
-    final type = chat?.type ?? widget.chatType;
+    final type = chat?.type ?? _screen.chatType;
     return type == 'CHAT' || type == 'GROUP';
   }
 
   Future<List<MessageReader>> _loadReadBy(CachedMessage message) async {
-    final marks = await chats.getReadMarks(api, _myId, widget.chatId);
+    final marks = await chats.getReadMarks(api, _myId, _screen.chatId);
     final reactions = await messagesModule.getDetailedReactions(
-      widget.chatId,
+      _screen.chatId,
       message.id,
     );
 
@@ -1797,14 +1782,14 @@ class _ChatScreenState extends State<ChatScreen>
 
   bool _canLinkMessage(CachedMessage message) {
     if (_commentsMode || message.isControl) return false;
-    final type = chat?.type ?? widget.chatType;
+    final type = chat?.type ?? _screen.chatType;
     if (type != 'CHAT' && type != 'GROUP' && type != 'CHANNEL') return false;
     return MessageLinkToken.encode(message.id) != null;
   }
 
   Future<void> _copyMessageLink(CachedMessage message) async {
     final url = MessageLinkToken.messageUrl(
-      chatId: widget.chatId,
+      chatId: _screen.chatId,
       messageId: message.id,
       publicLink: chat?.publicLink,
     );
@@ -1993,7 +1978,7 @@ class _ChatScreenState extends State<ChatScreen>
       _myRights = null;
       return;
     }
-    final info = await ChatInfoFetch.get(widget.chatId);
+    final info = await ChatInfoFetch.get(_screen.chatId);
     if (!mounted || info == null) return;
     setState(() => _myRights = info.rightsOf(_myId));
   }
@@ -2006,14 +1991,14 @@ class _ChatScreenState extends State<ChatScreen>
     return _myRights?.has(right) ?? true;
   }
 
-  bool get _isChannel => (chat?.type ?? widget.chatType) == 'CHANNEL';
+  bool get _isChannel => (chat?.type ?? _screen.chatType) == 'CHANNEL';
 
-  bool get _channelFeed => _isChannel && !_commentsMode && !widget.preview;
+  bool get _channelFeed => _isChannel && !_commentsMode && !_screen.preview;
 
   ChannelViews get _channelViews => _channelViewsStore ??= ChannelViews(
     (ids, {required count}) async => ChannelStats.views(
       api,
-      widget.chatId,
+      _screen.chatId,
       ids,
       countView: count && await _countsChannelViews(),
     ),
@@ -2039,7 +2024,7 @@ class _ChatScreenState extends State<ChatScreen>
       !_isChannel && (chat?.options.contains('ALL_CAN_PIN_MESSAGE') ?? false);
 
   bool get _canPin =>
-      widget.chatType != 'DIALOG' &&
+      _screen.chatType != 'DIALOG' &&
       (_everyoneCanPin || _hasRight(AdminRight.pinMessages));
 
   bool get _commentsEnabled => chat?.commentsEnabled ?? false;
@@ -2063,7 +2048,7 @@ class _ChatScreenState extends State<ChatScreen>
     );
     final error = await chats.setPinnedMessage(
       api,
-      chatId: widget.chatId,
+      chatId: _screen.chatId,
       messageId: messageId,
     );
     if (!mounted) return;
@@ -2080,7 +2065,7 @@ class _ChatScreenState extends State<ChatScreen>
 
   void _unpinCurrentMessage() {
     if (chat?.pinnedMsgId == null) return;
-    final chatId = widget.chatId;
+    final chatId = _screen.chatId;
     _applyPinnedMessageLocally();
     late final PendingUndo pending;
     pending = showUndoNotification(
@@ -2171,7 +2156,7 @@ class _ChatScreenState extends State<ChatScreen>
 
   Future<void> _reloadChatMeta() async {
     if (_myId == 0) return;
-    final rows = await chats.getChat(_myId, widget.chatId);
+    final rows = await chats.getChat(_myId, _screen.chatId);
     if (!mounted || rows.isEmpty) return;
     final fresh = _withPendingUnpin(rows.first);
     final current = chat;
@@ -2202,7 +2187,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _notePeerReadThrough(CachedMessage message) {
-    if (widget.chatType != 'DIALOG' || message.senderId == _myId) return;
+    if (_screen.chatType != 'DIALOG' || message.senderId == _myId) return;
     final c = chat;
     if (c == null) return;
     if ((c.participants[message.senderId] ?? 0) >= message.time) return;
@@ -2240,7 +2225,7 @@ class _ChatScreenState extends State<ChatScreen>
     if (_myId == 0) return;
     final total = await AppDatabase.sumUnread(
       _myId,
-      excludeChatId: widget.chatId,
+      excludeChatId: _screen.chatId,
       excludeChatIds: ArchivedChatsStore.instance.archivedChatIds(_myId),
     );
     if (mounted) _otherUnread.value = total;
@@ -2256,7 +2241,7 @@ class _ChatScreenState extends State<ChatScreen>
       await _loadCommentsHistory();
       return;
     }
-    if (widget.chatType == 'DIALOG') {
+    if (_screen.chatType == 'DIALOG') {
       unawaited(_loadOtherPresence());
     }
     unawaited(_refreshScheduledCount());
@@ -2557,7 +2542,7 @@ class _ChatScreenState extends State<ChatScreen>
 
   void _requestCommentCounts() {
     if (_commentsMode || !_commentsEnabled) return;
-    if ((chat?.type ?? widget.chatType) != 'CHANNEL') return;
+    if ((chat?.type ?? _screen.chatType) != 'CHANNEL') return;
     final pending = <String>[];
     for (final m in _messages) {
       if (m.isControl) continue;
@@ -2574,7 +2559,7 @@ class _ChatScreenState extends State<ChatScreen>
   Future<void> _fetchCommentCounts(List<String> postIds) async {
     final info = await commentsModule.fetchInfo(
       accountId: _myId,
-      chatId: widget.chatId,
+      chatId: _screen.chatId,
       postIds: postIds,
     );
     if (!mounted) return;
@@ -2612,7 +2597,7 @@ class _ChatScreenState extends State<ChatScreen>
         .push(
           MaterialPageRoute(
             builder: (_) => ChatScreen(
-              chatId: widget.chatId,
+              chatId: _screen.chatId,
               name: _chatName,
               imageUrl: _chatImageUrl,
               chatType: 'CHANNEL',
@@ -2641,11 +2626,11 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _loadCommentsHistory() async {
-    final post = widget.postMessage;
+    final post = _screen.postMessage;
     final loaded = await commentsModule.fetchHistory(
       _myId,
-      widget.chatId,
-      widget.commentPostId!,
+      _screen.chatId,
+      _screen.commentPostId!,
       fromTime: post?.time ?? DateTime.now().millisecondsSinceEpoch,
       forward: 30,
       backward: 0,
@@ -2671,8 +2656,8 @@ class _ChatScreenState extends State<ChatScreen>
     try {
       final more = await commentsModule.fetchHistory(
         _myId,
-        widget.chatId,
-        widget.commentPostId!,
+        _screen.chatId,
+        _screen.commentPostId!,
         fromTime: newest.time,
         forward: 30,
         backward: 0,
@@ -2756,7 +2741,7 @@ class _ChatScreenState extends State<ChatScreen>
     if (state != AppLifecycleState.resumed) {
       _saveDraft();
       _captureScrollPoint();
-      if (_myId != 0) unawaited(ChatScrollMemory.persist(_myId, widget.chatId));
+      if (_myId != 0) unawaited(ChatScrollMemory.persist(_myId, _screen.chatId));
     }
     super.didChangeAppLifecycleState(state);
   }
@@ -2800,13 +2785,13 @@ class _ChatScreenState extends State<ChatScreen>
     _flight.value?.dispose();
     _flight.dispose();
     ChatScreen._open.remove(this);
-    if (!_commentsMode && !widget.preview) {
-      unawaited(NotificationBridge.instance.popActiveChat(widget.chatId));
+    if (!_commentsMode && !_screen.preview) {
+      unawaited(NotificationBridge.instance.popActiveChat(_screen.chatId));
     }
     _chatController.persistSessionCache();
-    if (_myId != 0) unawaited(ChatScrollMemory.persist(_myId, widget.chatId));
+    if (_myId != 0) unawaited(ChatScrollMemory.persist(_myId, _screen.chatId));
     if (_previewChat) {
-      unawaited(chats.subscribeChat(api, widget.chatId, subscribe: false));
+      unawaited(chats.subscribeChat(api, _screen.chatId, subscribe: false));
     }
     WidgetsBinding.instance.removeObserver(this);
     _uploadEventSub?.cancel();
@@ -2822,7 +2807,7 @@ class _ChatScreenState extends State<ChatScreen>
     _scrollController.removeListener(_scrollNav.updateScrollDownVisible);
     _readMarker.dispose();
     AppVisualStyle.current.removeListener(_onVisualStyleChanged);
-    if (!widget.preview) MediaPlayback.instance.leaveChat(widget.chatId);
+    if (!_screen.preview) MediaPlayback.instance.leaveChat(_screen.chatId);
     AppChatChrome.current.removeListener(_onVisualStyleChanged);
     AppComposerStyle.current.removeListener(_onVisualStyleChanged);
     AppComposerBackground.current.removeListener(_onVisualStyleChanged);
@@ -2855,10 +2840,10 @@ class _ChatScreenState extends State<ChatScreen>
     _reactionNotifiers.clear();
     _reactionAnimation.dispose();
     ChatActivityStore.instance
-        .listenable(widget.chatId)
+        .listenable(_screen.chatId)
         .removeListener(_recomputeHeaderStatus);
     ChatMembersStore.instance
-        .listenable(widget.chatId)
+        .listenable(_screen.chatId)
         .removeListener(_recomputeHeaderStatus);
     PresenceFetch.revision.removeListener(_onPresenceChanged);
     ContactsModule.revision.removeListener(_onContactsChanged);
@@ -2918,14 +2903,14 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   bool _mentionsAvailable() =>
-      !_commentsMode && (chat?.type ?? widget.chatType) == 'CHAT';
+      !_commentsMode && (chat?.type ?? _screen.chatType) == 'CHAT';
 
   // #***! отвечать можно только там, где вообще есть поле ввода: в канале без
   // прав и в непросмотренной подписке композер заменён плашкой, и «Ответить»
   // раньше открывало ответ в никуда
   bool get _canReply {
     if (_commentsMode) return true;
-    final type = chat?.type ?? widget.chatType;
+    final type = chat?.type ?? _screen.chatType;
     if (type == 'CHANNEL' || type == 'CHAT' || type == 'GROUP') {
       if (_previewChat) return false;
     }
@@ -3027,10 +3012,10 @@ class _ChatScreenState extends State<ChatScreen>
     if (_myId == 0 || _commentsMode || _messageController.text.isNotEmpty) {
       return;
     }
-    final shared = widget.initialText?.trim();
+    final shared = _screen.initialText?.trim();
     final draft = (shared != null && shared.isNotEmpty)
         ? shared
-        : DraftStore.instance.get(_myId, widget.chatId);
+        : DraftStore.instance.get(_myId, _screen.chatId);
     if (draft == null || draft.isEmpty) return;
     _messageController.text = draft;
     _messageController.selection = TextSelection.collapsed(
@@ -3039,18 +3024,18 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _saveDraft() {
-    if (_myId == 0 || _commentsMode || widget.preview) return;
+    if (_myId == 0 || _commentsMode || _screen.preview) return;
     // #***! черновик зашифрованного чата осел бы на диске открытым текстом
     if (_encryptionEnabled) {
-      if (DraftStore.instance.get(_myId, widget.chatId) != null) {
-        unawaited(DraftStore.instance.clear(_myId, widget.chatId));
+      if (DraftStore.instance.get(_myId, _screen.chatId) != null) {
+        unawaited(DraftStore.instance.clear(_myId, _screen.chatId));
       }
       return;
     }
     unawaited(
       DraftStore.instance.set(
         _myId,
-        widget.chatId,
+        _screen.chatId,
         _messageController.buildContent().text,
       ),
     );
@@ -3100,7 +3085,7 @@ class _ChatScreenState extends State<ChatScreen>
         _onTyping(packet);
       case Opcode.notifMsgDelayed:
         final p = packet.payload;
-        if (p is Map && p['chatId'] == widget.chatId) {
+        if (p is Map && p['chatId'] == _screen.chatId) {
           // lastDelayedUpdateTime — авторитетный признак от сервера:
           // 0 — отложенных в чате не осталось, иначе они есть. Реагируем
           // мгновенно по пушу, не дожидаясь повторного запроса.
@@ -3124,7 +3109,7 @@ class _ChatScreenState extends State<ChatScreen>
     try {
       final list = await messagesModule.fetchDelayedMessages(
         _myId,
-        widget.chatId,
+        _screen.chatId,
       );
       if (mounted) _scheduledCount.value = list.length;
     } catch (_) {}
@@ -3326,10 +3311,10 @@ class _ChatScreenState extends State<ChatScreen>
 
     final ordered = [...forwardable]..sort((a, b) => a.time.compareTo(b.time));
     final request = ForwardRequest(
-      sourceChatId: widget.chatId,
+      sourceChatId: _screen.chatId,
       sourceChatName: _chatName,
       sourceChatIconUrl: _chatImageUrl,
-      sourceChatType: widget.chatType,
+      sourceChatType: _screen.chatType,
       messages: ordered,
     );
     final target = await openForwardScreen(
@@ -3339,7 +3324,7 @@ class _ChatScreenState extends State<ChatScreen>
     );
     if (target == null || !mounted) return;
 
-    if (target.chatId == widget.chatId) {
+    if (target.chatId == _screen.chatId) {
       _textSend.setForwardRequest(request);
       return;
     }
@@ -3357,7 +3342,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   PreferredSizeWidget _previewSafeBar(PreferredSizeWidget bar) =>
-      widget.preview
+      _screen.preview
       ? PreferredSize(
           preferredSize: bar.preferredSize,
           child: GestureDetector(
@@ -3384,9 +3369,9 @@ class _ChatScreenState extends State<ChatScreen>
       onPickFile: _pickAndUploadFile,
       onSendFileById: _mediaSend.sendFileById,
       commentsMode: _commentsMode,
-      chatType: widget.chatType,
-      chatId: widget.chatId,
-      peerName: widget.name,
+      chatType: _screen.chatType,
+      chatId: _screen.chatId,
+      peerName: _screen.name,
       onOpenEncryption: _openEncryptionSettings,
       chrome: _effectiveChrome,
       chromeVignette: _chromeVignette,
@@ -3514,7 +3499,7 @@ class _ChatScreenState extends State<ChatScreen>
     if (wireText == null || !mounted) return;
     final editEncrypted = wireText != newText;
     final accepted = await messagesModule.editMessage(
-      widget.chatId,
+      _screen.chatId,
       message.id,
       text: wireText,
       elements: editEncrypted ? const [] : elements,
@@ -3546,7 +3531,7 @@ class _ChatScreenState extends State<ChatScreen>
             )
           : old.editHistory;
       final editSealed = editEncrypted && _e2eeActive
-          ? await E2eeService.instance.sealText(_myId, widget.chatId, newText)
+          ? await E2eeService.instance.sealText(_myId, _screen.chatId, newText)
           : null;
       final edited = CachedMessage(
         id: old.id,
@@ -3581,7 +3566,7 @@ class _ChatScreenState extends State<ChatScreen>
           message.id,
           newText,
           accountId: _myId,
-          chatId: widget.chatId,
+          chatId: _screen.chatId,
           cipherText: wireText,
         );
       }
@@ -3612,7 +3597,7 @@ class _ChatScreenState extends State<ChatScreen>
     List<CachedMessage> messages, {
     required bool forEveryone,
   }) {
-    final chatId = widget.chatId;
+    final chatId = _screen.chatId;
     final accountId = _myId;
     final ids = messages.map((m) => m.id).toList();
     final overlay = Overlay.of(context, rootOverlay: true);
@@ -3672,12 +3657,12 @@ class _ChatScreenState extends State<ChatScreen>
       _reactionNotifiers.remove(messageId)?.dispose();
     }
     _bumpMessages();
-    if (PendingMessageDeletions.instance.isPending(widget.chatId, messageId)) {
+    if (PendingMessageDeletions.instance.isPending(_screen.chatId, messageId)) {
       return;
     }
     try {
-      await AppDatabase.deleteMessage(_myId, widget.chatId, messageId);
-      await chats.reconcileLastMessage(_myId, widget.chatId);
+      await AppDatabase.deleteMessage(_myId, _screen.chatId, messageId);
+      await chats.reconcileLastMessage(_myId, _screen.chatId);
     } catch (_) {}
   }
 
@@ -3719,7 +3704,7 @@ class _ChatScreenState extends State<ChatScreen>
                           ),
                           Expanded(
                             child: Text(
-                              l10n.chatScreenDeleteAlsoFor(widget.name),
+                              l10n.chatScreenDeleteAlsoFor(_screen.name),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -3761,7 +3746,7 @@ class _ChatScreenState extends State<ChatScreen>
     switch (event) {
       case MessageAddedEvent(:final message):
         // #***! в Избранном senderId всегда == _myId, дедуп только по id
-        if (widget.chatId != 0 &&
+        if (_screen.chatId != 0 &&
             message.senderId == _myId &&
             !message.isControl) {
           return;
@@ -3859,7 +3844,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   String _headerAvatarUrl() {
-    if (!_commentsMode && widget.chatType == 'DIALOG') {
+    if (!_commentsMode && _screen.chatType == 'DIALOG') {
       final otherId = _resolveOtherId();
       if (otherId != null) {
         final cached = ContactCache.getAvatar(otherId);
@@ -3871,23 +3856,23 @@ class _ChatScreenState extends State<ChatScreen>
 
   String get _chatName {
     final title = chat?.title;
-    if (widget.chatType == 'DIALOG' || title == null || title.isEmpty) {
-      return widget.name;
+    if (_screen.chatType == 'DIALOG' || title == null || title.isEmpty) {
+      return _screen.name;
     }
     return title;
   }
 
   String get _chatImageUrl {
     final icon = chat?.iconUrl;
-    if (widget.chatType == 'DIALOG' || icon == null || icon.isEmpty) {
-      return widget.imageUrl;
+    if (_screen.chatType == 'DIALOG' || icon == null || icon.isEmpty) {
+      return _screen.imageUrl;
     }
     return icon;
   }
 
   String _headerName() {
     if (_commentsMode) return AppLocalizations.of(context)!.commentsTitle;
-    if (widget.chatType == 'DIALOG') {
+    if (_screen.chatType == 'DIALOG') {
       final otherId = _resolveOtherId();
       if (otherId != null) {
         final cached = ContactCache.get(otherId);
@@ -3898,7 +3883,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   bool get _hasMiniApp {
-    if (widget.chatType != 'DIALOG' || _commentsMode) return false;
+    if (_screen.chatType != 'DIALOG' || _commentsMode) return false;
     final peerId = _resolveOtherId();
     if (peerId == null) return false;
     if (hasMiniAppOption(ContactCache.getOptions(peerId))) return true;
@@ -3923,7 +3908,7 @@ class _ChatScreenState extends State<ChatScreen>
   Future<void> _sendMoney() => openMiniApp(
     context,
     botId: _moneyBotId,
-    chatId: widget.chatId,
+    chatId: _screen.chatId,
     title: AppLocalizations.of(context)!.moneyTransferAppTitle,
     entryPoint: WebAppEntryPoint.moneyButtonMore,
   );
@@ -3934,7 +3919,7 @@ class _ChatScreenState extends State<ChatScreen>
     await openMiniApp(
       context,
       botId: peerId,
-      chatId: widget.chatId,
+      chatId: _screen.chatId,
       title: _headerName(),
     );
   }
@@ -4000,7 +3985,7 @@ class _ChatScreenState extends State<ChatScreen>
     try {
       var link = _channelLink;
       if (link == null || link.isEmpty) {
-        final info = await chats.getChatInfo(api, widget.chatId);
+        final info = await chats.getChatInfo(api, _screen.chatId);
         link = info?['link'] as String?;
       }
       if (link == null || link.isEmpty) {
@@ -4014,13 +3999,13 @@ class _ChatScreenState extends State<ChatScreen>
         chat = result.chat;
       });
       ChatMembersStore.instance.setCount(
-        widget.chatId,
+        _screen.chatId,
         result.subscribersCount,
       );
       _recomputeHeaderStatus();
       showCustomNotification(
         context,
-        widget.chatType == 'CHANNEL'
+        _screen.chatType == 'CHANNEL'
             ? l10n.chatInfoSubscribed
             : l10n.chatInfoJoinedGroup,
       );
@@ -4031,7 +4016,7 @@ class _ChatScreenState extends State<ChatScreen>
         context,
         e is PacketError
             ? e.message
-            : (widget.chatType == 'CHANNEL'
+            : (_screen.chatType == 'CHANNEL'
                   ? l10n.chatScreenSubscribeFailed
                   : l10n.chatScreenJoinFailed),
       );
@@ -4045,7 +4030,7 @@ class _ChatScreenState extends State<ChatScreen>
     final target = muted ? ChatsModule.muteOff : ChatsModule.muteForever;
     final error = await chats.setChatMute(
       api,
-      chatId: widget.chatId,
+      chatId: _screen.chatId,
       dontDisturbUntil: target,
     );
     if (!mounted) return;
@@ -4077,25 +4062,25 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   bool get _e2eeActive =>
-      widget.chatType == 'DIALOG' &&
-      E2eeService.instance.isActive(_myId, widget.chatId);
+      _screen.chatType == 'DIALOG' &&
+      E2eeService.instance.isActive(_myId, _screen.chatId);
 
   bool get _e2eeVerified =>
       _e2eeActive &&
-      (E2eeService.instance.info(_myId, widget.chatId)?.verified ?? false);
+      (E2eeService.instance.info(_myId, _screen.chatId)?.verified ?? false);
 
   void _applyEncryption() {
     if (!mounted) return;
     final e2ee = _e2eeActive;
     final enabled = OutgoingMessagePolicy.requiresEncryption(
       _myId,
-      widget.chatId,
+      _screen.chatId,
     );
     if (enabled != _encryptionEnabled) {
       setState(() => _encryptionEnabled = enabled);
     }
     if (enabled && !e2ee && _myId != 0) {
-      unawaited(ChatCryptoService.instance.warmKey(_myId, widget.chatId));
+      unawaited(ChatCryptoService.instance.warmKey(_myId, _screen.chatId));
     }
   }
 
@@ -4103,14 +4088,14 @@ class _ChatScreenState extends State<ChatScreen>
     if (_myId == 0) return;
     await pushSwipeable(
       context,
-      (context) => widget.chatType == 'DIALOG'
+      (context) => _screen.chatType == 'DIALOG'
           ? E2eeScreen(
               accountId: _myId,
-              chatId: widget.chatId,
+              chatId: _screen.chatId,
               peerId: _resolveOtherId() ?? 0,
-              peerName: widget.name,
+              peerName: _screen.name,
             )
-          : ChatEncryptionScreen(accountId: _myId, chatId: widget.chatId),
+          : ChatEncryptionScreen(accountId: _myId, chatId: _screen.chatId),
     );
     if (!mounted) return;
     _applyEncryption();
@@ -4140,7 +4125,7 @@ class _ChatScreenState extends State<ChatScreen>
   ChatWallpaper? _effectiveWallpaper(int accountId) {
     final wallpaper = ChatWallpaperStore.instance.effective(
       accountId,
-      widget.chatId,
+      _screen.chatId,
     );
     precacheWallpaperPattern(wallpaper);
     final path = wallpaper?.imagePath;
@@ -4159,24 +4144,24 @@ class _ChatScreenState extends State<ChatScreen>
     final store = ChatWallpaperStore.instance;
     final pick = await showChatWallpaperSheet(
       context,
-      current: store.get(_myId, widget.chatId),
+      current: store.get(_myId, _screen.chatId),
       inherited: store.effective(_myId, kGlobalWallpaperChatId),
       perChat: true,
     );
     if (pick == null || !mounted) return;
     switch (pick.type) {
       case WallpaperPickType.inherit:
-        await store.clear(_myId, widget.chatId);
+        await store.clear(_myId, _screen.chatId);
         _applyEffectiveWallpaper();
         break;
       case WallpaperPickType.none:
-        await store.setNone(_myId, widget.chatId);
+        await store.setNone(_myId, _screen.chatId);
         _applyEffectiveWallpaper();
         break;
       case WallpaperPickType.theme:
         final theme = pick.theme;
         if (theme == null) break;
-        await store.setTheme(_myId, widget.chatId, theme.id);
+        await store.setTheme(_myId, _screen.chatId, theme.id);
         _applyEffectiveWallpaper();
         break;
       case WallpaperPickType.gallery:
@@ -4187,7 +4172,7 @@ class _ChatScreenState extends State<ChatScreen>
         if (colors == null || colors.isEmpty) break;
         await store.setGradient(
           _myId,
-          widget.chatId,
+          _screen.chatId,
           colors,
           animated: pick.gradientAnimated,
           rotation: pick.gradientRotation,
@@ -4208,7 +4193,7 @@ class _ChatScreenState extends State<ChatScreen>
     if (settings == null || !mounted) return;
     final wp = await ChatWallpaperStore.instance.setImage(
       _myId,
-      widget.chatId,
+      _screen.chatId,
       bytes,
       settings: settings,
     );
@@ -4224,8 +4209,8 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   bool get _canActForAll {
-    final type = chat?.type ?? widget.chatType;
-    if (type == 'DIALOG') return widget.chatId != 0;
+    final type = chat?.type ?? _screen.chatType;
+    if (type == 'DIALOG') return _screen.chatId != 0;
     return (type == 'CHAT' || type == 'CHANNEL') && _canDeleteOthers;
   }
 
@@ -4245,7 +4230,7 @@ class _ChatScreenState extends State<ChatScreen>
     if (!mounted || !choice.confirmed) return;
     final err = await chats.clearHistory(
       api,
-      chatId: widget.chatId,
+      chatId: _screen.chatId,
       lastEventTime: current?.lastEventTime ?? 0,
       forAll: canClearForAll && choice.checked,
     );
@@ -4281,7 +4266,7 @@ class _ChatScreenState extends State<ChatScreen>
     removeChatsWithUndo(
       context,
       message: AppLocalizations.of(context)!.undoChatsDeleted(1),
-      chatIds: [widget.chatId],
+      chatIds: [_screen.chatId],
       remove: (chatId) => chats.deleteChat(
         api,
         chatId: chatId,
@@ -4293,7 +4278,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _startCall() async {
-    if (widget.chatType != 'DIALOG') {
+    if (_screen.chatType != 'DIALOG') {
       showCustomNotification(
         context,
         AppLocalizations.of(context)!.chatScreenCallsDialogsOnly,
@@ -4302,9 +4287,9 @@ class _ChatScreenState extends State<ChatScreen>
     }
     final shown = await startDirectCall(
       context,
-      peerId: widget.chatId ^ _myId,
-      name: widget.name,
-      avatarUrl: widget.imageUrl.isNotEmpty ? widget.imageUrl : null,
+      peerId: _screen.chatId ^ _myId,
+      name: _screen.name,
+      avatarUrl: _screen.imageUrl.isNotEmpty ? _screen.imageUrl : null,
     );
     if (shown) _onCallScreenClosed();
   }
@@ -4319,10 +4304,10 @@ class _ChatScreenState extends State<ChatScreen>
     await Future.delayed(const Duration(milliseconds: 700));
     if (!mounted || _myId == 0) return;
     try {
-      await messagesModule.fetchHistory(_myId, widget.chatId);
+      await messagesModule.fetchHistory(_myId, _screen.chatId);
       final rows = await AppDatabase.loadMessages(
         _myId,
-        widget.chatId,
+        _screen.chatId,
         limit: 100,
         onlyVisible: !KometSettings.viewDeleted.value,
       );
@@ -4342,25 +4327,25 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   int get _memberCount =>
-      ChatMembersStore.instance.count(widget.chatId) ??
+      ChatMembersStore.instance.count(_screen.chatId) ??
       chat?.participants.length ??
       0;
 
   bool get _isGroupChat =>
-      widget.chatType == 'CHAT' || widget.chatType == 'CHANNEL';
+      _screen.chatType == 'CHAT' || _screen.chatType == 'CHANNEL';
 
   String _headerStatus() {
     final l10n = AppLocalizations.of(context)!;
     final conn = connectionStatusLabel(l10n, api.state);
     if (conn != null) return conn;
-    final activity = ChatActivityStore.instance.snapshot(widget.chatId);
+    final activity = ChatActivityStore.instance.snapshot(_screen.chatId);
     if (activity != null) {
       return chatActivityLabel(l10n, activity, withNames: _isGroupChat);
     }
-    if (widget.chatType == 'CHAT') {
+    if (_screen.chatType == 'CHAT') {
       return l10n.chatScreenMembersCount(_memberCount);
     }
-    if (widget.chatType == 'CHANNEL') {
+    if (_screen.chatType == 'CHANNEL') {
       return l10n.chatScreenSubscribersCount(_memberCount);
     }
     if (_otherStatus == 1) return l10n.contactProfileOnline;
@@ -4375,11 +4360,11 @@ class _ChatScreenState extends State<ChatScreen>
   void _onTyping(Packet packet) {
     final payload = packet.payload;
     if (payload is! Map) return;
-    if (payload['chatId'] != widget.chatId) return;
+    if (payload['chatId'] != _screen.chatId) return;
     final userId = payload['userId'];
     if (userId is! int || userId == _myId) return;
     ChatActivityStore.instance.mark(
-      widget.chatId,
+      _screen.chatId,
       userId,
       chatActivityFromType(payload['type']),
     );
@@ -4394,13 +4379,13 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _clearTyping(int userId) {
-    ChatActivityStore.instance.clearUser(widget.chatId, userId);
+    ChatActivityStore.instance.clearUser(_screen.chatId, userId);
   }
 
   void _onMessageRead(Packet packet) {
     final payload = packet.payload;
     if (payload is! Map) return;
-    if (payload['chatId'] != widget.chatId) return;
+    if (payload['chatId'] != _screen.chatId) return;
     final userId = payload['userId'];
     if (userId is! int || userId == _myId) return;
     final mark = payload['mark'];
@@ -4437,9 +4422,9 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   int? _resolveOtherId() {
-    if (widget.chatType != 'DIALOG' || _myId == 0) return null;
-    if (widget.chatId == 0) return null;
-    final id = widget.chatId ^ _myId;
+    if (_screen.chatType != 'DIALOG' || _myId == 0) return null;
+    if (_screen.chatId == 0) return null;
+    final id = _screen.chatId ^ _myId;
     return id > 0 ? id : null;
   }
 
@@ -4479,7 +4464,7 @@ class _ChatScreenState extends State<ChatScreen>
       reasonId: reasonId,
       typeId: typeId,
       ids: [messageIdNum],
-      parentId: widget.chatId,
+      parentId: _screen.chatId,
     );
     if (!mounted) return ok;
     showCustomNotification(
@@ -4503,7 +4488,7 @@ class _ChatScreenState extends State<ChatScreen>
       try {
         wire = await E2eeService.instance.encryptText(
           _myId,
-          widget.chatId,
+          _screen.chatId,
           text,
         );
       } on E2eeAwaitingPeer {
@@ -4519,7 +4504,7 @@ class _ChatScreenState extends State<ChatScreen>
     }
     final result = await ChatCryptoService.instance.encrypt(
       _myId,
-      widget.chatId,
+      _screen.chatId,
       text,
     );
     if (result.isOk) {
@@ -4732,7 +4717,7 @@ class _ChatScreenState extends State<ChatScreen>
     try {
       await messagesModule.sendMessage(
         _myId,
-        widget.chatId,
+        _screen.chatId,
         wireText,
         encryptedPayload: wireText != text,
         scheduledTime: when.millisecondsSinceEpoch,
@@ -4764,7 +4749,7 @@ class _ChatScreenState extends State<ChatScreen>
         .push(
           MaterialPageRoute(
             builder: (_) => ScheduledMessagesScreen(
-              chatId: widget.chatId,
+              chatId: _screen.chatId,
               accountId: _myId,
               chatName: _chatName,
             ),
@@ -4776,7 +4761,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _loadGroupSenderNames() async {
-    if (widget.chatType != 'CHAT' && widget.chatType != 'CHANNEL') return;
+    if (_screen.chatType != 'CHAT' && _screen.chatType != 'CHANNEL') return;
 
     final unknownIds = <int>{};
     for (final msg in _messages) {
@@ -4870,12 +4855,12 @@ class _ChatScreenState extends State<ChatScreen>
       return;
     }
 
-    final sourceChatId = _textSend.replySourceChatId ?? widget.chatId;
+    final sourceChatId = _textSend.replySourceChatId ?? _screen.chatId;
     final target = await openForwardScreen(context: context);
     if (target == null || !mounted) return;
 
-    if (target.chatId == widget.chatId) {
-      _textSend.replySourceChatId = sourceChatId == widget.chatId ? null : sourceChatId;
+    if (target.chatId == _screen.chatId) {
+      _textSend.replySourceChatId = sourceChatId == _screen.chatId ? null : sourceChatId;
       _messageFocusNode.requestFocus();
       return;
     }
@@ -4936,7 +4921,7 @@ class _ChatScreenState extends State<ChatScreen>
       return;
     }
     final sourceMessageId = forwarded.originalMessageId;
-    if (sourceChatId == widget.chatId) {
+    if (sourceChatId == _screen.chatId) {
       if (sourceMessageId == null) return;
       await _scrollNav.goTo(
         sourceMessageId,
@@ -5032,7 +5017,7 @@ class _ChatScreenState extends State<ChatScreen>
     if (senderId == _myId) return l10n.playbackPillYou;
     final cached = ContactCache.get(senderId);
     if (cached != null && cached.isNotEmpty) return cached;
-    if (widget.chatType == 'DIALOG') return widget.name;
+    if (_screen.chatType == 'DIALOG') return _screen.name;
     return l10n.msgActionsReadByUnknownUser;
   }
 
@@ -5040,9 +5025,9 @@ class _ChatScreenState extends State<ChatScreen>
     final cached = ContactCache.getAvatar(senderId);
     if (cached != null && cached.isNotEmpty) return cached;
     if (senderId != _myId &&
-        widget.chatType == 'DIALOG' &&
-        widget.imageUrl.isNotEmpty) {
-      return widget.imageUrl;
+        _screen.chatType == 'DIALOG' &&
+        _screen.imageUrl.isNotEmpty) {
+      return _screen.imageUrl;
     }
     return null;
   }
@@ -5236,8 +5221,8 @@ class _ChatScreenState extends State<ChatScreen>
             child: ValueListenableBuilder<bool>(
               valueListenable: AppSwipeBackDesktop.current,
               builder: (context, desktopSwipe, child) => SwipeToPop(
-                enabled: widget.embedded && desktopSwipe,
-                onPop: widget.onClose,
+                enabled: _screen.embedded && desktopSwipe,
+                onPop: _screen.onClose,
                 child: child!,
               ),
               child: AnimatedBuilder(
@@ -5264,7 +5249,7 @@ class _ChatScreenState extends State<ChatScreen>
                         composerHeight: _composerHeight,
                         onComposerMeasured: _composerHeight.measured,
                         pinnedBannerHeight: _pinnedBannerHeight,
-                        composerAreaBuilder: (context) => widget.preview
+                        composerAreaBuilder: (context) => _screen.preview
                             ? const SizedBox.shrink()
                             : _composerAreaWidget(),
                         messagesArea: _buildMessagesArea(),
@@ -5286,7 +5271,7 @@ class _ChatScreenState extends State<ChatScreen>
                   ),
                 ),
                 builder: (context, body) => ChatDropZone(
-                  enabled: !widget.preview && _canReply && _myId != 0,
+                  enabled: !_screen.preview && _canReply && _myId != 0,
                   onDrop: (paths) => unawaited(_dropFiles(paths)),
                   child: Scaffold(
                     backgroundColor: cs.surface,
@@ -5302,13 +5287,13 @@ class _ChatScreenState extends State<ChatScreen>
                         barBackdrop: _barBackdrop,
                         pillBackdrop: _pillBackdrop,
                         glossyChrome: AppVisualStyle.current.value.glossyChrome,
-                        embedded: widget.embedded,
-                        chatId: widget.chatId,
+                        embedded: _screen.embedded,
+                        chatId: _screen.chatId,
                         heroTag: _profileHeroTag,
                         name: _headerName(),
                         imageUrl: _headerAvatarUrl(),
-                        chatType: widget.chatType,
-                        isOfficial: widget.chatType == 'DIALOG'
+                        chatType: _screen.chatType,
+                        isOfficial: _screen.chatType == 'DIALOG'
                             ? _peerOfficial
                             : (chat?.isOfficial ?? false),
                         encrypted: _encryptionEnabled,
@@ -5319,10 +5304,10 @@ class _ChatScreenState extends State<ChatScreen>
                         otherUnread: _otherUnread,
                         showCall:
                             !_commentsMode &&
-                            widget.chatType == 'DIALOG' &&
-                            widget.chatId != 0 &&
+                            _screen.chatType == 'DIALOG' &&
+                            _screen.chatId != 0 &&
                             !_peerIsBot,
-                        onClose: widget.onClose,
+                        onClose: _screen.onClose,
                         onOpenInfo: _commentsMode ? () {} : _openChatInfo,
                         onOpenScheduled: _openScheduledMessages,
                         onCall: _startCall,
@@ -5404,7 +5389,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   bool get _isPersonDialog =>
-      !_commentsMode && widget.chatType == 'DIALOG' && widget.chatId != 0;
+      !_commentsMode && _screen.chatType == 'DIALOG' && _screen.chatId != 0;
 
   Widget _buildEmptyState() {
     final empty = _messages.isEmpty && !_isLoading;
@@ -5422,9 +5407,9 @@ class _ChatScreenState extends State<ChatScreen>
     if (empty && _isPersonDialog && _peerIsBot) {
       return Center(
         child: BotIntroCard(
-          botId: widget.chatId ^ _myId,
-          name: widget.name,
-          avatarUrl: widget.imageUrl,
+          botId: _screen.chatId ^ _myId,
+          name: _screen.name,
+          avatarUrl: _screen.imageUrl,
         ),
       );
     }
@@ -5571,7 +5556,7 @@ class _ChatScreenState extends State<ChatScreen>
                             !_commentsMode && _isChannel && !message.isControl;
                         final isChannelPost = channelPost && _commentsEnabled;
                         final bool isCommentedPost =
-                            _commentsMode && message.id == widget.commentPostId;
+                            _commentsMode && message.id == _screen.commentPostId;
 
                         final bubble = MessageBubble(
                           message: message,
@@ -5592,7 +5577,7 @@ class _ChatScreenState extends State<ChatScreen>
                           chatType: _commentsMode
                               ? 'CHAT'
                               : (chat?.type ?? 'CHAT'),
-                          chatId: widget.chatId,
+                          chatId: _screen.chatId,
                           photoActions: _photoActions,
                           overrideStatus: _effectiveStatus(message),
                           otherReadTime: _otherReadTime,
@@ -5617,8 +5602,8 @@ class _ChatScreenState extends State<ChatScreen>
                           onReactionTap: message.isControl
                               ? null
                               : (emoji) => _reactToMessage(message, emoji),
-                          peerName: widget.name,
-                          peerAvatarUrl: widget.imageUrl,
+                          peerName: _screen.name,
+                          peerAvatarUrl: _screen.imageUrl,
                           senderNameOverride: isCommentedPost || channelPost
                               ? _chatName
                               : null,
@@ -5644,7 +5629,7 @@ class _ChatScreenState extends State<ChatScreen>
                           _myId,
                         );
                         final reportTypeId = _complaintTypeId(
-                          chat?.type ?? widget.chatType,
+                          chat?.type ?? _screen.chatType,
                         );
 
                         final pressable = SelectableMessageRow(
@@ -5731,7 +5716,7 @@ class _ChatScreenState extends State<ChatScreen>
                         );
 
                         final isChannel =
-                            (chat?.type ?? widget.chatType) == 'CHANNEL';
+                            (chat?.type ?? _screen.chatType) == 'CHANNEL';
                         final swipeable =
                             (failedSend ||
                                 message.isControl ||
@@ -5782,7 +5767,7 @@ class _ChatScreenState extends State<ChatScreen>
                             ),
                           ),
                         );
-                        if (widget.preview) {
+                        if (_screen.preview) {
                           return IgnorePointer(child: builtItem);
                         }
                         return message.id == _prank.bubbleId
@@ -5930,7 +5915,7 @@ class _ChatScreenState extends State<ChatScreen>
   // #***! шторка вложений встаёт поверх клавиатуры, а чат держит её место,
   // чтобы после закрытия клавиатура оказалась ровно там же
   Future<bool> _coverKeyboard() async {
-    if (widget.embedded || widget.preview) return false;
+    if (_screen.embedded || _screen.preview) return false;
     _coversKeyboard = true;
     final engaged = await KeyboardCover.instance.engage();
     if (!engaged) _coversKeyboard = false;
@@ -5988,7 +5973,7 @@ class _ChatScreenState extends State<ChatScreen>
     await _mediaSend.sendAttachMessage(
       [PollAttachment(pollId: 0, title: draft.title)],
       (beforeSend, reply) => messagesModule.sendPollMessage(
-        widget.chatId,
+        _screen.chatId,
         draft.title,
         draft.answers,
         multiple: draft.multiple,
@@ -6112,7 +6097,7 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _consumeComposerText() {
-    _textSend.clearComposer(_myId, widget.chatId);
+    _textSend.clearComposer(_myId, _screen.chatId);
   }
 
   Future<String?> _filePickerStartDirectory() async {

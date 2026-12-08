@@ -495,6 +495,10 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    final incoming = widget.incoming;
+    if (_incomingPending && incoming != null) {
+      CallController.instance.abandonIncoming(incoming);
+    }
     ActiveCall.instance.leaveScreen();
     unawaited(ScreenWake.instance.release(this));
     _stateSub?.cancel();

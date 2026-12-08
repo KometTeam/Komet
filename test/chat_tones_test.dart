@@ -67,6 +67,19 @@ void main() {
       expect(cleared.containsKey('$_me/$_dialog'), isFalse);
     });
 
+    test('forgets one account and keeps the others', () async {
+      await store.setMessageTone(_me, _dialog, _chime);
+      await store.setCallTone(_me + 1, _dialog, _bell);
+
+      await store.eraseAccount(_me);
+
+      expect(store.tonesOf(_me, _dialog), ChatTones.none);
+      expect(store.tonesOf(_me + 1, _dialog), const ChatTones(call: _bell));
+      final prefs = await SharedPreferences.getInstance();
+      final saved = jsonDecode(prefs.getString('chat_tones')!) as Map;
+      expect(saved.keys, ['${_me + 1}/$_dialog']);
+    });
+
     test('ignores damaged records', () {
       expect(ChatTones.fromJson('oops'), isNull);
       expect(ChatTones.fromJson({'m': ''}), isNull);

@@ -36,6 +36,7 @@ class _SearchScreenState extends State<SearchScreen> {
   int? _accountId;
 
   static const int _listedPreview = 5;
+  static const int _peerBatch = 100;
 
   bool _loading = false;
   SearchResults _results = SearchResults.empty;
@@ -104,15 +105,24 @@ class _SearchScreenState extends State<SearchScreen> {
       _listedChats().where((c) => c.type == 'DIALOG').map((c) => _peerOf(c.id));
 
   Future<void> _checkPeers(Iterable<int> ids) async {
-    final fresh = ids.where((id) => id > 0 && _checkedPeers.add(id)).toList();
-    if (fresh.isEmpty) return;
-    final infos = await ContactInfoFetch.getMany(fresh);
-    final bots = [
-      for (final entry in infos.entries)
-        if (entry.value.isBot) entry.key,
-    ];
-    if (!mounted || bots.isEmpty) return;
-    setState(() => _bots.addAll(bots));
+    final fresh = {
+      for (final id in ids)
+        if (id > 0 && !_checkedPeers.contains(id)) id,
+    }.toList();
+    for (var at = 0; at < fresh.length; at += _peerBatch) {
+      final batch = fresh.sublist(
+        at,
+        at + _peerBatch > fresh.length ? fresh.length : at + _peerBatch,
+      );
+      final infos = await ContactInfoFetch.getMany(batch);
+      if (!mounted) return;
+      _checkedPeers.addAll(infos.keys);
+      final bots = [
+        for (final entry in infos.entries)
+          if (entry.value.isBot) entry.key,
+      ];
+      if (bots.isNotEmpty) setState(() => _bots.addAll(bots));
+    }
   }
 
   List<CachedChat> _listedChats() {

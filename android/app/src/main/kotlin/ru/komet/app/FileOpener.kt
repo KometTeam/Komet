@@ -39,14 +39,17 @@ object FileOpener {
             requestInstallPermission(activity)
             return "permissionDenied"
         }
-        val uri = try {
-            FileProvider.getUriForFile(activity, "${activity.packageName}.komet.files", file)
-        } catch (e: IllegalArgumentException) {
-            return "error"
-        }
         val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, mime)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
+            intent.setDataAndType(Uri.fromFile(file), mime)
+        } else {
+            val uri = try {
+                FileProvider.getUriForFile(activity, "${activity.packageName}.komet.files", file)
+            } catch (e: IllegalArgumentException) {
+                return "error"
+            }
+            intent.setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
         return try {
             activity.startActivity(intent)
             "done"

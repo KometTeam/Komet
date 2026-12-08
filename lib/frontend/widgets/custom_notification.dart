@@ -88,6 +88,7 @@ class _CustomNotificationState extends State<CustomNotification>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _opacity;
+  bool _leaving = false;
 
   @override
   void initState() {
@@ -103,7 +104,9 @@ class _CustomNotificationState extends State<CustomNotification>
     Future.delayed(
       fadeOutDelay > Duration.zero ? fadeOutDelay : Duration.zero,
       () {
-        if (mounted) _controller.reverse();
+        if (!mounted) return;
+        setState(() => _leaving = true);
+        _controller.reverse();
       },
     );
   }
@@ -179,7 +182,10 @@ class _CustomNotificationState extends State<CustomNotification>
 
   Widget _swipeable(Widget pill) {
     final onDismissed = widget.onDismissed;
-    if (onDismissed == null) return pill;
+    if (onDismissed == null) {
+      return IgnorePointer(ignoring: widget.action == null, child: pill);
+    }
+    if (_leaving) return IgnorePointer(child: pill);
     return Dismissible(
       key: const ValueKey('custom-notification'),
       direction: DismissDirection.horizontal,

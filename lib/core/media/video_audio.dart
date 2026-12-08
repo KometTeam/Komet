@@ -6,6 +6,7 @@ import 'package:video_player/video_player.dart';
 
 import '../calls/active_call.dart';
 import '../utils/logger.dart';
+import 'voice_playback_session.dart';
 
 abstract final class VideoAudio {
   static VideoPlayerOptions get silent =>
@@ -19,8 +20,8 @@ class VideoNoteAudioFocus {
   VideoNoteAudioFocus({
     Future<bool> Function(VoidCallback onLoss)? request,
     Future<void> Function()? abandon,
-  }) : _request = request ?? _requestAndroid,
-       _abandon = abandon ?? _abandonAndroid;
+  }) : _request = request ?? _requestPlatform,
+       _abandon = abandon ?? _abandonPlatform;
 
   static final VideoNoteAudioFocus instance = VideoNoteAudioFocus();
 
@@ -85,28 +86,60 @@ class VideoNoteAudioFocus {
     _source?.pause();
   }
 
-  static Future<bool> _requestAndroid(VoidCallback onLoss) async {
-    if (defaultTargetPlatform != TargetPlatform.android) return false;
+  static StreamSubscription<AudioInterruptionEvent>? _interruptions;
+
+  static Future<bool> _requestPlatform(VoidCallback onLoss) async {
     if (ActiveCall.instance.current.value != null) return false;
-    return AndroidAudioManager().requestAudioFocus(
-      AndroidAudioFocusRequest(
-        gainType: AndroidAudioFocusGainType.gainTransient,
-        audioAttributes: const AndroidAudioAttributes(
-          contentType: AndroidAudioContentType.speech,
-          usage: AndroidAudioUsage.media,
-        ),
-        onAudioFocusChanged: (focus) {
-          if (focus == AndroidAudioFocus.loss ||
-              focus == AndroidAudioFocus.lossTransient) {
-            onLoss();
-          }
-        },
-      ),
-    );
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.android => _requestAndroid(onLoss),
+      TargetPlatform.iOS => _requestIos(onLoss),
+      _ => false,
+    };
   }
 
-  static Future<void> _abandonAndroid() async {
-    if (defaultTargetPlatform != TargetPlatform.android) return;
-    await AndroidAudioManager().abandonAudioFocus();
+  static Future<void> _abandonPlatform() => switch (defaultTargetPlatform) {
+    TargetPlatform.android => AndroidAudioManager().abandonAudioFocus(),
+    TargetPlatform.iOS => _abandonIos(),
+    _ => Future.value(),
+  };
+
+  static Future<bool> _requestAndroid(VoidCallback onLoss) =>
+      AndroidAudioManager().requestAudioFocus(
+        AndroidAudioFocusRequest(
+          gainType: AndroidAudioFocusGainType.gainTransient,
+          audioAttributes: const AndroidAudioAttributes(
+            contentType: AndroidAudioContentType.speech,
+            usage: AndroidAudioUsage.media,
+          ),
+          onAudioFocusChanged: (focus) {
+            if (focus == AndroidAudioFocus.loss ||
+                focus == AndroidAudioFocus.lossTransient) {
+              onLoss();
+            }
+          },
+        ),
+      );
+
+  static Future<bool> _requestIos(VoidCallback onLoss) async {
+    final session = await AudioSession.instance;
+    await session.configure(VoicePlaybackSession.configuration);
+    final active = await session.setActive(true);
+    if (!active) return false;
+    await _interruptions?.cancel();
+    _interruptions = session.interruptionEventStream.listen((event) {
+      if (event.begin) onLoss();
+    });
+    return true;
+  }
+
+  static Future<void> _abandonIos() async {
+    await _interruptions?.cancel();
+    _interruptions = null;
+    final session = await AudioSession.instance;
+    await session.setActive(
+      false,
+      avAudioSessionSetActiveOptions:
+          AVAudioSessionSetActiveOptions.notifyOthersOnDeactivation,
+    );
   }
 }

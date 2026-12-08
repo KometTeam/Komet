@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komet/backend/api.dart';
 import 'package:komet/backend/modules/chats.dart';
 import 'package:komet/backend/modules/messages.dart';
+import 'package:komet/core/crypto/message_decryption_cache.dart';
 import 'package:komet/core/protocol/opcode_map.dart';
 import 'package:komet/core/protocol/packet.dart';
 import 'package:komet/core/storage/app_database.dart';
@@ -132,5 +134,65 @@ void main() {
 
     expect(event, isA<MessageAddedEvent>());
     expect(await AppDatabase.loadPendingMessages(_me), hasLength(1));
+  });
+
+  test('an encrypted message keeps its sealed text after the echo', () async {
+    final sealed = Uint8List.fromList([7, 7, 7]);
+    await AppDatabase.saveMessages([
+      CachedMessage(
+        id: 'temp_2_synthetic',
+        accountId: _me,
+        chatId: _chatId,
+        senderId: _me,
+        text: 'синтетический шифротекст',
+        time: 1995,
+        status: 'pending',
+        payload: const {'cid': _cid - 7},
+        sealedText: sealed,
+        e2ee: CachedMessage.e2eeText,
+      ).toDbRow(),
+    ]);
+    MessageDecryptionCache.instance.seed(
+      'temp_2_synthetic',
+      'Синтетический открытый текст',
+      accountId: _me,
+      chatId: _chatId,
+    );
+
+    final event = await deliver(_push('7304', sender: _me, cid: _cid - 7));
+
+    expect(event, isA<MessageSentEvent>());
+    final confirmed = (event as MessageSentEvent).message;
+    expect(confirmed.sealedText, sealed);
+    expect(confirmed.e2ee, CachedMessage.e2eeText);
+    final row = await AppDatabase.loadMessage(_me, _chatId, '7304');
+    expect(CachedMessage.fromDbRow(row!).sealedText, sealed);
+    expect(
+      MessageDecryptionCache.instance
+          .listenableFor('7304', accountId: _me, chatId: _chatId)
+          .value
+          ?.plaintext,
+      'Синтетический открытый текст',
+    );
+  });
+
+  test('a plain echo is taken as the server sent it', () {
+    const local = CachedMessage(
+      id: 'temp_3',
+      accountId: _me,
+      chatId: _chatId,
+      senderId: _me,
+      text: 'Синтетика',
+      time: 1,
+    );
+    const confirmed = CachedMessage(
+      id: '7305',
+      accountId: _me,
+      chatId: _chatId,
+      senderId: _me,
+      text: 'Синтетика',
+      time: 2,
+    );
+    expect(confirmEcho(local, confirmed), same(confirmed));
   });
 }

@@ -52,9 +52,11 @@ object ChatTones {
     ): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return parentId
         val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val parent = manager.getNotificationChannel(parentId)
         val tone = messageTone(ctx, account, chatId)
+            ?.takeIf { parent?.importance != NotificationManager.IMPORTANCE_NONE }
         val prefix = "$CHANNEL_PREFIX${chatId}_"
-        val wanted = tone?.let { prefix + Integer.toHexString(it.toString().hashCode()) }
+        val wanted = tone?.let { prefix + Integer.toHexString(signature(it, parent).hashCode()) }
         for (channel in manager.notificationChannels) {
             if (channel.id.startsWith(prefix) && channel.id != wanted) {
                 manager.deleteNotificationChannel(channel.id)
@@ -62,7 +64,8 @@ object ChatTones {
         }
         if (wanted == null) return parentId
         if (manager.getNotificationChannel(wanted) == null) {
-            val channel = NotificationChannel(wanted, title, NotificationManager.IMPORTANCE_HIGH).apply {
+            val importance = parent?.importance ?: NotificationManager.IMPORTANCE_HIGH
+            val channel = NotificationChannel(wanted, title, importance).apply {
                 setSound(
                     tone,
                     AudioAttributes.Builder()
@@ -70,6 +73,15 @@ object ChatTones {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )
+                if (parent != null) {
+                    enableVibration(parent.shouldVibrate())
+                    vibrationPattern = parent.vibrationPattern
+                    enableLights(parent.shouldShowLights())
+                    lightColor = parent.lightColor
+                    lockscreenVisibility = parent.lockscreenVisibility
+                    setShowBadge(parent.canShowBadge())
+                    group = parent.group
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     setConversationId(parentId, shortcutId)
                 }
@@ -79,6 +91,17 @@ object ChatTones {
         return wanted
     }
 }
+
+private fun signature(tone: Uri, parent: NotificationChannel?): String =
+    if (parent == null) tone.toString()
+    else listOf(
+        tone,
+        parent.importance,
+        parent.shouldVibrate(),
+        parent.shouldShowLights(),
+        parent.lockscreenVisibility,
+        parent.canShowBadge(),
+    ).joinToString("|")
 
 object TonePicker {
     private const val CHANNEL = "ru.komet.app/tones"

@@ -585,12 +585,10 @@ void main() {
       (await AppDatabase.loadPendingMessages(101)).single,
     );
     expect(pending.clientId, sentCid);
-    expect(
-      await AppDatabase.findUnconfirmedByClientId(101, 303, sentCid),
-      pending.id,
-    );
-    expect(await AppDatabase.findUnconfirmedByClientId(101, 303, -1), isNull);
-    expect(await AppDatabase.findUnconfirmedByClientId(101, 404, sentCid), isNull);
+    final waiting = await AppDatabase.unconfirmedByClientId(101, 303);
+    expect(waiting.keys, [sentCid]);
+    expect(waiting[sentCid]!['id'], pending.id);
+    expect(await AppDatabase.unconfirmedByClientId(101, 404), isEmpty);
   });
 
   test('a confirmed message is no longer waiting for its echo', () async {
@@ -616,6 +614,6 @@ void main() {
     );
     await sending;
 
-    expect(await AppDatabase.findUnconfirmedByClientId(101, 303, sentCid), isNull);
+    expect(await AppDatabase.unconfirmedByClientId(101, 303), isEmpty);
   });
 }

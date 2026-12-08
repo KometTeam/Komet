@@ -73,4 +73,39 @@ void main() {
     expect(find.text('Синтетическое'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('taps reach the screen again while the toast fades out', (
+    tester,
+  ) async {
+    var taps = 0;
+    late BuildContext host;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              host = context;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => taps++,
+                child: const SizedBox.expand(),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    showCustomNotification(host, 'Синтетическое');
+    await tester.pump(const Duration(milliseconds: 300));
+    final pill = tester.getCenter(find.text('Синтетическое'));
+
+    await tester.tapAt(pill);
+    expect(taps, 0);
+
+    await tester.pump(const Duration(milliseconds: 2350));
+    await tester.tapAt(pill);
+    expect(taps, 1);
+    await tester.pump(const Duration(seconds: 2));
+  });
 }
+
