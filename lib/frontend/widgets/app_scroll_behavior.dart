@@ -13,3 +13,10 @@ class AppScrollBehavior extends MaterialScrollBehavior {
     PointerDeviceKind.unknown,
   };
 }
+
+const Set<PointerDeviceKind> directTouchDevices = {
+  PointerDeviceKind.touch,
+  PointerDeviceKind.stylus,
+  PointerDeviceKind.invertedStylus,
+  PointerDeviceKind.unknown,
+};

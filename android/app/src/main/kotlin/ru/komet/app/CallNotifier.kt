@@ -255,7 +255,7 @@ object CallRinger {
         val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val mode = audio.ringerMode
         if (mode == AudioManager.RINGER_MODE_NORMAL) {
-            ringtone = IncomingCallRingtone(ctx.applicationContext, audio, handler, tone)
+            ringtone = IncomingCallRingtone(ctx.applicationContext, audio, tone)
                 .also { it.start() }
             vibrate(ctx)
         } else if (mode == AudioManager.RINGER_MODE_VIBRATE) {

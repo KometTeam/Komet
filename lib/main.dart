@@ -573,9 +573,11 @@ class KometAppState extends State<KometApp>
         if (overlay != null) {
           showCustomNotificationOnOverlay(overlay, e.message);
         }
-        await navState.pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
+        unawaited(
+          navState.pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
+            (route) => false,
+          ),
         );
       } finally {
         _isLoggingOut = false;

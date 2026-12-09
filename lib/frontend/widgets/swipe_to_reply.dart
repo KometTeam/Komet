@@ -1,11 +1,11 @@
-import 'package:flutter/gestures.dart'
-    show DragStartBehavior, PointerDeviceKind;
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../core/utils/haptics.dart';
 import 'directional_drag_recognizer.dart';
+import 'app_scroll_behavior.dart';
 
 class SwipeToReply extends StatefulWidget {
   const SwipeToReply({super.key, required this.child, required this.onReply});
@@ -107,7 +107,7 @@ class _SwipeToReplyState extends State<SwipeToReply>
                 (instance) {
                   instance
                     ..dragStartBehavior = DragStartBehavior.down
-                    ..supportedDevices = const {PointerDeviceKind.touch}
+                    ..supportedDevices = directTouchDevices
                     ..onStart = _onDragStart
                     ..onUpdate = _onDragUpdate
                     ..onEnd = _onDragEnd

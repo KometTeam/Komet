@@ -1,5 +1,6 @@
 #include "desktop_entry.h"
 
+#include <gio/gio.h>
 #include <glib.h>
 #include <glib/gstdio.h>
 
@@ -113,16 +114,49 @@ bool written_by_komet(const std::string& path) {
   return strstr(contents, kOwnerMarker) != nullptr;
 }
 
-bool system_desktop_entry_exists() {
+bool declares_scheme_handlers(const gchar* path) {
+  g_autoptr(GKeyFile) entry = g_key_file_new();
+  if (!g_key_file_load_from_file(entry, path, G_KEY_FILE_NONE, nullptr)) {
+    return false;
+  }
+  g_auto(GStrv) declared = g_key_file_get_string_list(
+      entry, G_KEY_FILE_DESKTOP_GROUP, G_KEY_FILE_DESKTOP_KEY_MIME_TYPE,
+      nullptr, nullptr);
+  if (declared == nullptr) {
+    return false;
+  }
+  for (const char* mime_type : kSchemeMimeTypes) {
+    if (!g_strv_contains(declared, mime_type)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool system_desktop_entry_handles_schemes() {
   const gchar* const* data_dirs = g_get_system_data_dirs();
   for (const gchar* const* dir = data_dirs; *dir != nullptr; dir++) {
     g_autofree gchar* path = g_build_filename(
         *dir, "applications", APPLICATION_ID ".desktop", nullptr);
-    if (g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
+    if (g_file_test(path, G_FILE_TEST_IS_REGULAR) &&
+        declares_scheme_handlers(path)) {
       return true;
     }
   }
   return false;
+}
+
+bool is_default_scheme_handler() {
+  for (const char* mime_type : kSchemeMimeTypes) {
+    g_autoptr(GAppInfo) handler =
+        g_app_info_get_default_for_type(mime_type, FALSE);
+    if (handler == nullptr ||
+        g_strcmp0(g_app_info_get_id(handler), APPLICATION_ID ".desktop") !=
+            0) {
+      return false;
+    }
+  }
+  return true;
 }
 
 }  // namespace
@@ -151,8 +185,11 @@ void desktop_entry_ensure() {
       applications_directory.c_str(), "komet-url-handler.desktop", nullptr);
   g_remove(legacy);
 
-  if (system_desktop_entry_exists()) {
+  if (system_desktop_entry_handles_schemes()) {
     g_remove(path.c_str());
+    if (!is_default_scheme_handler()) {
+      register_mime_types(applications_directory);
+    }
     return;
   }
 
@@ -168,6 +205,9 @@ void desktop_entry_ensure() {
   gsize existing_size = 0;
   if (g_file_get_contents(path.c_str(), &existing, &existing_size, nullptr) &&
       std::string(existing, existing_size) == contents) {
+    if (!is_default_scheme_handler()) {
+      register_mime_types(applications_directory);
+    }
     return;
   }
 

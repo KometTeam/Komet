@@ -25,7 +25,7 @@ class PollBubble extends StatelessWidget {
       ctx.presentation == null &&
       ctx.isMe &&
       !ctx.message.id.startsWith('temp_') &&
-      PollsModule.canEnd(poll.settings);
+      PollsModule.canEnd(poll.settings, hasCover: cover.isNotEmpty);
 
   bool get _hasTitle => poll.title?.isNotEmpty ?? false;
 

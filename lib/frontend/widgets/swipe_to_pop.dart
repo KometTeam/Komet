@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 
 import 'directional_drag_recognizer.dart';
+import 'app_scroll_behavior.dart';
 
 class SwipeToPop extends StatefulWidget {
   final Widget child;
@@ -115,11 +116,11 @@ class _SwipeToPopState extends State<SwipeToPop>
                     instance
                       ..supportedDevices = widget.allowMouse
                           ? const {
-                              PointerDeviceKind.touch,
+                              ...directTouchDevices,
                               PointerDeviceKind.mouse,
                               PointerDeviceKind.trackpad,
                             }
-                          : const {PointerDeviceKind.touch}
+                          : directTouchDevices
                       ..onStart = _onDragStart
                       ..onUpdate = _onDragUpdate
                       ..onEnd = _onDragEnd

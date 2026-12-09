@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import '../../core/config/app_motion.dart';
 import 'directional_drag_recognizer.dart';
 import 'first_frame_clock.dart';
+import 'app_scroll_behavior.dart';
 
 class SwipeRoute<T> extends PageRoute<T> with FirstFrameClock<T> {
   SwipeRoute({
@@ -167,7 +168,7 @@ class _SwipeBackGestureDetectorState<T>
               () => RightwardDragRecognizer(debugOwner: this),
               (instance) {
                 instance
-                  ..supportedDevices = const {PointerDeviceKind.touch}
+                  ..supportedDevices = directTouchDevices
                   ..onStart = _handleStart
                   ..onUpdate = _handleUpdate
                   ..onEnd = _handleEnd

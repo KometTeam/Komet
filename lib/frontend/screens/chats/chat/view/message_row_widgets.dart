@@ -43,6 +43,7 @@ import 'package:komet/models/chat_reaction_settings.dart';
 
 import '../message_media_draft.dart';
 import 'edit_media_strip.dart';
+import '../../../../widgets/app_scroll_behavior.dart';
 
 bool isFailedOutgoingMessage(CachedMessage message, int myId) =>
     message.senderId == myId && message.status == 'error';
@@ -932,7 +933,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
                 onSecondaryTapDown: _onSecondaryTapDown,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  supportedDevices: const {ui.PointerDeviceKind.touch},
+                  supportedDevices: directTouchDevices,
                   onLongPressStart: (d) =>
                       _handleLongPressStart(d.globalPosition),
                   onLongPressMoveUpdate: (d) =>

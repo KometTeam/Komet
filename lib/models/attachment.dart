@@ -547,28 +547,29 @@ class PollAttachment extends MessageAttachment {
   final String? title;
   final int settings;
   final Map<String, dynamic>? data;
+  final Poll? snapshot;
 
   const PollAttachment({
     required this.pollId,
     this.title,
     this.settings = 0,
     this.data,
+    this.snapshot,
   }) : super(type: AttachmentType.poll);
 
   factory PollAttachment.fromMap(Map<String, dynamic> map) {
     final id = map['pollId'] ?? map['id'];
+    final pollId = id is int ? id : int.tryParse(id?.toString() ?? '') ?? 0;
+    final data = map['answers'] is List && map['state'] is Map ? map : null;
     return PollAttachment(
-      pollId: id is int ? id : int.tryParse(id?.toString() ?? '') ?? 0,
+      pollId: pollId,
       title: (map['title'] ?? map['question'])?.toString(),
       settings: (map['settings'] as num?)?.toInt() ?? 0,
-      data: map['answers'] is List && map['state'] is Map ? map : null,
+      data: data,
+      snapshot: data == null || pollId == 0
+          ? null
+          : Poll.fromServerMap({...data, 'pollId': pollId}),
     );
-  }
-
-  Poll? get snapshot {
-    final raw = data;
-    if (raw == null || pollId == 0) return null;
-    return Poll.fromServerMap({...raw, 'pollId': pollId});
   }
 
   @override

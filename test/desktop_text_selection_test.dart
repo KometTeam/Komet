@@ -396,6 +396,48 @@ void main() {
     expect(copied, 'First paragraph');
   });
 
+  testWidgets(
+    'a right click outside keeps a mouse selection, a left one ends it',
+    (tester) async {
+      var exits = 0;
+      await tester.pumpWidget(
+        _app(
+          Align(
+            alignment: Alignment.topLeft,
+            child: SelectableMessageText(
+              initialGlobalPosition: const Offset(10, 10),
+              showHandles: false,
+              onExit: () => exits++,
+              child: const Text('Hello world'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 800)),
+      );
+
+      Future<void> clickOutside(int buttons) async {
+        final mouse = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+          buttons: buttons,
+        );
+        await mouse.down(const Offset(600, 500));
+        await mouse.up();
+        await tester.pump();
+        await tester.pump();
+      }
+
+      await clickOutside(kSecondaryMouseButton);
+      expect(exits, 0);
+
+      await clickOutside(kPrimaryMouseButton);
+      expect(exits, 1);
+    },
+  );
+
   testWidgets('suppressing a text selection keeps its range', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(

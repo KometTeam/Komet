@@ -23,6 +23,7 @@ class PollsModule extends ChangeNotifier {
   final Map<int, Poll> _cache = {};
   final Set<int> _inFlight = {};
   final Set<int> _fetched = {};
+  final Set<int> _refetch = {};
 
   Poll? get(int pollId) => _cache[pollId];
 
@@ -46,7 +47,10 @@ class PollsModule extends ChangeNotifier {
     bool force = false,
   }) async {
     if (pollId == 0) return;
-    if (_inFlight.contains(pollId)) return;
+    if (_inFlight.contains(pollId)) {
+      if (force) _refetch.add(pollId);
+      return;
+    }
     if (!force && _fetched.contains(pollId)) return;
     _inFlight.add(pollId);
     try {
@@ -62,7 +66,7 @@ class PollsModule extends ChangeNotifier {
       }
 
       final data = response.payload;
-      if (data is! Map) return;
+      if (data is! Map || _refetch.contains(pollId)) return;
 
       final polls = data['polls'];
       if (polls is! List) return;
@@ -83,6 +87,9 @@ class PollsModule extends ChangeNotifier {
       logger.w('PollsModule.fetch: pollId=$pollId chatId=$chatId $e');
     } finally {
       _inFlight.remove(pollId);
+      if (_refetch.remove(pollId)) {
+        unawaited(fetch(chatId, messageId, pollId, force: true));
+      }
     }
   }
 
@@ -119,12 +126,17 @@ class PollsModule extends ChangeNotifier {
     }
   }
 
-  static bool canEnd(int settings) =>
+  static bool canEnd(int settings, {required bool hasCover}) =>
+      !hasCover &&
       settings & (PollSettings.anonymous | PollSettings.closed) == 0;
 
   Future<bool> endPoll(CachedMessage message, PollAttachment attachment) async {
     final poll = _cache[attachment.pollId];
-    if (poll == null || !canEnd(poll.settings | attachment.settings)) {
+    final hasCover = (message.attachments ?? const []).any(
+      (a) => a is PhotoAttachment,
+    );
+    if (poll == null ||
+        !canEnd(poll.settings | attachment.settings, hasCover: hasCover)) {
       return false;
     }
     final settings =

@@ -135,6 +135,7 @@ import '../lock/lock_glyph.dart';
 import '../../../core/security/app_lock.dart';
 import '../../widgets/verified_mark.dart';
 import '../../widgets/seasonal_snow.dart';
+import '../../widgets/app_scroll_behavior.dart';
 
 const String _savedWelcomeKey = 'welcome.saved.dialog.message';
 
@@ -3057,7 +3058,7 @@ class _ChatListScreenState extends State<ChatListScreen>
       child: RepaintBoundary(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          supportedDevices: const {ui.PointerDeviceKind.touch},
+          supportedDevices: directTouchDevices,
           onHorizontalDragStart: (_) {
             if (_isSelectionMode) return;
             _navPageAnimController.stop();

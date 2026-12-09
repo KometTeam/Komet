@@ -444,6 +444,7 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
         event.kind != PointerDeviceKind.trackpad) {
       return;
     }
+    if (event.buttons & kPrimaryMouseButton == 0) return;
     final grace = _tapGraceUntil;
     if (grace != null && DateTime.now().isBefore(grace)) return;
     final test = widget.shouldExitAt;

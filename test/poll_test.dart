@@ -74,13 +74,23 @@ void main() {
       expect(poll.withSettings(4).isClosed, isFalse);
     });
 
-    test('only polls that show voters and are still open can be ended', () {
-      expect(PollsModule.canEnd(0), isTrue);
-      expect(PollsModule.canEnd(PollSettings.canChangeAnswer), isTrue);
-      expect(PollsModule.canEnd(PollSettings.multiple), isTrue);
-      expect(PollsModule.canEnd(PollSettings.anonymous), isFalse);
-      expect(PollsModule.canEnd(5), isFalse);
-      expect(PollsModule.canEnd(12), isFalse);
+    test('only open polls that show voters and have no cover can be ended', () {
+      expect(PollsModule.canEnd(0, hasCover: false), isTrue);
+      expect(
+        PollsModule.canEnd(PollSettings.canChangeAnswer, hasCover: false),
+        isTrue,
+      );
+      expect(
+        PollsModule.canEnd(PollSettings.multiple, hasCover: false),
+        isTrue,
+      );
+      expect(
+        PollsModule.canEnd(PollSettings.anonymous, hasCover: false),
+        isFalse,
+      );
+      expect(PollsModule.canEnd(5, hasCover: false), isFalse);
+      expect(PollsModule.canEnd(12, hasCover: false), isFalse);
+      expect(PollsModule.canEnd(4, hasCover: true), isFalse);
     });
 
     test('poll attachment keeps the server snapshot for offline display', () {
