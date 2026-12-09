@@ -20,7 +20,7 @@ Future<void> showCallSettingsSheet(
   required VoidCallback onCamera,
   required VoidCallback onInfo,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -43,7 +43,7 @@ Future<void> showCallCameraSheet(
   required CallSession session,
   required ColorScheme scheme,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     showDragHandle: true,
     backgroundColor: scheme.surfaceContainerHigh,

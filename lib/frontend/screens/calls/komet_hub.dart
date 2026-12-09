@@ -15,7 +15,7 @@ Future<void> showKometHub(
   required CallSession session,
   required ColorScheme scheme,
 }) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

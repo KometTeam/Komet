@@ -167,6 +167,7 @@ class _SwipeBackGestureDetectorState<T>
               () => RightwardDragRecognizer(debugOwner: this),
               (instance) {
                 instance
+                  ..supportedDevices = const {PointerDeviceKind.touch}
                   ..onStart = _handleStart
                   ..onUpdate = _handleUpdate
                   ..onEnd = _handleEnd

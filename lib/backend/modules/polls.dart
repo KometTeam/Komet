@@ -4,21 +4,39 @@ import 'package:flutter/foundation.dart';
 
 import '../api.dart';
 import 'chats.dart' show chats;
+import 'messages.dart' show CachedMessage, MessagesModule;
 import '../../core/protocol/opcode_map.dart';
+import '../../core/protocol/packet.dart' show PacketError;
 import '../../core/utils/logger.dart';
+import '../../models/attachment.dart';
 import '../../models/poll.dart';
 
 // #***! опросы, кэш и голосование
 class PollsModule extends ChangeNotifier {
   final Api _api;
 
-  PollsModule(this._api);
+  PollsModule(this._api, this._messages);
+
+  final MessagesModule _messages;
 
   // #***! _inFlight не даёт послать второй запрос по тому же опросу
   final Map<int, Poll> _cache = {};
   final Set<int> _inFlight = {};
+  final Set<int> _fetched = {};
 
   Poll? get(int pollId) => _cache[pollId];
+
+  void prime(Poll poll) {
+    if (poll.pollId == 0 || _cache.containsKey(poll.pollId)) return;
+    _cache[poll.pollId] = poll;
+  }
+
+  @visibleForTesting
+  void putForTesting(Poll poll) {
+    _cache[poll.pollId] = poll;
+    _fetched.add(poll.pollId);
+    notifyListeners();
+  }
 
   // #***! содержимое опроса грузится отдельно от сообщения
   Future<void> fetch(
@@ -28,19 +46,20 @@ class PollsModule extends ChangeNotifier {
     bool force = false,
   }) async {
     if (pollId == 0) return;
-    if (!force && (_cache.containsKey(pollId) || _inFlight.contains(pollId))) {
-      return;
-    }
+    if (_inFlight.contains(pollId)) return;
+    if (!force && _fetched.contains(pollId)) return;
     _inFlight.add(pollId);
     try {
-      final mid = int.tryParse(messageId) ?? 0;
       final response = await _api.sendRequest(Opcode.getPollUpdates, {
         'chatId': chatId,
         'polls': [
-          {'messageId': mid, 'pollId': pollId},
+          {'messageId': int.tryParse(messageId) ?? 0, 'pollId': pollId},
         ],
       });
-      if (!response.isOk) return;
+      if (!response.isOk) {
+        logger.w('PollsModule.fetch: pollId=$pollId ${response.payload}');
+        return;
+      }
 
       final data = response.payload;
       if (data is! Map) return;
@@ -54,6 +73,7 @@ class PollsModule extends ChangeNotifier {
           final poll = Poll.fromServerMap(p);
           if (poll.pollId != 0) {
             _cache[poll.pollId] = poll;
+            _fetched.add(poll.pollId);
             changed = true;
           }
         }
@@ -75,8 +95,8 @@ class PollsModule extends ChangeNotifier {
   ) async {
     try {
       final response = await _api.sendRequest(Opcode.sendVote, {
-        'messageId': int.tryParse(messageId) ?? 0,
         'chatId': chatId,
+        'messageId': int.tryParse(messageId) ?? 0,
         'pollId': pollId,
         'answersIds': answersIds,
       });
@@ -95,6 +115,48 @@ class PollsModule extends ChangeNotifier {
       return true;
     } catch (e) {
       logger.w('PollsModule.vote: pollId=$pollId chatId=$chatId $e');
+      return false;
+    }
+  }
+
+  static bool canEnd(int settings) =>
+      settings & (PollSettings.anonymous | PollSettings.closed) == 0;
+
+  Future<bool> endPoll(CachedMessage message, PollAttachment attachment) async {
+    final poll = _cache[attachment.pollId];
+    if (poll == null || !canEnd(poll.settings | attachment.settings)) {
+      return false;
+    }
+    final settings =
+        (poll.settings | attachment.settings) | PollSettings.closed;
+    final attachments = [
+      {
+        '_type': 'POLL',
+        'pollId': poll.pollId,
+        'title': poll.title,
+        'answers': [
+          for (final answer in poll.answers) {'text': answer.text},
+        ],
+        'settings': settings,
+      },
+    ];
+    try {
+      final sent = await _messages.editAttachments(
+        message.chatId,
+        message.id,
+        attachments: attachments,
+      );
+      if (sent == null) return false;
+      _cache[poll.pollId] = (_cache[poll.pollId] ?? poll).withSettings(
+        settings,
+      );
+      notifyListeners();
+      return true;
+    } catch (e) {
+      final detail = e is PacketError
+          ? ' key=${e.errorKey} server=${e.serverText}'
+          : '';
+      logger.w('PollsModule.endPoll: pollId=${poll.pollId} $e$detail');
       return false;
     }
   }

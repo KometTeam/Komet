@@ -118,6 +118,7 @@ import 'frontend/debug/fps_overlay_layer.dart';
 import 'frontend/debug/performance_monitor.dart';
 import 'frontend/screens/auth/login_screen.dart';
 import 'frontend/widgets/adaptive_shell.dart';
+import 'frontend/widgets/app_scroll_behavior.dart';
 import 'frontend/widgets/chat_wallpaper_view.dart' show WallpaperImages;
 import 'frontend/widgets/theme_wallpaper.dart' show precacheWallpaperTheme;
 import 'frontend/widgets/custom_notification.dart';
@@ -137,7 +138,7 @@ final messagesModule = MessagesModule(api);
 final chatAdminModule = ChatAdminModule(api);
 final commentsModule = CommentsModule(api);
 final sharedContentModule = SharedContentModule(api);
-final pollsModule = PollsModule(api);
+final pollsModule = PollsModule(api, messagesModule);
 final stickersModule = StickersModule(api);
 final animojiModule = AnimojiModule(api);
 final webAppModule = WebAppModule(api);
@@ -499,7 +500,7 @@ class KometAppState extends State<KometApp>
         final accountId = await TokenStorage.getActiveAccountId();
         if (accountId != null) {
           final token = await TokenStorage.readToken(accountId);
-          if (token != null) {
+          if (token != null && token.isNotEmpty) {
             await accountModule.login(accountId: accountId, token: token);
           }
         }
@@ -550,26 +551,35 @@ class KometAppState extends State<KometApp>
       if (_isLoggingOut) return;
       _isLoggingOut = true;
 
-      await PushService.instance.unregister();
-
-      final accountId = await TokenStorage.getActiveAccountId();
-      if (accountId != null) {
-        await accountModule.removeAccount(accountId);
+      try {
+        await PushService.instance.unregister();
+      } catch (error, stack) {
+        logger.w('Unable to unregister notifications: $error\n$stack');
       }
 
-      final navState = KometApp.navigatorKey.currentState;
-      if (navState != null) {
+      try {
+        final accountId = await TokenStorage.getActiveAccountId();
+        if (accountId != null) {
+          await accountModule.removeAccount(accountId);
+        }
+      } catch (error, stack) {
+        logger.w('Unable to clear expired session: $error\n$stack');
+      }
+
+      try {
+        final navState = KometApp.navigatorKey.currentState;
+        if (navState == null) return;
         final overlay = navState.overlay;
         if (overlay != null) {
           showCustomNotificationOnOverlay(overlay, e.message);
         }
-
         await navState.pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const LoginScreen()),
           (route) => false,
         );
+      } finally {
+        _isLoggingOut = false;
       }
-      _isLoggingOut = false;
     });
 
     _vpnBypassSub = VpnBypassService.instance.events.listen((r) {
@@ -1168,6 +1178,7 @@ class KometAppState extends State<KometApp>
             return MaterialApp(
               title: 'Komet',
               debugShowCheckedModeBanner: false,
+              scrollBehavior: const AppScrollBehavior(),
               locale: _locale,
               themeMode: _effectiveThemeMode,
               themeAnimationDuration: Duration.zero,

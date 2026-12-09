@@ -241,10 +241,14 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
   }
 
   void _openKeyboard() {
-    if (!_focusNode.hasFocus) {
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    if (_focusNode.hasFocus) {
+      unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.show'));
+    } else {
       _focusNode.requestFocus();
     }
-    SystemChannels.textInput.invokeMethod<void>('TextInput.show');
   }
 
   void _startTimer() {
@@ -386,9 +390,13 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final hasError = _errorMessage != null;
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return PopScope(
-      canPop: !_verifying,
+      canPop: !_verifying && !keyboardVisible,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && keyboardVisible) _focusNode.unfocus();
+      },
       child: Scaffold(
         backgroundColor: cs.surface,
         appBar: AppBar(
@@ -396,242 +404,262 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
           elevation: 0,
           leading: IconButton(
             icon: Icon(Symbols.arrow_back, color: cs.onSurfaceVariant),
-            onPressed: _verifying ? null : () => Navigator.pop(context),
+            onPressed: _verifying && !keyboardVisible
+                ? null
+                : () => Navigator.maybePop(context),
           ),
         ),
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 16),
-                Text(
-                  widget.phoneNumber,
-                  style: TextStyle(
-                    color: cs.onSurface,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  api.webHandshake
-                      ? l10n.codeConfirmationSmsSent
-                      : _codeArrivesByCall
-                      ? l10n.codeConfirmationIncomingCall
-                      : l10n.codeConfirmationCheckMaxChat,
-                  style: TextStyle(
-                    color: cs.outline,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w400,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                AnimatedBuilder(
-                  animation: _shakeAnimation,
-                  builder: (context, child) => Transform.translate(
-                    offset: Offset(_shakeAnimation.value, 0),
-                    child: child,
-                  ),
-                  child: Stack(
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.all(20),
+                sliver: SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Opacity(
-                        opacity: 0,
-                        child: SizedBox(
-                          height: 0,
-                          width: 0,
-                          child: TextField(
-                            controller: _codeController,
-                            focusNode: _focusNode,
-                            keyboardType: TextInputType.number,
-                            autofillHints: const [AutofillHints.oneTimeCode],
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(6),
-                            ],
-                            onChanged: (value) {
-                              if (hasError) {
-                                setState(() => _errorMessage = null);
-                              }
-                              setState(() {});
-                              if (value.length == 6) _verifyCode();
-                            },
-                          ),
+                      const SizedBox(height: 16),
+                      Text(
+                        widget.phoneNumber,
+                        style: TextStyle(
+                          color: cs.onSurface,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      GestureDetector(
-                        onTap: _openKeyboard,
-                        child: FittedBox(
-                          child: Row(
-                            children: List.generate(6, (index) {
-                              final isFocused =
-                                  _codeController.text.length == index &&
-                                  _focusNode.hasFocus;
-                              final hasValue =
-                                  _codeController.text.length > index;
-                              final char = hasValue
-                                  ? _codeController.text[index]
-                                  : '';
-
-                              Color borderColor;
-                              if (hasError && hasValue) {
-                                borderColor = cs.error;
-                              } else if (isFocused) {
-                                borderColor = cs.primary;
-                              } else if (hasValue) {
-                                borderColor = cs.outlineVariant;
-                              } else {
-                                borderColor = Colors.transparent;
-                              }
-
-                              return AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                width: 44,
-                                height: 54,
-                                margin: EdgeInsets.only(
-                                  right: index == 5 ? 0 : 10,
+                      const SizedBox(height: 12),
+                      Text(
+                        api.webHandshake
+                            ? l10n.codeConfirmationSmsSent
+                            : _codeArrivesByCall
+                            ? l10n.codeConfirmationIncomingCall
+                            : l10n.codeConfirmationCheckMaxChat,
+                        style: TextStyle(
+                          color: cs.outline,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w400,
+                          height: 1.4,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      AnimatedBuilder(
+                        animation: _shakeAnimation,
+                        builder: (context, child) => Transform.translate(
+                          offset: Offset(_shakeAnimation.value, 0),
+                          child: child,
+                        ),
+                        child: Stack(
+                          children: [
+                            Opacity(
+                              opacity: 0,
+                              child: SizedBox(
+                                height: 0,
+                                width: 0,
+                                child: TextField(
+                                  controller: _codeController,
+                                  focusNode: _focusNode,
+                                  keyboardType: TextInputType.number,
+                                  autofillHints: const [
+                                    AutofillHints.oneTimeCode,
+                                  ],
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(6),
+                                  ],
+                                  onChanged: (value) {
+                                    if (hasError) {
+                                      setState(() => _errorMessage = null);
+                                    }
+                                    setState(() {});
+                                    if (value.length == 6) _verifyCode();
+                                  },
                                 ),
-                                decoration: BoxDecoration(
-                                  color: hasError && hasValue
-                                      ? cs.error.withValues(alpha: 0.1)
-                                      : cs.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: borderColor,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                alignment: Alignment.center,
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 100),
-                                  transitionBuilder:
-                                      (
-                                        Widget child,
-                                        Animation<double> animation,
-                                      ) {
-                                        return ScaleTransition(
-                                          scale: animation,
-                                          child: FadeTransition(
-                                            opacity: animation,
-                                            child: child,
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: _openKeyboard,
+                              child: FittedBox(
+                                child: Row(
+                                  children: List.generate(6, (index) {
+                                    final isFocused =
+                                        _codeController.text.length == index &&
+                                        _focusNode.hasFocus;
+                                    final hasValue =
+                                        _codeController.text.length > index;
+                                    final char = hasValue
+                                        ? _codeController.text[index]
+                                        : '';
+
+                                    Color borderColor;
+                                    if (hasError && hasValue) {
+                                      borderColor = cs.error;
+                                    } else if (isFocused) {
+                                      borderColor = cs.primary;
+                                    } else if (hasValue) {
+                                      borderColor = cs.outlineVariant;
+                                    } else {
+                                      borderColor = Colors.transparent;
+                                    }
+
+                                    return AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 200,
+                                      ),
+                                      width: 44,
+                                      height: 54,
+                                      margin: EdgeInsets.only(
+                                        right: index == 5 ? 0 : 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: hasError && hasValue
+                                            ? cs.error.withValues(alpha: 0.1)
+                                            : cs.surfaceContainerHigh,
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: borderColor,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: AnimatedSwitcher(
+                                        duration: const Duration(
+                                          milliseconds: 100,
+                                        ),
+                                        transitionBuilder:
+                                            (
+                                              Widget child,
+                                              Animation<double> animation,
+                                            ) {
+                                              return ScaleTransition(
+                                                scale: animation,
+                                                child: FadeTransition(
+                                                  opacity: animation,
+                                                  child: child,
+                                                ),
+                                              );
+                                            },
+                                        child: Text(
+                                          char,
+                                          key: ValueKey<String>(
+                                            char +
+                                                index.toString() +
+                                                (hasError ? 'e' : ''),
                                           ),
-                                        );
-                                      },
+                                          style: TextStyle(
+                                            color: hasError && hasValue
+                                                ? cs.error
+                                                : cs.onSurface,
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topLeft,
+                        child: hasError
+                            ? Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: AnimatedOpacity(
+                                  opacity: hasError ? 1.0 : 0.0,
+                                  duration: const Duration(milliseconds: 200),
                                   child: Text(
-                                    char,
-                                    key: ValueKey<String>(
-                                      char +
-                                          index.toString() +
-                                          (hasError ? 'e' : ''),
-                                    ),
+                                    _errorMessage!,
                                     style: TextStyle(
-                                      color: hasError && hasValue
-                                          ? cs.error
-                                          : cs.onSurface,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w600,
+                                      color: cs.error,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      height: 1.35,
                                     ),
                                   ),
                                 ),
-                              );
-                            }),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      if (!widget.reviewAccess)
+                        GestureDetector(
+                          onTap: _resendCode,
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 200),
+                            style: TextStyle(
+                              color: _timerSeconds > 0
+                                  ? cs.outline
+                                  : cs.tertiary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w400,
+                            ),
+                            child: Text(
+                              _timerSeconds > 0
+                                  ? l10n.codeResendInSeconds(_timerSeconds)
+                                  : l10n.codeResendSms,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 250),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topLeft,
-                  child: hasError
-                      ? Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: AnimatedOpacity(
-                            opacity: hasError ? 1.0 : 0.0,
-                            duration: const Duration(milliseconds: 200),
-                            child: Text(
-                              _errorMessage!,
-                              style: TextStyle(
-                                color: cs.error,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                height: 1.35,
+                      const Spacer(),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: SlowLoginHint(
+                              active: _verifying && api.webHandshake,
+                              idle: Text(
+                                l10n.codeConfirmation2faWarning,
+                                style: TextStyle(
+                                  color: cs.error.withValues(alpha: 0.5),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w400,
+                                  height: 1.35,
+                                ),
                               ),
                             ),
                           ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-                if (!widget.reviewAccess)
-                  GestureDetector(
-                    onTap: _resendCode,
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 200),
-                      style: TextStyle(
-                        color: _timerSeconds > 0 ? cs.outline : cs.tertiary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
-                      ),
-                      child: Text(
-                        _timerSeconds > 0
-                            ? l10n.codeResendInSeconds(_timerSeconds)
-                            : l10n.codeResendSms,
-                      ),
-                    ),
-                  ),
-                const Spacer(),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: SlowLoginHint(
-                        active: _verifying && api.webHandshake,
-                        idle: Text(
-                          l10n.codeConfirmation2faWarning,
-                          style: TextStyle(
-                            color: cs.error.withValues(alpha: 0.5),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w400,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    FloatingActionButton(
-                      onPressed: (recovering || _verifying)
-                          ? null
-                          : () {
-                              if (_codeController.text.length == 6) {
-                                _verifyCode();
-                              }
-                            },
-                      backgroundColor: _codeController.text.length == 6
-                          ? cs.primaryContainer
-                          : cs.surfaceContainerHighest,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      child: (recovering || _verifying)
-                          ? SmallSpinner(size: 24, color: cs.onPrimaryContainer)
-                          : Icon(
-                              Symbols.arrow_forward,
-                              color: _codeController.text.length == 6
-                                  ? cs.onPrimaryContainer
-                                  : cs.onSurfaceVariant,
+                          const SizedBox(width: 16),
+                          FloatingActionButton(
+                            onPressed: (recovering || _verifying)
+                                ? null
+                                : () {
+                                    if (_codeController.text.length == 6) {
+                                      _verifyCode();
+                                    }
+                                  },
+                            backgroundColor: _codeController.text.length == 6
+                                ? cs.primaryContainer
+                                : cs.surfaceContainerHighest,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(50),
                             ),
-                    ),
-                  ],
+                            child: (recovering || _verifying)
+                                ? SmallSpinner(
+                                    size: 24,
+                                    color: cs.onPrimaryContainer,
+                                  )
+                                : Icon(
+                                    Symbols.arrow_forward,
+                                    color: _codeController.text.length == 6
+                                        ? cs.onPrimaryContainer
+                                        : cs.onSurfaceVariant,
+                                  ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 24),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

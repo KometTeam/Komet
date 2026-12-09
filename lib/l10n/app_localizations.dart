@@ -1424,6 +1424,30 @@ abstract class AppLocalizations {
   /// **'Delete'**
   String get msgActionsDelete;
 
+  /// No description provided for @selectionCopyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy selected as text'**
+  String get selectionCopyText;
+
+  /// No description provided for @selectionForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward selected'**
+  String get selectionForward;
+
+  /// No description provided for @selectionDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete selected'**
+  String get selectionDelete;
+
+  /// No description provided for @selectionClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selection'**
+  String get selectionClear;
+
   /// No description provided for @msgActionsRetry.
   ///
   /// In en, this message translates to:
@@ -9119,7 +9143,7 @@ abstract class AppLocalizations {
   /// No description provided for @pollCreateValidationHint.
   ///
   /// In en, this message translates to:
-  /// **'Enter a question and at least 2 options'**
+  /// **'Enter a question and at least one answer'**
   String get pollCreateValidationHint;
 
   /// No description provided for @pollCreateAnswersTitle.
@@ -9133,12 +9157,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Multiple answers'**
   String get pollCreateMultipleAnswers;
-
-  /// No description provided for @pollCreateAnonymous.
-  ///
-  /// In en, this message translates to:
-  /// **'Anonymous voting'**
-  String get pollCreateAnonymous;
 
   /// No description provided for @pollCreateTitle.
   ///
@@ -10003,6 +10021,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{{count} vote} other{{count} votes}}'**
   String pollViewVotesCount(int count);
+
+  /// No description provided for @pollViewEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Final results'**
+  String get pollViewEnded;
+
+  /// No description provided for @pollViewVotedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} voted'**
+  String pollViewVotedCount(int count);
+
+  /// No description provided for @pollViewNoVotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No votes yet'**
+  String get pollViewNoVotes;
+
+  /// No description provided for @pollEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End poll'**
+  String get pollEnd;
+
+  /// No description provided for @pollEndConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'End the poll?'**
+  String get pollEndConfirmTitle;
+
+  /// No description provided for @pollEndConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody will be able to vote anymore. The results stay visible.'**
+  String get pollEndConfirmMessage;
+
+  /// No description provided for @pollEndFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t end the poll'**
+  String get pollEndFailed;
+
+  /// No description provided for @pollVotersAnswerShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} vote} other{{count} votes}} · {percent}%'**
+  String pollVotersAnswerShare(int count, int percent);
+
+  /// No description provided for @pollVotersAnonymous.
+  ///
+  /// In en, this message translates to:
+  /// **'Votes are anonymous'**
+  String get pollVotersAnonymous;
+
+  /// No description provided for @pollCreateAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get pollCreateAppearance;
+
+  /// No description provided for @pollCreateAddCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Add cover'**
+  String get pollCreateAddCover;
+
+  /// No description provided for @pollCreateCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get pollCreateCover;
+
+  /// No description provided for @pollCreateRemoveCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cover'**
+  String get pollCreateRemoveCover;
+
+  /// No description provided for @pollCreateDescriptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Poll description'**
+  String get pollCreateDescriptionHint;
+
+  /// No description provided for @pollCreateSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Poll settings'**
+  String get pollCreateSettingsTitle;
+
+  /// No description provided for @pollCreateShowVoters.
+  ///
+  /// In en, this message translates to:
+  /// **'Show participants'**
+  String get pollCreateShowVoters;
+
+  /// No description provided for @pollCreateAllowChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow to change answer'**
+  String get pollCreateAllowChange;
+
+  /// No description provided for @pollCreateAnswersLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{You can\'t add more answers} =1{You can add 1 more answer} other{You can add {count} more answers}}'**
+  String pollCreateAnswersLeft(int count);
 
   /// No description provided for @pollViewVote.
   ///

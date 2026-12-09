@@ -4,6 +4,7 @@ import 'dart:io' show File;
 import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/material.dart';
@@ -126,6 +127,8 @@ import '../../widgets/call_link_handler.dart';
 import '../../widgets/direct_call.dart';
 import '../../widgets/connection_status.dart';
 import '../../widgets/message_bubble.dart';
+import '../../widgets/selectable_message_text.dart';
+import '../../widgets/sheet_helpers.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../widgets/message_actions_overlay.dart';
 import '../../widgets/lottie_image.dart';
@@ -708,8 +711,25 @@ class _ChatScreenState extends State<_ChatScreenBody>
 
   final ValueNotifier<Set<String>> _selectedIds = ValueNotifier(const {});
   final ValueNotifier<Offset?> _textSelectionDrag = ValueNotifier(null);
-  final ValueNotifier<({String id, Offset pos})?> _textSelection =
-      ValueNotifier(null);
+  final ValueNotifier<
+    ({
+      String id,
+      Offset pos,
+      MessageTextSelectionGranularity granularity,
+      bool showHandles,
+      bool suppressed,
+    })?
+  >
+  _textSelection = ValueNotifier(null);
+  final MessageTextSelectionController _textSelectionController =
+      MessageTextSelectionController();
+  String? _textRangeAnchorId;
+  bool _draggingMessageRange = false;
+  bool _textSelectionFromTouch = false;
+  bool _selectionPointerRoute = false;
+  Timer? _selectScrollTimer;
+  Offset? _selectScrollPosition;
+  Offset? _lastSelectionDragPosition;
   late final AnimationController _selectionAnim;
 
   bool get _selectionMode => _selectedIds.value.isNotEmpty;
@@ -2869,6 +2889,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
     _searchFocusNode.dispose();
     _search.dispose();
     _selectedIds.dispose();
+    _selectScrollTimer?.cancel();
+    _detachSelectionPointerRoute();
     _textSelection.dispose();
     _textSelectionDrag.dispose();
     _disposeCommandArguments();
@@ -3192,16 +3214,232 @@ class _ChatScreenState extends State<_ChatScreenBody>
     _syncSelectionAnim();
   }
 
-  void _startTextSelection(CachedMessage message, Offset globalPosition) {
+  void _attachSelectionPointerRoute() {
+    if (_selectionPointerRoute) return;
+    _selectionPointerRoute = true;
+    GestureBinding.instance.pointerRouter.addGlobalRoute(
+      _onSelectionPointerEvent,
+    );
+  }
+
+  void _detachSelectionPointerRoute() {
+    if (!_selectionPointerRoute) return;
+    _selectionPointerRoute = false;
+    GestureBinding.instance.pointerRouter.removeGlobalRoute(
+      _onSelectionPointerEvent,
+    );
+  }
+
+  void _onSelectionPointerEvent(PointerEvent event) {
+    if (_textSelection.value == null) {
+      _detachSelectionPointerRoute();
+      return;
+    }
+    if (event.kind != PointerDeviceKind.mouse &&
+        event.kind != PointerDeviceKind.trackpad) {
+      return;
+    }
+    if (event is PointerMoveEvent) {
+      if (event.buttons & kPrimaryMouseButton == 0) return;
+      _onTextSelectionDrag(event.position);
+    } else if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _onTextSelectionDrag(null);
+      _detachSelectionPointerRoute();
+    }
+  }
+
+  void _startTextSelection(
+    CachedMessage message,
+    Offset globalPosition,
+    MessageTextSelectionGranularity granularity,
+    bool showHandles,
+  ) {
     if (message.isControl || message.selectableText == null) return;
+    _textRangeAnchorId = message.id;
+    _draggingMessageRange = false;
+    _lastSelectionDragPosition = null;
+    _textSelectionFromTouch = showHandles;
+    if (!showHandles) _attachSelectionPointerRoute();
     _textSelectionDrag.value = null;
-    _textSelection.value = (id: message.id, pos: globalPosition);
+    _textSelection.value = (
+      id: message.id,
+      pos: globalPosition,
+      granularity: granularity,
+      showHandles: showHandles,
+      suppressed: false,
+    );
+  }
+
+  bool _isPointInsideChatPane(Offset globalPosition) {
+    final object = context.findRenderObject();
+    if (object is! RenderBox || !object.attached || !object.hasSize) {
+      return true;
+    }
+    return (Offset.zero & object.size).contains(
+      object.globalToLocal(globalPosition),
+    );
+  }
+
+  String? _messageIdAt(Offset globalPosition) {
+    final view = View.maybeOf(context);
+    if (view == null) return null;
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      result,
+      globalPosition,
+      view.viewId,
+    );
+    for (final entry in result.path) {
+      final target = entry.target;
+      if (target is RenderMessageRowHitArea) return target.messageId;
+    }
+    return null;
+  }
+
+  void _onTextSelectionDrag(Offset? globalPosition) {
+    if (globalPosition == null) {
+      _selectScrollTimer?.cancel();
+      _selectScrollTimer = null;
+      _selectScrollPosition = null;
+      _textSelectionDrag.value = null;
+      if (_draggingMessageRange) _textSelection.value = null;
+      _draggingMessageRange = false;
+      _textRangeAnchorId = null;
+      return;
+    }
+    if (globalPosition == _lastSelectionDragPosition) return;
+    _lastSelectionDragPosition = globalPosition;
+    _selectScrollPosition = globalPosition;
+    if (!_textSelectionFromTouch) _updateSelectionAutoScroll();
+    _updateSelectionAt(globalPosition);
+  }
+
+  void _updateSelectionAutoScroll() {
+    final position = _selectScrollPosition;
+    final box = _listKey.currentContext?.findRenderObject();
+    if (position == null || box is! RenderBox || !box.hasSize) {
+      _selectScrollTimer?.cancel();
+      _selectScrollTimer = null;
+      return;
+    }
+    final local = box.globalToLocal(position);
+    const edge = 56.0;
+    final inZone =
+        local.dy < edge || local.dy > box.size.height - edge;
+    if (!inZone) {
+      _selectScrollTimer?.cancel();
+      _selectScrollTimer = null;
+      return;
+    }
+    _selectScrollTimer ??= Timer.periodic(
+      const Duration(milliseconds: 16),
+      (_) => _scrollSelectionStep(),
+    );
+  }
+
+  void _scrollSelectionStep() {
+    final globalPosition = _selectScrollPosition;
+    final box = _listKey.currentContext?.findRenderObject();
+    if (globalPosition == null ||
+        box is! RenderBox ||
+        !box.hasSize ||
+        !_scrollController.hasClients) {
+      _selectScrollTimer?.cancel();
+      _selectScrollTimer = null;
+      return;
+    }
+    final local = box.globalToLocal(globalPosition);
+    final scrollPosition = _scrollController.position;
+    const edge = 56.0;
+    var step = 0.0;
+    if (local.dy < edge) {
+      step = (edge - local.dy) * 0.35;
+    } else if (local.dy > box.size.height - edge) {
+      step = -(local.dy - (box.size.height - edge)) * 0.35;
+    }
+    if (step == 0) {
+      _selectScrollTimer?.cancel();
+      _selectScrollTimer = null;
+      return;
+    }
+    final sign = scrollPosition.axisDirection == AxisDirection.up ? 1.0 : -1.0;
+    final target = (scrollPosition.pixels + step * sign)
+        .clamp(
+          scrollPosition.minScrollExtent,
+          scrollPosition.maxScrollExtent,
+        )
+        .toDouble();
+    if (target == scrollPosition.pixels) {
+      _selectScrollTimer?.cancel();
+      _selectScrollTimer = null;
+      return;
+    }
+    _scrollController.jumpTo(target);
+    _updateSelectionAt(globalPosition);
+  }
+
+  void _updateSelectionAt(Offset globalPosition) {
+    final anchorId = _textRangeAnchorId;
+    final current = _textSelection.value;
+    if (anchorId == null || current == null || _textSelectionFromTouch) {
+      _textSelectionDrag.value = globalPosition;
+      return;
+    }
+    final hoverId = _messageIdAt(globalPosition);
+    if (hoverId == null) {
+      if (!_draggingMessageRange) _textSelectionDrag.value = globalPosition;
+      return;
+    }
+    if (hoverId == anchorId) {
+      if (_draggingMessageRange) {
+        _draggingMessageRange = false;
+        _selectedIds.value = const {};
+        _syncSelectionAnim();
+        _textSelection.value = (
+          id: current.id,
+          pos: current.pos,
+          granularity: current.granularity,
+          showHandles: current.showHandles,
+          suppressed: false,
+        );
+      }
+      _textSelectionDrag.value = globalPosition;
+      return;
+    }
+    if (!_draggingMessageRange) {
+      _draggingMessageRange = true;
+      _textSelection.value = (
+        id: current.id,
+        pos: current.pos,
+        granularity: current.granularity,
+        showHandles: current.showHandles,
+        suppressed: true,
+      );
+      _textSelectionDrag.value = null;
+    }
+    _selectMessageRange(anchorId, hoverId);
+  }
+
+  void _selectMessageRange(String firstId, String secondId) {
+    final firstIndex = _messages.indexWhere((m) => m.id == firstId);
+    final secondIndex = _messages.indexWhere((m) => m.id == secondId);
+    if (firstIndex < 0 || secondIndex < 0) return;
+    final from = math.min(firstIndex, secondIndex);
+    final to = math.max(firstIndex, secondIndex);
+    final ids = <String>{
+      for (var i = from; i <= to; i++)
+        if (!_messages[i].isControl) _messages[i].id,
+    };
+    if (setEquals(ids, _selectedIds.value)) return;
+    _selectedIds.value = ids;
+    _syncSelectionAnim();
   }
 
   void _exitTextSelection([String? onlyId]) {
     final current = _textSelection.value;
     if (current == null) return;
     if (onlyId != null && current.id != onlyId) return;
+    _detachSelectionPointerRoute();
     _textSelection.value = null;
   }
 
@@ -3465,7 +3703,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
         ? null
         : MessageMediaDraft.editablePhotos(message);
 
-    final content = await showModalBottomSheet<EditedMessage>(
+    final content = await showAppBottomSheet<EditedMessage>(
       context: context,
       isScrollControlled: true,
       backgroundColor: cs.surfaceContainerHigh,
@@ -5222,6 +5460,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
               valueListenable: AppSwipeBackDesktop.current,
               builder: (context, desktopSwipe, child) => SwipeToPop(
                 enabled: _screen.embedded && desktopSwipe,
+                allowMouse: desktopSwipe,
                 onPop: _screen.onClose,
                 child: child!,
               ),
@@ -5612,6 +5851,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
                               : null,
                           textSelection: _textSelection,
                           textSelectionDrag: _textSelectionDrag,
+                          textSelectionController: _textSelectionController,
+                          textSelectionExitTest: _isPointInsideChatPane,
                           onExitTextSelection: _exitTextSelection,
                           commentsLabel: isChannelPost
                               ? _commentsLabelFor(message.id)
@@ -5632,8 +5873,10 @@ class _ChatScreenState extends State<_ChatScreenBody>
                           chat?.type ?? _screen.chatType,
                         );
 
-                        final pressable = SelectableMessageRow(
-                          message: message,
+                        final pressable = MessageRowHitArea(
+                          messageId: message.id,
+                          child: SelectableMessageRow(
+                            message: message,
                           outgoing: isMe && !channelPost,
                           failedSend: failedSend,
                           composerHeight: _composerHeight,
@@ -5642,10 +5885,24 @@ class _ChatScreenState extends State<_ChatScreenBody>
                           isSelectionActive: () => _selectionMode,
                           onToggleSelection: () => _toggleSelection(message),
                           onEnterSelection: () => _enterSelection(message),
-                          onStartTextSelection: (pos) =>
-                              _startTextSelection(message, pos),
-                          onDragTextSelection: (pos) =>
-                              _textSelectionDrag.value = pos,
+                          onStartTextSelection:
+                              (pos, granularity, showHandles) =>
+                                  _startTextSelection(
+                                    message,
+                                    pos,
+                                    granularity,
+                                    showHandles,
+                                  ),
+                          onDragTextSelection: _onTextSelectionDrag,
+                          textSelectionController: _textSelectionController,
+                          isTextSelectionActive: () =>
+                              _textSelection.value?.id == message.id,
+                          onCopySelected: () => _copySelected(
+                            _selectedMessages(_selectedIds.value),
+                          ),
+                          onForwardSelected: _forwardSelected,
+                          onDeleteSelected: () => unawaited(_deleteSelected()),
+                          onClearSelection: _clearSelection,
                           onDelete: () =>
                               _confirmDeleteMessage(message.id, isMe),
                           allowDelete:
@@ -5710,9 +5967,10 @@ class _ChatScreenState extends State<_ChatScreenBody>
                                   emoji,
                                   emphasize: true,
                                 ),
-                          reactions: _reactionNotifierFor(message),
-                          reactionSettings: _reactionSettings,
-                          child: bubble,
+                            reactions: _reactionNotifierFor(message),
+                            reactionSettings: _reactionSettings,
+                            child: bubble,
+                          ),
                         );
 
                         final isChannel =
@@ -5970,18 +6228,47 @@ class _ChatScreenState extends State<_ChatScreenBody>
   Future<void> _createPoll() async {
     final draft = await showCreatePollSheet(context);
     if (draft == null || !mounted) return;
+    final cover = draft.cover;
+    final coverSize = cover == null ? null : await imageFileDimensions(cover);
+    if (!mounted) return;
+    final description = draft.description;
     await _mediaSend.sendAttachMessage(
-      [PollAttachment(pollId: 0, title: draft.title)],
-      (beforeSend, reply) => messagesModule.sendPollMessage(
-        _screen.chatId,
-        draft.title,
-        draft.answers,
-        multiple: draft.multiple,
-        anonymous: draft.anonymous,
-        beforeSend: beforeSend,
-        replyToMessageId: reply?.messageId,
-        replySourceChatId: reply?.sourceChatId,
-      ),
+      [
+        if (cover != null)
+          PhotoAttachment(
+            localPath: cover.path,
+            width: coverSize?.$1,
+            height: coverSize?.$2,
+          ),
+        PollAttachment(pollId: 0, title: draft.title),
+      ],
+      text: description.isEmpty ? null : description,
+      (beforeSend, reply) async {
+        String? coverToken;
+        if (cover != null) {
+          coverToken = await UploadService.instance.uploadPhoto(
+            cover,
+            item: draft.coverItem,
+            cancel: Completer<void>().future,
+            onProgress: (_, _) {},
+            beforeSend: beforeSend,
+          );
+          if (coverToken == null) return null;
+        }
+        return messagesModule.sendPollMessage(
+          _screen.chatId,
+          draft.title,
+          draft.answers,
+          multiple: draft.multiple,
+          anonymous: !draft.showVoters,
+          canChangeAnswer: draft.canChangeAnswer,
+          description: description,
+          coverToken: coverToken,
+          beforeSend: beforeSend,
+          replyToMessageId: reply?.messageId,
+          replySourceChatId: reply?.sourceChatId,
+        );
+      },
     );
   }
 

@@ -462,7 +462,7 @@ class _GroupCallViewState extends State<GroupCallView> {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final session = _session;
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
       showDragHandle: true,
       backgroundColor: cs.surfaceContainerHigh,

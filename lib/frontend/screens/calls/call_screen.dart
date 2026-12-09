@@ -290,6 +290,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     if (existing != null) _attachStream(existing);
     _resolveParticipants();
     _syncVideo();
+    _isMuted = session.isMuted;
     _isSpeaker = session.isSpeaker;
     _publishActiveCall();
   }
@@ -601,7 +602,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
 
   void _showInfoSheet() {
     final cs = _darkScheme(context);
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,

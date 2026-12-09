@@ -1,10 +1,24 @@
+abstract final class PollSettings {
+  static const int anonymous = 0x1;
+  static const int multiple = 0x2;
+  static const int canChangeAnswer = 0x4;
+  static const int closed = 0x8;
+}
+
+class PollVote {
+  final int userId;
+  final int? timestamp;
+
+  const PollVote({required this.userId, this.timestamp});
+}
+
 // #***! вариант ответа плюс результаты
 class PollAnswer {
   final int answerId;
   final String text;
   final int voteCount;
   final double rate;
-  final List<int> votes;
+  final List<PollVote> voters;
   final bool mine;
 
   const PollAnswer({
@@ -12,9 +26,11 @@ class PollAnswer {
     required this.text,
     this.voteCount = 0,
     this.rate = 0,
-    this.votes = const [],
+    this.voters = const [],
     this.mine = false,
   });
+
+  List<int> get votes => [for (final v in voters) v.userId];
 }
 
 // #***! опрос, результаты приходят отдельно и обновляются пушами
@@ -37,8 +53,21 @@ class Poll {
     this.voterPreviewIds = const [],
   });
 
-  // #***! бит 0 значит можно несколько вариантов
-  bool get isMultiple => settings & 0x1 != 0;
+  bool get isAnonymous => settings & PollSettings.anonymous != 0;
+
+  bool get isMultiple => settings & PollSettings.multiple != 0;
+
+  bool get isClosed => settings & PollSettings.closed != 0;
+
+  Poll withSettings(int value) => Poll(
+    pollId: pollId,
+    title: title,
+    settings: value,
+    version: version,
+    total: total,
+    answers: answers,
+    voterPreviewIds: voterPreviewIds,
+  );
 
   // #***! проголосовали, показываем результаты
   bool get hasMyVote => answers.any((a) => a.mine);
@@ -47,17 +76,22 @@ class Poll {
       answers.any((a) => a.mine || a.votes.contains(userId));
 
   // #***! голоса то списком id то объектами
-  static List<int> _parseVoterIds(dynamic votes) {
+  static List<PollVote> _parseVoters(dynamic votes) {
     if (votes is! List) return const [];
-    final ids = <int>[];
+    final voters = <PollVote>[];
     for (final v in votes) {
       if (v is int) {
-        ids.add(v);
+        voters.add(PollVote(userId: v));
       } else if (v is Map && v['userId'] is int) {
-        ids.add(v['userId'] as int);
+        voters.add(
+          PollVote(
+            userId: v['userId'] as int,
+            timestamp: (v['timestamp'] as num?)?.toInt(),
+          ),
+        );
       }
     }
-    return ids;
+    return voters;
   }
 
   // #***! пуш с результатами, тексты свои цифры новые
@@ -127,7 +161,7 @@ class Poll {
           text: text,
           voteCount: (res?['voteCount'] as num?)?.toInt() ?? 0,
           rate: (res?['rate'] as num?)?.toDouble() ?? 0,
-          votes: _parseVoterIds(res?['votes']),
+          voters: _parseVoters(res?['votes']),
           mine: ((res?['options'] as num?)?.toInt() ?? 0) & 0x1 != 0,
         ),
       );

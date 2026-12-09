@@ -7,6 +7,7 @@ import '../../main.dart' show stickersModule, messagesModule;
 import '../../models/sticker.dart';
 import '../screens/chats/chat_list_screen.dart';
 import 'custom_notification.dart';
+import 'sheet_helpers.dart';
 import 'small_spinner.dart';
 import 'lottie_image.dart';
 import 'sticker_peek.dart';
@@ -21,9 +22,10 @@ Future<void> showStickerPackSheet(
   int? knownSetId,
 }) {
   assert(stickerId != null || knownSetId != null);
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    enableDrag: true,
     backgroundColor: Colors.transparent,
     builder: (_) =>
         _StickerPackSheet(stickerId: stickerId, knownSetId: knownSetId),

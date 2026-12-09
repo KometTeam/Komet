@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 
 import 'directional_drag_recognizer.dart';
@@ -7,6 +8,7 @@ class SwipeToPop extends StatefulWidget {
   final double popThreshold;
   final double velocityThreshold;
   final bool enabled;
+  final bool allowMouse;
   final VoidCallback? onPop;
 
   const SwipeToPop({
@@ -15,6 +17,7 @@ class SwipeToPop extends StatefulWidget {
     this.popThreshold = 0.35,
     this.velocityThreshold = 700,
     this.enabled = true,
+    this.allowMouse = false,
     this.onPop,
   });
 
@@ -104,9 +107,19 @@ class _SwipeToPopState extends State<SwipeToPop>
           gestures: <Type, GestureRecognizerFactory>{
             RightwardDragRecognizer:
                 GestureRecognizerFactoryWithHandlers<RightwardDragRecognizer>(
-                  () => RightwardDragRecognizer(debugOwner: this),
+                  () => RightwardDragRecognizer(
+                    debugOwner: this,
+                    minAcceptVelocity: widget.allowMouse ? null : 700,
+                  ),
                   (instance) {
                     instance
+                      ..supportedDevices = widget.allowMouse
+                          ? const {
+                              PointerDeviceKind.touch,
+                              PointerDeviceKind.mouse,
+                              PointerDeviceKind.trackpad,
+                            }
+                          : const {PointerDeviceKind.touch}
                       ..onStart = _onDragStart
                       ..onUpdate = _onDragUpdate
                       ..onEnd = _onDragEnd

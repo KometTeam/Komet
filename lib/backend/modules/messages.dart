@@ -18,6 +18,7 @@ import '../../core/storage/token_storage.dart';
 import '../../core/utils/logger.dart';
 import '../../core/utils/text_format.dart';
 import '../../models/attachment.dart';
+import '../../models/poll.dart';
 import 'chats.dart' show chats;
 import 'history_reconcile.dart';
 import 'message_copy.dart';
@@ -1617,6 +1618,25 @@ class MessagesModule {
     return response.isOk ? SentMessage.fromResponse(response.payload) : null;
   }
 
+  Future<SentMessage?> editAttachments(
+    int chatId,
+    String messageId, {
+    required List<Map<String, dynamic>> attachments,
+  }) async {
+    final id = int.tryParse(messageId);
+    if (id == null) return null;
+    final response = await _sendUserMessage({
+      'chatId': chatId,
+      'messageId': id,
+      'attachments': attachments,
+    }, opcode: Opcode.msgEdit);
+    if (!response.isOk) {
+      logger.w('editAttachments: ${response.payload}');
+      return null;
+    }
+    return SentMessage.fromResponse(response.payload);
+  }
+
   Future<bool> editScheduledMessage(
     int chatId,
     String messageId, {
@@ -2259,33 +2279,38 @@ class MessagesModule {
     return _sentMessageMap(response);
   }
 
-  static const int _pollAnonymousFlag = 4;
-  static const int _pollMultipleFlag = 1;
-
   Future<Map<String, dynamic>?> sendPollMessage(
     int chatId,
     String title,
     List<String> answers, {
     bool multiple = false,
-    bool anonymous = true,
+    bool anonymous = false,
+    bool canChangeAnswer = true,
+    String? description,
+    String? coverToken,
     bool notify = true,
     void Function()? beforeSend,
     int? replyToMessageId,
     int? replySourceChatId,
   }) async {
     final settings =
-        (anonymous ? _pollAnonymousFlag : 0) |
-        (multiple ? _pollMultipleFlag : 0);
+        (anonymous ? PollSettings.anonymous : 0) |
+        (multiple ? PollSettings.multiple : 0) |
+        (canChangeAnswer ? PollSettings.canChangeAnswer : 0);
+    final text = description?.trim() ?? '';
     final message = <String, dynamic>{
+      if (text.isNotEmpty) 'text': text,
       'cid': -_nextCid(),
+      'elements': const <dynamic>[],
       'attaches': [
+        if (coverToken != null) {'_type': 'PHOTO', 'photoToken': coverToken},
         {
           '_type': 'POLL',
           'title': title,
-          'settings': settings,
           'answers': [
             for (final a in answers) {'text': a},
           ],
+          'settings': settings,
         },
       ],
     };

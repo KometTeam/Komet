@@ -6,6 +6,7 @@ import '../../core/utils/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/poll.dart';
 import 'custom_notification.dart';
+import 'poll_voters_sheet.dart';
 import 'small_spinner.dart';
 import '../../core/config/app_shape.dart';
 
@@ -15,6 +16,9 @@ class PollView extends StatefulWidget {
   final int pollId;
   final int myId;
   final String? fallbackTitle;
+  final int attachmentSettings;
+  final Poll? snapshot;
+  final Future<bool> Function()? onEnd;
   final Color textColor;
   final Color dimColor;
   final Color accentColor;
@@ -29,6 +33,9 @@ class PollView extends StatefulWidget {
     required this.dimColor,
     required this.accentColor,
     this.fallbackTitle,
+    this.attachmentSettings = 0,
+    this.snapshot,
+    this.onEnd,
   });
 
   @override
@@ -61,12 +68,23 @@ class _PollViewState extends State<PollView>
       parent: _reveal,
       curve: const Interval(0.42, 1.0, curve: Curves.easeOutCubic),
     );
-    pollsModule.fetch(
-      widget.chatId,
-      widget.messageId,
-      widget.pollId,
-      force: false,
-    );
+    _load();
+  }
+
+  void _load() {
+    final snapshot = widget.snapshot;
+    if (snapshot != null) pollsModule.prime(snapshot);
+    pollsModule.fetch(widget.chatId, widget.messageId, widget.pollId);
+  }
+
+  @override
+  void didUpdateWidget(PollView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.pollId != widget.pollId ||
+        oldWidget.messageId != widget.messageId ||
+        oldWidget.chatId != widget.chatId) {
+      _load();
+    }
   }
 
   @override
@@ -108,7 +126,7 @@ class _PollViewState extends State<PollView>
     return ListenableBuilder(
       listenable: pollsModule,
       builder: (context, _) {
-        final poll = pollsModule.get(widget.pollId);
+        final poll = pollsModule.get(widget.pollId) ?? widget.snapshot;
         return _buildCard(poll);
       },
     );
@@ -119,7 +137,10 @@ class _PollViewState extends State<PollView>
     final title = poll?.title.isNotEmpty == true
         ? poll!.title
         : (widget.fallbackTitle ?? l10n.attachSheetPoll);
-    final showResults = poll != null && poll.votedBy(widget.myId);
+    final closed =
+        (poll?.isClosed ?? false) ||
+        widget.attachmentSettings & PollSettings.closed != 0;
+    final showResults = poll != null && (closed || poll.votedBy(widget.myId));
 
     if (showResults && !_resultsShown) {
       _resultsShown = true;
@@ -148,7 +169,11 @@ class _PollViewState extends State<PollView>
           ),
           const SizedBox(height: 2),
           Text(
-            poll == null ? l10n.pollViewLoading : _subtitle(l10n, poll),
+            poll == null
+                ? l10n.pollViewLoading
+                : closed
+                ? l10n.pollViewEnded
+                : _subtitle(l10n, poll),
             style: TextStyle(color: widget.dimColor, fontSize: 12),
           ),
           const SizedBox(height: 10),
@@ -174,6 +199,7 @@ class _PollViewState extends State<PollView>
             ...poll.answers.map((a) => _buildChoiceRow(a, poll.isMultiple)),
             if (poll.isMultiple) _buildVoteButton(),
           ],
+          if (poll != null) _buildVotersButton(poll, showResults),
         ],
       ),
     );
@@ -230,6 +256,51 @@ class _PollViewState extends State<PollView>
                 SmallSpinner(size: 14, color: widget.dimColor),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVotersButton(Poll poll, bool showResults) {
+    final l10n = AppLocalizations.of(context)!;
+    final tappable = showResults || widget.onEnd != null;
+    final label = poll.total > 0
+        ? l10n.pollViewVotedCount(poll.total)
+        : l10n.pollViewNoVotes;
+    if (!tappable) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(color: widget.dimColor, fontSize: 13),
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: SizedBox(
+        width: double.infinity,
+        child: TextButton(
+          onPressed: () => showPollVotersSheet(
+            context,
+            chatId: widget.chatId,
+            messageId: widget.messageId,
+            pollId: widget.pollId,
+            myId: widget.myId,
+            onEnd: widget.onEnd,
+          ),
+          style: TextButton.styleFrom(
+            foregroundColor: widget.textColor,
+            backgroundColor: widget.textColor.withValues(alpha: 0.08),
+            minimumSize: const Size.fromHeight(42),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: widget.textColor.withValues(alpha: 0.22)),
+            ),
+          ),
+          child: Text(label),
         ),
       ),
     );

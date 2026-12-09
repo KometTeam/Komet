@@ -706,6 +706,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get msgActionsDelete => 'Удалить';
 
   @override
+  String get selectionCopyText => 'Копировать выбранное как текст';
+
+  @override
+  String get selectionForward => 'Переслать выбранное';
+
+  @override
+  String get selectionDelete => 'Удалить выбранное';
+
+  @override
+  String get selectionClear => 'Отменить выбор';
+
+  @override
   String get msgActionsRetry => 'Отправить повторно';
 
   @override
@@ -5051,16 +5063,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get maxLinkNavSignInFirst => 'Сначала войдите в аккаунт';
 
   @override
-  String get pollCreateValidationHint => 'Введите вопрос и минимум 2 варианта';
+  String get pollCreateValidationHint =>
+      'Введите вопрос и хотя бы один вариант';
 
   @override
   String get pollCreateAnswersTitle => 'Варианты ответа';
 
   @override
   String get pollCreateMultipleAnswers => 'Несколько вариантов ответа';
-
-  @override
-  String get pollCreateAnonymous => 'Анонимное голосование';
 
   @override
   String get pollCreateTitle => 'Новый опрос';
@@ -5568,6 +5578,90 @@ class AppLocalizationsRu extends AppLocalizations {
       many: '$count голосов',
       few: '$count голоса',
       one: '$count голос',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pollViewEnded => 'Итоги опроса';
+
+  @override
+  String pollViewVotedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count проголосовали',
+      one: '$count проголосовал',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pollViewNoVotes => 'Пока никто не голосовал';
+
+  @override
+  String get pollEnd => 'Завершить опрос';
+
+  @override
+  String get pollEndConfirmTitle => 'Завершить опрос?';
+
+  @override
+  String get pollEndConfirmMessage =>
+      'Голосовать больше не получится, результаты останутся видны.';
+
+  @override
+  String get pollEndFailed => 'Не удалось завершить опрос';
+
+  @override
+  String pollVotersAnswerShare(int count, int percent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count голоса',
+      many: '$count голосов',
+      few: '$count голоса',
+      one: '$count голос',
+    );
+    return '$_temp0 · $percent%';
+  }
+
+  @override
+  String get pollVotersAnonymous => 'Голоса анонимные';
+
+  @override
+  String get pollCreateAppearance => 'Оформление';
+
+  @override
+  String get pollCreateAddCover => 'Добавить обложку';
+
+  @override
+  String get pollCreateCover => 'Обложка';
+
+  @override
+  String get pollCreateRemoveCover => 'Убрать обложку';
+
+  @override
+  String get pollCreateDescriptionHint => 'Описание опроса';
+
+  @override
+  String get pollCreateSettingsTitle => 'Настройки опроса';
+
+  @override
+  String get pollCreateShowVoters => 'Показывать участников';
+
+  @override
+  String get pollCreateAllowChange => 'Можно изменить ответ';
+
+  @override
+  String pollCreateAnswersLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Можно добавить ещё $count варианта',
+      many: 'Можно добавить ещё $count вариантов',
+      few: 'Можно добавить ещё $count варианта',
+      one: 'Можно добавить ещё $count вариант',
+      zero: 'Больше вариантов добавить нельзя',
     );
     return '$_temp0';
   }

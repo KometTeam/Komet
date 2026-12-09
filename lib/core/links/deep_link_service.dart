@@ -19,6 +19,7 @@ import '../../main.dart';
 import '../webpush/max_web_socket.dart';
 import '../webpush/web_push_service.dart';
 import 'desktop_url_scheme.dart';
+import 'external_callback.dart';
 import 'max_link.dart';
 import '../config/build_profile.dart';
 
@@ -180,14 +181,8 @@ class DeepLinkService {
   }
 
   // #***! вернулись из браузера после госуслуг
-  bool _isExternalCallback(Uri uri) {
-    if (!BuildProfile.digitalId) return false;
-    final scheme = uri.scheme.toLowerCase();
-    if (scheme != 'https' && scheme != 'http' && scheme != 'max') return false;
-    final host = uri.host.toLowerCase();
-    if (host != 'max.ru' && host != 'www.max.ru') return false;
-    return uri.queryParameters['externalCallback'] == '1';
-  }
+  bool _isExternalCallback(Uri uri) =>
+      BuildProfile.digitalId && isMaxExternalCallback(uri);
 
   Future<void> _handleExternalCallback(BuildContext context, String url) async {
     try {

@@ -703,6 +703,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get msgActionsDelete => 'Delete';
 
   @override
+  String get selectionCopyText => 'Copy selected as text';
+
+  @override
+  String get selectionForward => 'Forward selected';
+
+  @override
+  String get selectionDelete => 'Delete selected';
+
+  @override
+  String get selectionClear => 'Clear selection';
+
+  @override
   String get msgActionsRetry => 'Send again';
 
   @override
@@ -5011,16 +5023,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pollCreateValidationHint =>
-      'Enter a question and at least 2 options';
+      'Enter a question and at least one answer';
 
   @override
   String get pollCreateAnswersTitle => 'Answer options';
 
   @override
   String get pollCreateMultipleAnswers => 'Multiple answers';
-
-  @override
-  String get pollCreateAnonymous => 'Anonymous voting';
 
   @override
   String get pollCreateTitle => 'New poll';
@@ -5524,6 +5533,80 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count votes',
       one: '$count vote',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pollViewEnded => 'Final results';
+
+  @override
+  String pollViewVotedCount(int count) {
+    return '$count voted';
+  }
+
+  @override
+  String get pollViewNoVotes => 'No votes yet';
+
+  @override
+  String get pollEnd => 'End poll';
+
+  @override
+  String get pollEndConfirmTitle => 'End the poll?';
+
+  @override
+  String get pollEndConfirmMessage =>
+      'Nobody will be able to vote anymore. The results stay visible.';
+
+  @override
+  String get pollEndFailed => 'Couldn\'t end the poll';
+
+  @override
+  String pollVotersAnswerShare(int count, int percent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count votes',
+      one: '$count vote',
+    );
+    return '$_temp0 · $percent%';
+  }
+
+  @override
+  String get pollVotersAnonymous => 'Votes are anonymous';
+
+  @override
+  String get pollCreateAppearance => 'Appearance';
+
+  @override
+  String get pollCreateAddCover => 'Add cover';
+
+  @override
+  String get pollCreateCover => 'Cover';
+
+  @override
+  String get pollCreateRemoveCover => 'Remove cover';
+
+  @override
+  String get pollCreateDescriptionHint => 'Poll description';
+
+  @override
+  String get pollCreateSettingsTitle => 'Poll settings';
+
+  @override
+  String get pollCreateShowVoters => 'Show participants';
+
+  @override
+  String get pollCreateAllowChange => 'Allow to change answer';
+
+  @override
+  String pollCreateAnswersLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can add $count more answers',
+      one: 'You can add 1 more answer',
+      zero: 'You can\'t add more answers',
     );
     return '$_temp0';
   }

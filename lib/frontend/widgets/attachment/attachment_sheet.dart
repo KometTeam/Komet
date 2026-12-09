@@ -346,7 +346,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
         l10n.attachSheetSortNameDesc,
       ),
     ];
-    final picked = await showModalBottomSheet<GallerySort>(
+    final picked = await showAppBottomSheet<GallerySort>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
@@ -375,7 +375,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     final l10n = AppLocalizations.of(context)!;
     final albums = await _source.albums();
     if (!mounted) return;
-    final picked = await showModalBottomSheet<GalleryAlbum>(
+    final picked = await showAppBottomSheet<GalleryAlbum>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(

@@ -38,12 +38,14 @@ class PhotoBubble extends StatelessWidget {
   final BubbleContext ctx;
   final List<MessageAttachment> media;
   final bool hasContentAbove;
+  final Widget? footer;
 
   const PhotoBubble({
     super.key,
     required this.ctx,
     required this.media,
     this.hasContentAbove = false,
+    this.footer,
   });
 
   // #***! альбом собирает фото и обычные видео, кружки живут отдельно
@@ -134,7 +136,7 @@ class PhotoBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasMessageCaption = ctx.contentText?.isNotEmpty ?? false;
     final resolvedCaption = hasMessageCaption ? ctx.caption() : null;
-    final hasCaption = resolvedCaption != null;
+    final hasBelow = resolvedCaption != null || footer != null;
     final count = media.length;
 
     Widget photosWidget;
@@ -142,14 +144,14 @@ class PhotoBubble extends StatelessWidget {
       photosWidget = _buildSinglePhoto(
         ctx,
         media[0],
-        hasCaption: hasCaption,
+        hasCaption: hasBelow,
         hasContentAbove: hasContentAbove,
       );
     } else {
       photosWidget = _buildAlbum(ctx, media);
     }
 
-    if (!hasCaption) {
+    if (!hasBelow) {
       return Stack(
         children: [
           photosWidget,
@@ -162,56 +164,40 @@ class PhotoBubble extends StatelessWidget {
       );
     }
 
-    if (count == 1) {
-      return SizedBox(
-        width: _displaySize(
-          media.single,
-          hasCaption: true,
-          maxWidth: ctx.maxMediaWidth,
-          maxHeight: ctx.mediaMaxHeight,
-        ).width,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            photosWidget,
-            Padding(
-              padding: const EdgeInsets.only(
-                left: BubbleContext.captionPaddingHorizontal,
-                right: BubbleContext.captionPaddingRight,
-                top: BubbleContext.captionPaddingTop,
-                bottom: 6,
-              ),
-              child: TextWithMeta(
-                text: resolvedCaption,
-                meta: ctx.meta(),
-                fillWidth: true,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Column(
+    final below = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         photosWidget,
-        Padding(
-          padding: const EdgeInsets.only(
-            left: BubbleContext.captionPaddingHorizontal,
-            right: BubbleContext.captionPaddingRight,
-            top: BubbleContext.captionPaddingTop,
-            bottom: 6,
+        if (resolvedCaption != null)
+          Padding(
+            padding: EdgeInsets.only(
+              left: BubbleContext.captionPaddingHorizontal,
+              right: BubbleContext.captionPaddingRight,
+              top: BubbleContext.captionPaddingTop,
+              bottom: footer == null ? 6 : 0,
+            ),
+            child: footer == null
+                ? TextWithMeta(
+                    text: resolvedCaption,
+                    meta: ctx.meta(),
+                    fillWidth: true,
+                  )
+                : resolvedCaption,
           ),
-          child: TextWithMeta(
-            text: resolvedCaption,
-            meta: ctx.meta(),
-            fillWidth: true,
-          ),
-        ),
+        ?footer,
       ],
+    );
+
+    if (count != 1) return below;
+    return SizedBox(
+      width: _displaySize(
+        media.single,
+        hasCaption: true,
+        maxWidth: ctx.maxMediaWidth,
+        maxHeight: ctx.mediaMaxHeight,
+      ).width,
+      child: below,
     );
   }
 

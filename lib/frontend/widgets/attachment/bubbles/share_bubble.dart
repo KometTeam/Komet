@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/utils/haptics.dart';
 import '../../../../models/attachment.dart';
-import '../../formatted_message_text.dart';
 import '../../link_confirm_sheet.dart';
 import '../../thumbnail_provider.dart';
 import 'bubble_context.dart';
@@ -167,11 +166,7 @@ class ShareBubble extends StatelessWidget {
             if (hasText) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: FormattedMessageText(
-                  text: text!,
-                  ranges: ctx.contentFormatRanges,
-                  style: TextStyle(color: ctx.text, fontSize: 16, height: 1.3),
-                ),
+                child: ctx.caption(),
               ),
               const SizedBox(height: 6),
             ],

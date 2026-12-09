@@ -40,7 +40,7 @@ Future<void> showLinkQrSheet(
   required Future<String?> Function() loadLink,
 }) {
   final cs = Theme.of(context).colorScheme;
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: cs.surfaceContainerHigh,

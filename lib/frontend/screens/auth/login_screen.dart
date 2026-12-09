@@ -325,7 +325,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final appContext = context;
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
       backgroundColor: cs.surfaceContainerHigh,
       shape: kSheetShape,
@@ -394,7 +394,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _showTOS(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final termsLocale = Localizations.localeOf(context);
-    showModalBottomSheet(
+    showAppBottomSheet(
       context: context,
       backgroundColor: cs.surfaceContainerHigh,
       isScrollControlled: true,
@@ -741,7 +741,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _showServerSettingsSheet(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: cs.surfaceContainerHigh,
@@ -754,7 +754,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _showProxySettingsSheet(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: cs.surfaceContainerHigh,
@@ -768,7 +768,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _showSecurityOptions(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    showModalBottomSheet(
+    showAppBottomSheet(
       context: context,
       backgroundColor: cs.surfaceContainerHigh,
       shape: kSheetShape,
@@ -844,7 +844,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _showOtherLoginMethods(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    showModalBottomSheet(
+    showAppBottomSheet(
       context: context,
       backgroundColor: cs.surfaceContainerHigh,
       shape: kSheetShape,

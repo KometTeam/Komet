@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../core/utils/parse.dart';
 import '../core/utils/text_format.dart';
+import 'poll.dart';
 
 // #***! все виды вложений, unknown это чего мы не знаем
 enum AttachmentType {
@@ -544,23 +545,39 @@ class ControlAttachment extends MessageAttachment {
 class PollAttachment extends MessageAttachment {
   final int pollId;
   final String? title;
+  final int settings;
+  final Map<String, dynamic>? data;
 
-  const PollAttachment({required this.pollId, this.title})
-    : super(type: AttachmentType.poll);
+  const PollAttachment({
+    required this.pollId,
+    this.title,
+    this.settings = 0,
+    this.data,
+  }) : super(type: AttachmentType.poll);
 
   factory PollAttachment.fromMap(Map<String, dynamic> map) {
     final id = map['pollId'] ?? map['id'];
     return PollAttachment(
       pollId: id is int ? id : int.tryParse(id?.toString() ?? '') ?? 0,
       title: (map['title'] ?? map['question'])?.toString(),
+      settings: (map['settings'] as num?)?.toInt() ?? 0,
+      data: map['answers'] is List && map['state'] is Map ? map : null,
     );
+  }
+
+  Poll? get snapshot {
+    final raw = data;
+    if (raw == null || pollId == 0) return null;
+    return Poll.fromServerMap({...raw, 'pollId': pollId});
   }
 
   @override
   Map<String, dynamic> toMap() => {
+    ...?data,
     '_type': 'POLL',
     'pollId': pollId,
     'title': title,
+    'settings': settings,
   };
 }
 

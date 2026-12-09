@@ -24,7 +24,7 @@ Future<FoundUser?> showFindUserSheet(
   required String title,
   required String actionLabel,
 }) {
-  return showModalBottomSheet<FoundUser>(
+  return showAppBottomSheet<FoundUser>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,

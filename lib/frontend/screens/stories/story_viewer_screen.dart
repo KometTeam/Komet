@@ -26,6 +26,7 @@ import '../../widgets/custom_notification.dart';
 import '../../widgets/komet_avatar.dart';
 import '../../widgets/max_link_nav.dart';
 import '../../widgets/route_probe.dart';
+import '../../widgets/sheet_helpers.dart';
 import '../chats/profile_action_sheets.dart';
 import '../../widgets/small_spinner.dart';
 import 'story_owner_info.dart';
@@ -647,7 +648,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   }
 
   Future<StoryViewerMenuAction?> _pickOwnStoryAction() =>
-      showModalBottomSheet<StoryViewerMenuAction>(
+      showAppBottomSheet<StoryViewerMenuAction>(
         context: context,
         showDragHandle: true,
         builder: (sheetContext) {
@@ -996,7 +997,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     if (story == null) return;
     _pauseUntilUncovered();
     final l10n = AppLocalizations.of(context)!;
-    final action = await showModalBottomSheet<StoryViewerMenuAction>(
+    final action = await showAppBottomSheet<StoryViewerMenuAction>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) {

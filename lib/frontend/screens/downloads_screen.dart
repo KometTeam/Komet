@@ -249,7 +249,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
   Future<void> _settings() async {
     final l10n = AppLocalizations.of(context)!;
-    final clear = await showModalBottomSheet<bool>(
+    final clear = await showAppBottomSheet<bool>(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
       shape: kSheetShape,
