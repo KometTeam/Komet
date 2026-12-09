@@ -275,9 +275,24 @@ Future<MediaSaveResult> _write(
   }
 
   final dir = await _targetDirectory();
-  final target = await availableSaveTarget(dir.path, p.basename(saveName));
+  final target = await availableSaveTarget(dir.path, safeSaveName(saveName));
   await file.copy(target.path);
   return MediaSaveResult(ok: true, location: target.path);
+}
+
+@visibleForTesting
+String safeSaveName(String name) {
+  var cleaned = p
+      .basename(name.replaceAll('\\', '/'))
+      .replaceAll(RegExp(r'[\x00-\x1f<>:"/\\|?*]'), '_')
+      .trim();
+  while (cleaned.endsWith('.') || cleaned.endsWith(' ')) {
+    cleaned = cleaned.substring(0, cleaned.length - 1);
+  }
+  if (cleaned.isEmpty) {
+    return 'download_${DateTime.now().millisecondsSinceEpoch}';
+  }
+  return cleaned;
 }
 
 // #***! в MediaStore, файл видят плееры и проводник
