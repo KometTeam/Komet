@@ -8,6 +8,7 @@ import 'package:komet/l10n/app_localizations.dart';
 import 'package:komet/main.dart' show messagesModule;
 import 'package:komet/models/chat_call.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import '../../../../widgets/avatar_palette.dart';
 
 class ChatCallBanner extends StatelessWidget {
   final ChatCall call;
@@ -187,19 +188,18 @@ class _CallParticipantAvatarsState extends State<_CallParticipantAvatars> {
     return Container(
       padding: const EdgeInsets.all(1.5),
       decoration: BoxDecoration(color: cs.surface, shape: BoxShape.circle),
-      child: CircleAvatar(
-        radius: _size / 2 - 1.5,
-        backgroundColor: cs.surfaceContainerHighest,
-        backgroundImage: url != null && url.isNotEmpty
-            ? networkThumbnailProvider(url, 96)
-            : null,
-        child: url != null && url.isNotEmpty
-            ? null
-            : Text(
-                name.isNotEmpty ? name[0].toUpperCase() : '?',
-                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-              ),
-      ),
+      child: url != null && url.isNotEmpty
+          ? CircleAvatar(
+              radius: _size / 2 - 1.5,
+              backgroundColor: cs.surfaceContainerHighest,
+              backgroundImage: networkThumbnailProvider(url, 96),
+            )
+          : LetterAvatar(
+              name: name,
+              size: _size - 3,
+              colorId: userId,
+              fontSize: 13,
+            ),
     );
   }
 }

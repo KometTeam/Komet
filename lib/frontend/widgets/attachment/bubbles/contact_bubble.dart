@@ -219,6 +219,7 @@ class _ContactCardState extends State<_ContactCard> {
             Row(
               children: [
                 KometAvatar(
+                  colorId: widget.resolvedContactId,
                   name: widget.resolvedName,
                   imageUrl: widget.photoUrl,
                   size: 48,

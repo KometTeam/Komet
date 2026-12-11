@@ -553,39 +553,11 @@ class VideoNoteRecorder(
                 }
                 recorder?.reset(); recorder?.release(); recorder = null
                 recorderSurface = null
-                outputPath?.let { stripVideoEditList(it) }
                 result.success(outputPath)
             } catch (e: Exception) {
                 Log.e(tag, "stop failed", e)
                 result.error("STOP_FAILED", e.message, null)
             }
-        }
-    }
-
-    // MediaRecorder добавляет на видео-трек edit list (edts/elst) из-за
-    // B-кадров — серверный валидатор такие файлы отвергает (у клиента видео без
-    // edit list). Переименовываем бокс edts→free (тот же размер, ничего не
-    // сдвигается, парсеры пропускают free) — edit list исчезает без перекода.
-    private fun stripVideoEditList(path: String) {
-        try {
-            val f = java.io.RandomAccessFile(path, "rw")
-            val scan = minOf(f.length(), 65536L).toInt()
-            val buf = ByteArray(scan)
-            f.seek(0); f.readFully(buf)
-            var i = 0
-            while (i + 8 <= scan) {
-                if (buf[i] == 0x65.toByte() && buf[i + 1] == 0x64.toByte() &&
-                    buf[i + 2] == 0x74.toByte() && buf[i + 3] == 0x73.toByte()
-                ) {
-                    f.seek(i.toLong())
-                    f.write(byteArrayOf(0x66, 0x72, 0x65, 0x65))
-                    Log.i(tag, "stripped video edit list at $i")
-                }
-                i++
-            }
-            f.close()
-        } catch (e: Exception) {
-            Log.w(tag, "stripEditList: ${e.message}")
         }
     }
 

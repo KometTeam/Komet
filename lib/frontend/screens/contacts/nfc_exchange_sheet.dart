@@ -395,6 +395,7 @@ class _NfcExchangeSheetState extends State<NfcExchangeSheet>
                 );
               },
               child: KometAvatar(
+                colorId: _peerId,
                 name: _peerName(),
                 imageUrl: _peerInfo?.avatarUrl,
                 size: 92,

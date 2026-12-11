@@ -358,7 +358,6 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
 
   static const Duration _multiClickTimeout = Duration(milliseconds: 400);
   static const double _multiClickSlop = 4;
-  static const double _mouseDragSlop = 3;
 
   final GlobalKey _boundaryKey = GlobalKey();
   Offset? _lastTapDown;
@@ -382,7 +381,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       !widget.isSelectionActive() &&
       !widget.failedSend &&
       !widget.message.isControl &&
-      widget.message.selectableText != null;
+      widget.message.hasSelectableContent;
 
   bool _isPinnedNow() => widget.isPinned();
 
@@ -788,7 +787,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
     final origin = _mouseDragOrigin;
     if (origin == null) return;
     if (!_mouseSelectionStarted) {
-      if ((event.position - origin).distance <= _mouseDragSlop) return;
+      if ((event.position - origin).distance <= mouseTextSelectionSlop) return;
       if (!_canSelectText) return;
       _mouseSelectionStarted = true;
       _suppressMouseTap = true;
@@ -845,7 +844,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       return;
     }
     final selected = widget.selectedIds.value.contains(widget.message.id);
-    final hasText = widget.message.selectableText != null;
+    final hasText = widget.message.hasSelectableContent;
     if (selected && hasText && !widget.message.isControl) {
       _textSelectionPress = true;
       widget.onStartTextSelection(

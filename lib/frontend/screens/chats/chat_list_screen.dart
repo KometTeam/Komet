@@ -136,6 +136,7 @@ import '../../../core/security/app_lock.dart';
 import '../../widgets/verified_mark.dart';
 import '../../widgets/seasonal_snow.dart';
 import '../../widgets/app_scroll_behavior.dart';
+import '../../widgets/avatar_palette.dart';
 
 const String _savedWelcomeKey = 'welcome.saved.dialog.message';
 
@@ -3665,6 +3666,7 @@ class _ChatListScreenState extends State<ChatListScreen>
         if (index == 0) {
           return StorySelfTile(
             preview: myIndex >= 0 ? previews[myIndex] : null,
+            selfId: _profile?.id,
             selfInfo: selfInfo == null
                 ? null
                 : StoryOwnerInfo(
@@ -4220,35 +4222,40 @@ class _ChatListScreenState extends State<ChatListScreen>
     final isSavedMessages = id == '0';
     final Widget rawAvatar = LocalAvatarBuilder(
       userId: chatType == 'DIALOG' ? presenceUserId : 0,
-      builder: (context, local) => CircleAvatar(
-        radius: avatarRadius,
-        backgroundColor: isSavedMessages
-            ? cs.primary
-            : cs.surfaceContainerHighest,
-        backgroundImage: isSavedMessages
-            ? null
-            : local != null
+      builder: (context, local) {
+        if (isSavedMessages) {
+          return CircleAvatar(
+            radius: avatarRadius,
+            backgroundColor: cs.primary,
+            child: Icon(
+              Symbols.bookmark,
+              fill: 1,
+              color: cs.onPrimary,
+              size: story == null ? 26 : 22,
+            ),
+          );
+        }
+        final photo = local != null
             ? thumbnailProvider(local, kAvatarThumbSize)
             : imageUrl.isNotEmpty
             ? networkThumbnailProvider(imageUrl, kAvatarThumbSize)
-            : null,
-        child: isSavedMessages
-            ? Icon(
-                Symbols.bookmark,
-                fill: 1,
-                color: cs.onPrimary,
-                size: story == null ? 26 : 22,
-              )
-            : (imageUrl.isEmpty && local == null
-                  ? Text(
-                      name.isNotEmpty ? name[0].toUpperCase() : '?',
-                      style: TextStyle(
-                        color: cs.onSurfaceVariant,
-                        fontSize: story == null ? 20 : 17,
-                      ),
-                    )
-                  : null),
-      ),
+            : null;
+        if (photo != null) {
+          return CircleAvatar(
+            radius: avatarRadius,
+            backgroundColor: cs.surfaceContainerHighest,
+            backgroundImage: photo,
+          );
+        }
+        return LetterAvatar(
+          name: name,
+          size: avatarRadius * 2,
+          colorId: chatType == 'DIALOG' && presenceUserId != 0
+              ? presenceUserId
+              : int.tryParse(id),
+          fontSize: story == null ? 20 : 17,
+        );
+      },
     );
 
     final Widget avatarCircle = story == null

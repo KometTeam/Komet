@@ -34,23 +34,32 @@ class PollBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scope = ctx.selectionScope;
+    if (scope == null) return _content(ctx, selectableText: false);
+    return scope(_content(ctx.insideSelectionScope(), selectableText: true));
+  }
+
+  Widget _content(BubbleContext bubble, {required bool selectableText}) {
     final view = PollView(
-      chatId: ctx.sourceChatId,
-      messageId: ctx.sourceMessageId,
+      chatId: bubble.sourceChatId,
+      messageId: bubble.sourceMessageId,
       pollId: poll.pollId,
-      myId: ctx.myId,
+      myId: bubble.myId,
       attachmentSettings: poll.settings,
       snapshot: poll.snapshot,
-      fallbackTitle: _hasTitle ? poll.title : ctx.contentText,
-      textColor: ctx.text,
-      dimColor: ctx.dim,
-      accentColor: ctx.isMe ? ctx.cs.onPrimaryContainer : ctx.cs.primary,
-      onEnd: _canEnd ? () => pollsModule.endPoll(ctx.message, poll) : null,
+      fallbackTitle: _hasTitle ? poll.title : bubble.contentText,
+      textColor: bubble.text,
+      dimColor: bubble.dim,
+      accentColor: bubble.isMe
+          ? bubble.cs.onPrimaryContainer
+          : bubble.cs.primary,
+      onEnd: _canEnd ? () => pollsModule.endPoll(bubble.message, poll) : null,
+      selectableText: selectableText,
     );
 
     if (cover.isNotEmpty) {
       return PhotoBubble(
-        ctx: _hasDescription ? ctx : _withoutCaption(),
+        ctx: _hasDescription ? bubble : _withoutCaption(bubble),
         media: cover,
         hasContentAbove: hasContentAbove,
         footer: Padding(
@@ -58,7 +67,7 @@ class PollBubble extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
-            children: [view, ctx.meta()],
+            children: [view, bubble.meta()],
           ),
         ),
       );
@@ -71,19 +80,23 @@ class PollBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (_hasDescription) ...[ctx.caption(), const SizedBox(height: 8)],
+            if (_hasDescription) ...[
+              bubble.caption(),
+              const SizedBox(height: 8),
+            ],
             view,
-            ctx.meta(),
+            bubble.meta(),
           ],
         ),
       ),
     );
   }
 
-  BubbleContext _withoutCaption() => ctx.withPresentation(
-    BubblePresentation(
-      sourceChatId: ctx.sourceChatId,
-      sourceMessageId: ctx.sourceMessageId,
-    ),
-  );
+  BubbleContext _withoutCaption(BubbleContext bubble) =>
+      bubble.withPresentation(
+        BubblePresentation(
+          sourceChatId: bubble.sourceChatId,
+          sourceMessageId: bubble.sourceMessageId,
+        ),
+      );
 }

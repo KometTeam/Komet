@@ -217,6 +217,7 @@ class SearchOverlay extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             KometAvatar(
+              colorId: r.senderId,
               name: name,
               imageUrl: senderAvatar(r.senderId),
               size: 44,

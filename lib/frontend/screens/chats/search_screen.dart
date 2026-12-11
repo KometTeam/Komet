@@ -80,6 +80,12 @@ class _SearchScreenState extends State<SearchScreen> {
     unawaited(_checkPeers(_historyPeers(history)));
   }
 
+  int _colorIdOf(int chatId, String? type) {
+    if (type != 'DIALOG') return chatId;
+    final peer = _peerOf(chatId);
+    return peer == 0 ? chatId : peer;
+  }
+
   int _peerOf(int chatId) {
     final me = _accountId ?? 0;
     if (me == 0 || chatId == 0) return 0;
@@ -434,6 +440,7 @@ class _SearchScreenState extends State<SearchScreen> {
           _sectionHeader(cs, l10n.searchScreenByPhone),
           _ResultTile(
             name: _phoneResultName(phoneResult),
+            colorId: phoneResult.id,
             imageUrl: phoneResult.avatarUrl,
             subtitle: query,
             onTap: () => _openPhoneResult(phoneResult),
@@ -446,6 +453,7 @@ class _SearchScreenState extends State<SearchScreen> {
               name: _contactName(row),
               imageUrl: row['base_url'] as String?,
               contactId: row['id'] as int?,
+              colorId: row['id'] as int?,
               subtitle: _contactLabels(row).subtitle,
               onTap: () => _openContact(row),
             ),
@@ -545,6 +553,7 @@ class _SearchScreenState extends State<SearchScreen> {
     return _ResultTile(
       key: ValueKey('listed-${chat.id}'),
       name: identity.name,
+      colorId: _colorIdOf(chat.id, chat.type),
       imageUrl: identity.avatar,
       onTap: () =>
           _openChat(chat.id, identity.name, identity.avatar, identity.type),
@@ -570,6 +579,9 @@ class _SearchScreenState extends State<SearchScreen> {
     return _ResultTile(
       key: ValueKey('recent-${entry.kind.name}-${entry.id}'),
       name: identity.name,
+      colorId: entry.kind == SearchHistoryKind.contact
+          ? entry.id
+          : _colorIdOf(entry.id, identity.type),
       imageUrl: identity.avatar,
       contactId: entry.kind == SearchHistoryKind.contact ? entry.id : null,
       trailing: IconButton(
@@ -595,6 +607,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _chatTile(ChatSearchHit hit) => _ResultTile(
     name: hit.title ?? '',
+    colorId: _colorIdOf(hit.id, hit.type),
     imageUrl: hit.avatarUrl,
     subtitle: hit.subtitle,
     onTap: () => _openChat(hit.id, hit.title ?? '', hit.avatarUrl, hit.type),
@@ -610,6 +623,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
     return _ResultTile(
       name: identity.name,
+      colorId: _colorIdOf(chatId, identity.type),
       imageUrl: identity.avatar,
       onTap: () =>
           _openChat(chatId, identity.name, identity.avatar, identity.type),
@@ -629,6 +643,7 @@ class _SearchScreenState extends State<SearchScreen> {
         : identity.name;
     return _ResultTile(
       name: name,
+      colorId: _colorIdOf(hit.chatId, identity.type),
       imageUrl: identity.avatar,
       subtitle: hit.text?.trim(),
       onTap: () => _openChat(
@@ -686,6 +701,7 @@ class _ResultTile extends StatelessWidget {
   final VoidCallback onTap;
   final int? contactId;
   final Widget? trailing;
+  final int? colorId;
 
   const _ResultTile({
     super.key,
@@ -695,6 +711,7 @@ class _ResultTile extends StatelessWidget {
     this.subtitle,
     this.contactId,
     this.trailing,
+    this.colorId,
   });
 
   @override
@@ -707,7 +724,12 @@ class _ResultTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         child: Row(
           children: [
-            KometAvatar(name: name, size: 48, imageUrl: imageUrl),
+            KometAvatar(
+              name: name,
+              colorId: colorId,
+              size: 48,
+              imageUrl: imageUrl,
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

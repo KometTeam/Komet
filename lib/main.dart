@@ -98,6 +98,7 @@ import 'core/links/deep_link_service.dart';
 import 'frontend/screens/calls/call_screen.dart';
 import 'frontend/screens/lock/app_lock_layer.dart';
 import 'core/push/fkm_controller.dart';
+import 'core/push/notification_nudge.dart';
 import 'core/push/launcher_badge.dart';
 import 'core/push/notification_bridge.dart';
 import 'core/share/share_intent_bridge.dart';
@@ -254,6 +255,7 @@ void main(List<String> args) async {
   attachInfoCacheApi(api);
   chats.attachGlobalPushHandlers(api);
   unawaited(FkmController.instance.init(api));
+  unawaited(NotificationNudge.instance.load());
   FoldersModule.attachGlobalPushHandlers(api);
   TranscriptionPushHandler.attach(api);
   commentsModule.attachPushHandlers(api);

@@ -13,12 +13,26 @@ import '../../l10n/app_localizations.dart';
 import 'custom_notification.dart';
 import 'selection_toolbar.dart';
 
-void _collectParagraphs(RenderObject ro, List<RenderParagraph> out) {
+const double mouseTextSelectionSlop = 3;
+
+void _collectParagraphs(
+  RenderObject ro,
+  List<({RenderParagraph paragraph, bool marked})> out, {
+  bool marked = false,
+}) {
+  final inside = marked || ro is RenderSelectableTextHitArea;
   if (ro is RenderParagraph) {
-    out.add(ro);
+    out.add((paragraph: ro, marked: inside));
     return;
   }
-  ro.visitChildren((child) => _collectParagraphs(child, out));
+  ro.visitChildren((child) => _collectParagraphs(child, out, marked: inside));
+}
+
+List<RenderParagraph> _selectableParagraphs(RenderObject root) {
+  final found = <({RenderParagraph paragraph, bool marked})>[];
+  _collectParagraphs(root, found);
+  final marked = found.where((p) => p.marked);
+  return [for (final p in marked.isEmpty ? found : marked) p.paragraph];
 }
 
 bool _isSpace(int c) =>
@@ -48,6 +62,24 @@ class SelectableTextHitArea extends SingleChildRenderObjectWidget {
 
 class RenderSelectableTextHitArea extends RenderProxyBox {
   RenderSelectableTextHitArea();
+}
+
+class SelectableTextMark extends StatelessWidget {
+  const SelectableTextMark({
+    super.key,
+    required this.child,
+    this.textCursor = true,
+  });
+
+  final Widget child;
+  final bool textCursor;
+
+  @override
+  Widget build(BuildContext context) => SelectableTextHitArea(
+    child: textCursor
+        ? MouseRegion(cursor: SystemMouseCursors.text, child: child)
+        : child,
+  );
 }
 
 class _ParaSlice {
@@ -151,8 +183,9 @@ class _SelectableMessageTextState extends State<SelectableMessageText>
       return cached;
     }
     final root = _textKey.currentContext?.findRenderObject();
-    final paragraphs = <RenderParagraph>[];
-    if (root != null) _collectParagraphs(root, paragraphs);
+    final paragraphs = root == null
+        ? const <RenderParagraph>[]
+        : _selectableParagraphs(root);
 
     final slices = <_ParaSlice>[];
     var offset = 0;

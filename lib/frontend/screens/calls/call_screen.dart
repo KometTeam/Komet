@@ -41,6 +41,7 @@ import 'komet_hub.dart';
 import 'remote_screen_view.dart';
 import '../../../core/config/app_fonts.dart';
 import '../../../core/utils/seed_scheme.dart';
+import '../../widgets/avatar_palette.dart';
 
 class CallScreen extends StatefulWidget {
   final String name;
@@ -1149,19 +1150,11 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
   }
 
   Widget _avatarFallback(double size, ColorScheme cs, String name) {
-    final letter = (name.isEmpty ? '?' : name[0]).toUpperCase();
-    return Container(
-      color: cs.primaryContainer,
-      alignment: Alignment.center,
-      child: Text(
-        letter,
-        style: TextStyle(
-          color: cs.onPrimaryContainer,
-          fontSize: size * 0.38,
-          fontWeight: FontWeight.w600,
-          fontFamily: displayFontOf(context),
-        ),
-      ),
+    return LetterAvatarFill(
+      name: name,
+      colorId: _session?.peerUserId,
+      fontSize: size * 0.38,
+      fontFamily: displayFontOf(context),
     );
   }
 

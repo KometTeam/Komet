@@ -103,6 +103,7 @@ class MentionSuggestionTile extends StatelessWidget {
         child: Row(
           children: [
             KometAvatar(
+              colorId: candidate.id,
               name: candidate.name,
               imageUrl: candidate.avatarUrl,
               size: 36,

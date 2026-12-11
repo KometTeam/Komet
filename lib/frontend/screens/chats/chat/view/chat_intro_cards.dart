@@ -38,6 +38,7 @@ class _BotIntroCardState extends State<BotIntroCard> {
         return _IntroCard(
           children: [
             KometAvatar(
+              colorId: widget.botId,
               name: widget.name,
               imageUrl: widget.avatarUrl,
               size: 72,

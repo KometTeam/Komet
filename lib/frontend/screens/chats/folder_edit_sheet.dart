@@ -469,6 +469,7 @@ class _FolderEditSheetState extends State<_FolderEditSheet> {
               _buildRow(
                 cs,
                 leading: KometAvatar(
+                  colorId: chat.type == 'DIALOG' ? _peerId(chat) : chat.id,
                   name: _chatTitle(chat),
                   size: 40,
                   imageUrl: _chatAvatar(chat),

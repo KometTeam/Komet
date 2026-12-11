@@ -7,6 +7,7 @@ import 'package:komet/frontend/widgets/attachment/bubbles/photo_bubble.dart';
 import 'package:komet/frontend/widgets/message_bubble.dart';
 import 'package:komet/l10n/app_localizations.dart';
 import 'package:komet/models/attachment.dart';
+import 'package:komet/frontend/widgets/avatar_palette.dart';
 
 const int _me = 1;
 const int _peer = 7;
@@ -366,7 +367,7 @@ void main() {
     await _pumpColumn(tester, stream, chatType: 'CHAT');
 
     expect(find.text('Пётр Синицын'), findsNWidgets(2));
-    expect(find.byType(CircleAvatar), findsNWidgets(2));
+    expect(find.byType(LetterAvatar), findsNWidgets(2));
     expect(
       _bubbleRect(tester, 1, 'second').top -
           _bubbleRect(tester, 0, 'first').bottom,
@@ -382,11 +383,11 @@ void main() {
 
     await _pumpColumn(tester, stream, chatType: 'CHAT');
     expect(find.text('Пётр Синицын'), findsOneWidget);
-    expect(find.byType(CircleAvatar), findsOneWidget);
+    expect(find.byType(LetterAvatar), findsOneWidget);
 
     await _pumpColumn(tester, stream, chatType: 'CHAT', separatorsBefore: {1});
     expect(find.text('Пётр Синицын'), findsNWidgets(2));
-    expect(find.byType(CircleAvatar), findsNWidgets(2));
+    expect(find.byType(LetterAvatar), findsNWidgets(2));
   });
 
   testWidgets('a reply above a photo stays inside the photo width', (

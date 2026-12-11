@@ -8,6 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../models/attachment.dart';
 import 'bubble_context.dart';
 import '../../official_name.dart';
+import '../../avatar_palette.dart';
 
 String _forwardedSourceName(
   ForwardedMessageAttachment forwarded,
@@ -50,13 +51,13 @@ class ForwardedHeader extends StatelessWidget {
         backgroundColor: ctx.cs.primaryContainer,
       );
     } else {
-      avatar = CircleAvatar(
-        radius: 10,
-        backgroundColor: ctx.cs.primaryContainer,
-        child: Text(
-          displaySender.isNotEmpty ? displaySender[0].toUpperCase() : '?',
-          style: TextStyle(fontSize: 9, color: ctx.cs.onPrimaryContainer),
-        ),
+      avatar = LetterAvatar(
+        name: displaySender,
+        size: 20,
+        colorId: forwarded.originalSenderId != 0
+            ? forwarded.originalSenderId
+            : forwarded.originalChatId,
+        fontSize: 10,
       );
     }
     return Padding(padding: const EdgeInsets.only(right: 6), child: avatar);

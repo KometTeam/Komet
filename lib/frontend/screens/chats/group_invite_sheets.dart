@@ -305,7 +305,12 @@ class _AddMembersCardState extends State<_AddMembersCard> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            KometAvatar(name: c.name, imageUrl: c.avatarUrl, size: 42),
+            KometAvatar(
+              name: c.name,
+              colorId: c.id,
+              imageUrl: c.avatarUrl,
+              size: 42,
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Text(

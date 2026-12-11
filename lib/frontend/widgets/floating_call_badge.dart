@@ -22,6 +22,7 @@ import 'glossy_pill.dart';
 import 'lottie_slash_icon.dart';
 import 'small_spinner.dart';
 import 'thumbnail_provider.dart';
+import 'avatar_palette.dart';
 
 class FloatingCallBadgeLayer extends StatelessWidget {
   const FloatingCallBadgeLayer({super.key});
@@ -528,21 +529,11 @@ class _CallBadgeState extends State<_CallBadge>
   }
 
   Widget _avatarFallback(ColorScheme cs) {
-    final name = widget.call.name;
-    final letter = (name.isEmpty ? '?' : name[0]).toUpperCase();
-    return ColoredBox(
-      color: cs.primaryContainer,
-      child: Center(
-        child: Text(
-          letter,
-          style: TextStyle(
-            color: cs.onPrimaryContainer,
-            fontSize: _avatarSize * 0.38,
-            fontWeight: FontWeight.w600,
-            fontFamily: displayFontOf(context),
-          ),
-        ),
-      ),
+    return LetterAvatarFill(
+      name: widget.call.name,
+      colorId: widget.call.session.peerUserId,
+      fontSize: _avatarSize * 0.38,
+      fontFamily: displayFontOf(context),
     );
   }
 

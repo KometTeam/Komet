@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../utils/logger.dart';
+import 'mp4_edit_list.dart';
 
 // #***! разрешения на камеру и микрофон
 class VideoNoteAccess {
@@ -92,7 +93,18 @@ class NativeVideoNoteRecorder {
 
   Future<String?> stop() async {
     if (!isAvailable) return null;
-    return _channel.invokeMethod<String>('stop');
+    final path = await _channel.invokeMethod<String>('stop');
+    if (path != null && Platform.isAndroid) await _dropEditLists(path);
+    return path;
+  }
+
+  Future<void> _dropEditLists(String path) async {
+    try {
+      final report = await Mp4EditList.strip(path);
+      logger.i('Кружок записан: ${report ?? 'moov не найден'}');
+    } catch (e) {
+      logger.w('Кружок: не удалось убрать edit list: $e');
+    }
   }
 
   Future<void> dispose() async {

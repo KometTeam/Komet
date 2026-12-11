@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -7,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/poll.dart';
 import 'custom_notification.dart';
 import 'poll_voters_sheet.dart';
+import 'selectable_message_text.dart';
 import 'small_spinner.dart';
 import '../../core/config/app_shape.dart';
 
@@ -22,6 +24,7 @@ class PollView extends StatefulWidget {
   final Color textColor;
   final Color dimColor;
   final Color accentColor;
+  final bool selectableText;
 
   const PollView({
     super.key,
@@ -36,6 +39,7 @@ class PollView extends StatefulWidget {
     this.attachmentSettings = 0,
     this.snapshot,
     this.onEnd,
+    this.selectableText = false,
   });
 
   @override
@@ -48,6 +52,8 @@ class _PollViewState extends State<PollView>
   bool _voting = false;
   bool _justVoted = false;
   bool _resultsShown = false;
+  Offset? _mousePressOrigin;
+  bool _mouseDragged = false;
 
   late final AnimationController _reveal;
   late final CurvedAnimation _morph;
@@ -121,6 +127,38 @@ class _PollViewState extends State<PollView>
     }
   }
 
+  Widget _text(Widget text, {bool textCursor = true}) => widget.selectableText
+      ? SelectableTextMark(textCursor: textCursor, child: text)
+      : text;
+
+  void _onChoicePointerDown(PointerDownEvent event) {
+    final mouse =
+        event.kind == PointerDeviceKind.mouse ||
+        event.kind == PointerDeviceKind.trackpad;
+    _mousePressOrigin = mouse ? event.position : null;
+    _mouseDragged = false;
+  }
+
+  void _onChoicePointerMove(PointerMoveEvent event) {
+    final origin = _mousePressOrigin;
+    if (origin == null || _mouseDragged) return;
+    _mouseDragged = (event.position - origin).distance > mouseTextSelectionSlop;
+  }
+
+  void _onChoiceTap(PollAnswer answer, bool multiple) {
+    if (_mouseDragged) {
+      _mouseDragged = false;
+      return;
+    }
+    if (multiple) {
+      setState(() {
+        if (!_selected.remove(answer.answerId)) _selected.add(answer.answerId);
+      });
+    } else {
+      _vote([answer.answerId]);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -159,12 +197,14 @@ class _PollViewState extends State<PollView>
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            title,
-            style: TextStyle(
-              color: widget.textColor,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
+          _text(
+            Text(
+              title,
+              style: TextStyle(
+                color: widget.textColor,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: 2),
@@ -217,44 +257,39 @@ class _PollViewState extends State<PollView>
     final selected = _selected.contains(answer.answerId);
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: _voting
-            ? null
-            : () {
-                if (multiple) {
-                  setState(() {
-                    selected
-                        ? _selected.remove(answer.answerId)
-                        : _selected.add(answer.answerId);
-                  });
-                } else {
-                  _vote([answer.answerId]);
-                }
-              },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-          child: Row(
-            children: [
-              Icon(
-                multiple
-                    ? (selected
-                          ? Symbols.check_box
-                          : Symbols.check_box_outline_blank)
-                    : Symbols.radio_button_unchecked,
-                size: 20,
-                color: selected ? widget.accentColor : widget.dimColor,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  answer.text,
-                  style: TextStyle(color: widget.textColor, fontSize: 14),
+      child: Listener(
+        onPointerDown: _onChoicePointerDown,
+        onPointerMove: _onChoicePointerMove,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: _voting ? null : () => _onChoiceTap(answer, multiple),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            child: Row(
+              children: [
+                Icon(
+                  multiple
+                      ? (selected
+                            ? Symbols.check_box
+                            : Symbols.check_box_outline_blank)
+                      : Symbols.radio_button_unchecked,
+                  size: 20,
+                  color: selected ? widget.accentColor : widget.dimColor,
                 ),
-              ),
-              if (_voting && !multiple)
-                SmallSpinner(size: 14, color: widget.dimColor),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _text(
+                    Text(
+                      answer.text,
+                      style: TextStyle(color: widget.textColor, fontSize: 14),
+                    ),
+                    textCursor: false,
+                  ),
+                ),
+                if (_voting && !multiple)
+                  SmallSpinner(size: 14, color: widget.dimColor),
+              ],
+            ),
           ),
         ),
       ),
@@ -369,9 +404,11 @@ class _PollViewState extends State<PollView>
                 ),
               ),
               Expanded(
-                child: Text(
-                  answer.text,
-                  style: TextStyle(color: widget.textColor, fontSize: 14),
+                child: _text(
+                  Text(
+                    answer.text,
+                    style: TextStyle(color: widget.textColor, fontSize: 14),
+                  ),
                 ),
               ),
               ClipRect(

@@ -13,6 +13,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../models/attachment.dart';
 import '../../../../models/upload_bytes.dart';
 import '../../formatted_message_text.dart';
+import '../../selectable_message_text.dart';
 import '../../sending_clock_icon.dart';
 import '../../photo_viewer.dart';
 import 'meta_marks.dart';
@@ -105,6 +106,7 @@ class BubbleContext {
   final bool metaInFooter;
   final bool likelyForwarded;
   final Widget Function(Widget)? selectable;
+  final Widget Function(Widget)? selectionScope;
   final double maxMediaWidth;
   final double mediaMaxHeight;
 
@@ -137,6 +139,7 @@ class BubbleContext {
     this.metaInFooter = false,
     this.likelyForwarded = false,
     this.selectable,
+    this.selectionScope,
     this.maxMediaWidth = 560,
     double? mediaMaxHeight,
   }) : mediaMaxHeight = mediaMaxHeight ?? maxMediaWidth,
@@ -177,7 +180,26 @@ class BubbleContext {
 
   int get sourceChatId => presentation?.sourceChatId ?? message.chatId;
 
-  BubbleContext withPresentation(BubblePresentation value) => BubbleContext(
+  BubbleContext withPresentation(BubblePresentation value) => _copy(
+    presentation: value,
+    selectable: selectable,
+    selectionScope: selectionScope,
+  );
+
+  BubbleContext insideSelectionScope() => _copy(
+    presentation: presentation,
+    selectable: selectable == null ? null : _markSelectable,
+    selectionScope: null,
+  );
+
+  static Widget _markSelectable(Widget child) =>
+      SelectableTextMark(child: child);
+
+  BubbleContext _copy({
+    required BubblePresentation? presentation,
+    required Widget Function(Widget)? selectable,
+    required Widget Function(Widget)? selectionScope,
+  }) => BubbleContext(
     context: context,
     cs: cs,
     text: text,
@@ -202,10 +224,11 @@ class BubbleContext {
     onForwardedSourceTap: onForwardedSourceTap,
     reactionInfo: reactionInfo,
     views: views,
-    presentation: value,
+    presentation: presentation,
     metaInFooter: metaInFooter,
     likelyForwarded: likelyForwarded,
     selectable: selectable,
+    selectionScope: selectionScope,
     maxMediaWidth: maxMediaWidth,
     mediaMaxHeight: mediaMaxHeight,
   );

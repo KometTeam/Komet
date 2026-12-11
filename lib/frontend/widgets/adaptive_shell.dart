@@ -8,11 +8,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../backend/modules/chats.dart';
 import '../../core/config/build_profile.dart';
 import '../../core/config/launch_flags.dart';
+import '../../core/push/fkm_controller.dart';
 import '../../core/utils/update_checker.dart';
 import '../../l10n/app_localizations.dart';
 import '../screens/chats/chat_list_screen.dart';
 import '../screens/chats/chat_screen.dart';
 import 'auth_limits_sheet.dart';
+import 'notification_prompts.dart';
 import 'update_dialog.dart';
 
 class AdaptiveShell extends StatefulWidget {
@@ -53,19 +55,38 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
   double _listWidth = _defaultListWidth;
   DesktopChatSelection? _selected;
   StreamSubscription<int>? _departedChatsSub;
+  late final AppLifecycleListener _lifecycle;
+  bool _startupPromptsDone = false;
 
   @override
   void initState() {
     super.initState();
     _loadListWidth();
     _departedChatsSub = chats.departedChats.listen(_onChatDeparted);
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
+    FkmController.instance.dismissed.addListener(_onFkmDismissed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _runStartupPrompts());
   }
 
   @override
   void dispose() {
     _departedChatsSub?.cancel();
+    _lifecycle.dispose();
+    FkmController.instance.dismissed.removeListener(_onFkmDismissed);
     super.dispose();
+  }
+
+  Future<void> _onResume() async {
+    if (!_startupPromptsDone) return;
+    await FkmController.instance.refreshDismissed();
+    if (mounted) await NotificationPrompts.maybeShow(context);
+  }
+
+  void _onFkmDismissed() {
+    if (!_startupPromptsDone || !FkmController.instance.dismissed.value) return;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != AppLifecycleState.resumed) return;
+    unawaited(NotificationPrompts.maybeShow(context));
   }
 
   void _onChatDeparted(int chatId) {
@@ -77,6 +98,9 @@ class _AdaptiveShellState extends State<AdaptiveShell> {
     await showPendingAuthLimits(context);
     if (!mounted) return;
     await _maybeCheckUpdate();
+    if (!mounted) return;
+    _startupPromptsDone = true;
+    await NotificationPrompts.maybeShow(context);
   }
 
   Future<void> _maybeCheckUpdate() async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komet/backend/modules/messages.dart';
 import 'package:komet/core/utils/text_format.dart';
+import 'package:komet/frontend/widgets/avatar_palette.dart';
 import 'package:komet/frontend/widgets/attachment/bubbles/bubble_context.dart';
 import 'package:komet/frontend/widgets/attachment/bubbles/call_bubble.dart';
 import 'package:komet/frontend/widgets/attachment/bubbles/contact_bubble.dart';
@@ -586,7 +587,9 @@ void main() {
 
     Finder headerAvatar() => find.descendant(
       of: find.byType(ForwardedHeader),
-      matching: find.byType(CircleAvatar),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is CircleAvatar || widget is LetterAvatar,
+      ),
     );
 
     CachedMessage channelForward({String? access}) => CachedMessage(

@@ -243,6 +243,7 @@ class _SuggestedChannelCard extends StatelessWidget {
             child: Column(
               children: [
                 KometAvatar(
+                  colorId: channel.id,
                   name: channel.title,
                   imageUrl: channel.iconUrl,
                   size: 60,

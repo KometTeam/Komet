@@ -30,6 +30,7 @@ import 'sender_badge.dart';
 import 'text_entity_actions.dart';
 import 'photo_viewer.dart';
 import 'selectable_message_text.dart';
+import 'avatar_palette.dart';
 import '../../models/attachment.dart';
 import '../../models/animoji.dart';
 import '../../models/reaction_info.dart';
@@ -1387,15 +1388,11 @@ class MessageBubble extends StatelessWidget {
         backgroundColor: cs.primaryContainer,
       );
     } else {
-      avatar = CircleAvatar(
-        radius: _groupAvatarSize / 2,
-        backgroundColor: cs.primaryContainer,
-        child: Text(
-          displaySender != null && displaySender.isNotEmpty
-              ? displaySender[0].toUpperCase()
-              : '?',
-          style: TextStyle(fontSize: 9, color: cs.onPrimaryContainer),
-        ),
+      avatar = LetterAvatar(
+        name: displaySender ?? '',
+        size: _groupAvatarSize,
+        colorId: message.senderId,
+        fontSize: 12,
       );
     }
 
@@ -1560,6 +1557,7 @@ class MessageBubble extends StatelessWidget {
       reactionInfo: _resolveReactionInfo(),
       views: views,
       selectable: _wrapSelectable,
+      selectionScope: _selectionScope,
     );
 
     final reactionsInside = contentType != MessageType.text;
@@ -2218,11 +2216,21 @@ class MessageBubble extends StatelessWidget {
       if (isDialog) {
         final peerReacted = (c.count - (isYours ? 1 : 0)) >= 1;
         avatar = peerReacted
-            ? _reactionAvatar(cs, peerAvatarUrl, peerName)
+            ? _reactionAvatar(
+                cs,
+                peerAvatarUrl,
+                peerName,
+                AvatarPalette.chatColorId(
+                  chatId: chatId ?? 0,
+                  chatType: chatType,
+                  myId: myId,
+                ),
+              )
             : _reactionAvatar(
                 cs,
                 ContactCache.getAvatar(myId),
                 ContactCache.get(myId),
+                myId,
               );
       }
 
@@ -2283,7 +2291,12 @@ class MessageBubble extends StatelessWidget {
   Animoji? _resolveReactionAnimoji(String emoji) =>
       reactionAnimojiResolver?.call(emoji) ?? animojiModule.findByEmoji(emoji);
 
-  Widget _reactionAvatar(ColorScheme cs, String? url, String? name) {
+  Widget _reactionAvatar(
+    ColorScheme cs,
+    String? url,
+    String? name,
+    int colorId,
+  ) {
     const double diameter = 17;
     if (url != null && url.isNotEmpty) {
       return CircleAvatar(
@@ -2292,16 +2305,11 @@ class MessageBubble extends StatelessWidget {
         backgroundImage: networkThumbnailProvider(url, 64),
       );
     }
-    final letter = (name != null && name.isNotEmpty)
-        ? name[0].toUpperCase()
-        : '?';
-    return CircleAvatar(
-      radius: diameter / 2,
-      backgroundColor: cs.primaryContainer,
-      child: Text(
-        letter,
-        style: TextStyle(fontSize: 9, color: cs.onPrimaryContainer),
-      ),
+    return LetterAvatar(
+      name: name ?? '',
+      size: diameter,
+      colorId: colorId,
+      fontSize: 9,
     );
   }
 
@@ -2312,48 +2320,20 @@ class MessageBubble extends StatelessWidget {
     onUserTap: onAvatarTap,
   );
 
-  Widget _wrapSelectable(Widget textWidget) {
+  Widget _wrapSelectable(Widget textWidget) =>
+      _selectionScope(SelectableTextMark(child: textWidget));
+
+  Widget _selectionScope(Widget child) {
     final listenable = textSelection;
-    if (listenable == null || message.selectableText == null) {
-      return textWidget;
-    }
-    final selectable = SelectableTextHitArea(
-      child: MouseRegion(
-        cursor: SystemMouseCursors.text,
-        child: textWidget,
-      ),
-    );
-    return ValueListenableBuilder<
-      ({
-        String id,
-        Offset pos,
-        MessageTextSelectionGranularity granularity,
-        bool showHandles,
-        bool suppressed,
-      })?
-    >(
-      valueListenable: listenable,
-      builder: (context, req, child) {
-        if (req == null || req.id != message.id) return child!;
-        return SelectableMessageText(
-          key: ValueKey((
-            req.id,
-            req.pos,
-            req.granularity,
-            req.showHandles,
-          )),
-          initialGlobalPosition: req.pos,
-          granularity: req.granularity,
-          showHandles: req.showHandles,
-          suppressed: req.suppressed,
-          shouldExitAt: textSelectionExitTest,
-          controller: textSelectionController,
-          dragPosition: textSelectionDrag,
-          onExit: () => onExitTextSelection?.call(message.id),
-          child: child!,
-        );
-      },
-      child: selectable,
+    if (listenable == null || !message.hasSelectableContent) return child;
+    return _MessageSelectionScope(
+      messageId: message.id,
+      request: listenable,
+      drag: textSelectionDrag,
+      controller: textSelectionController,
+      shouldExitAt: textSelectionExitTest,
+      onExit: onExitTextSelection,
+      child: child,
     );
   }
 
@@ -2872,6 +2852,64 @@ class MessageBubble extends StatelessWidget {
       audioId: audio?.audioId,
       preloadedText: cachedTranscription?.text,
       uploadProgress: ctx.uploadProgress,
+    );
+  }
+}
+
+typedef _SelectionRequest = ({
+  String id,
+  Offset pos,
+  MessageTextSelectionGranularity granularity,
+  bool showHandles,
+  bool suppressed,
+});
+
+class _MessageSelectionScope extends StatefulWidget {
+  const _MessageSelectionScope({
+    required this.messageId,
+    required this.request,
+    required this.drag,
+    required this.controller,
+    required this.shouldExitAt,
+    required this.onExit,
+    required this.child,
+  });
+
+  final String messageId;
+  final ValueListenable<_SelectionRequest?> request;
+  final ValueListenable<Offset?>? drag;
+  final MessageTextSelectionController? controller;
+  final bool Function(Offset globalPosition)? shouldExitAt;
+  final void Function(String messageId)? onExit;
+  final Widget child;
+
+  @override
+  State<_MessageSelectionScope> createState() => _MessageSelectionScopeState();
+}
+
+class _MessageSelectionScopeState extends State<_MessageSelectionScope> {
+  final GlobalKey _contentKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<_SelectionRequest?>(
+      valueListenable: widget.request,
+      builder: (context, req, content) {
+        if (req == null || req.id != widget.messageId) return content!;
+        return SelectableMessageText(
+          key: ValueKey((req.id, req.pos, req.granularity, req.showHandles)),
+          initialGlobalPosition: req.pos,
+          granularity: req.granularity,
+          showHandles: req.showHandles,
+          suppressed: req.suppressed,
+          shouldExitAt: widget.shouldExitAt,
+          controller: widget.controller,
+          dragPosition: widget.drag,
+          onExit: () => widget.onExit?.call(widget.messageId),
+          child: content!,
+        );
+      },
+      child: KeyedSubtree(key: _contentKey, child: widget.child),
     );
   }
 }

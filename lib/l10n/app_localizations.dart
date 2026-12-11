@@ -1613,7 +1613,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationsBackgroundLabel.
   ///
   /// In en, this message translates to:
-  /// **'Run in background'**
+  /// **'Notifications'**
   String get notificationsBackgroundLabel;
 
   /// No description provided for @notificationsBackgroundSubtitle.
@@ -1621,6 +1621,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stay connected when the internet is unreliable'**
   String get notificationsBackgroundSubtitle;
+
+  /// No description provided for @notificationNudgeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on notifications?'**
+  String get notificationNudgeTitle;
+
+  /// No description provided for @notificationNudgeEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get notificationNudgeEnable;
+
+  /// No description provided for @notificationNudgeNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t show again'**
+  String get notificationNudgeNever;
+
+  /// No description provided for @fkmDismissedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You swiped away the notification service'**
+  String get fkmDismissedTitle;
+
+  /// No description provided for @fkmDismissedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it in the shade so notifications keep working'**
+  String get fkmDismissedBody;
+
+  /// No description provided for @fkmDismissedDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off notifications'**
+  String get fkmDismissedDisable;
+
+  /// No description provided for @fkmDismissedRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the service back'**
+  String get fkmDismissedRestore;
 
   /// No description provided for @notificationsBatteryLabel.
   ///

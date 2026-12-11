@@ -3,12 +3,14 @@ import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, kIsWeb, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../../../core/push/notification_nudge.dart';
 import '../../../core/cache/self_presence.dart';
 import '../../../core/config/build_profile.dart';
 import '../../../core/config/app_colors.dart';
@@ -72,6 +74,7 @@ import '../../widgets/media_playback_pill.dart';
 import '../../../core/config/app_fonts.dart';
 import '../../../core/config/app_shape.dart';
 import 'chat_settings_screen.dart';
+import '../../widgets/avatar_palette.dart';
 
 class SettingsTab extends StatefulWidget {
   const SettingsTab({super.key, this.bottomPadding = 120});
@@ -739,6 +742,9 @@ class _SettingsTabState extends State<SettingsTab>
                         _SettingsItem(
                           icon: Symbols.notifications_active,
                           label: l10n.notificationsTitle,
+                          trailing: _AttentionDot(
+                            visible: NotificationNudge.instance.showsDot,
+                          ),
                           spotlightId: SpotlightIds.settingsNotifications,
                           onTap: () {
                             Navigator.push(
@@ -1324,21 +1330,18 @@ class _SettingsTabState extends State<SettingsTab>
             width: 2.5,
           ),
         ),
-        child: KometAvatar(name: name, size: 88, fontSize: 32),
+        child: KometAvatar(
+          name: name,
+          colorId: _profile?.id,
+          size: 88,
+          fontSize: 32,
+        ),
       );
     }
-    final letterFallback = ColoredBox(
-      color: cs.primaryContainer,
-      child: Center(
-        child: Text(
-          name.isNotEmpty ? name[0].toUpperCase() : '?',
-          style: TextStyle(
-            color: cs.onPrimaryContainer,
-            fontSize: 32,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
+    final letterFallback = LetterAvatarFill(
+      name: name,
+      colorId: _profile?.id,
+      fontSize: 32,
     );
     final isMain = photos[index].id == _profile?.photoId;
     final rawUrl = _profile?.baseRawUrl;
@@ -1582,6 +1585,7 @@ class _SettingsTabState extends State<SettingsTab>
           icon: item.icon,
           leading: item.leading,
           label: item.label,
+          trailing: item.trailing,
           tintColor: item.tintColor,
           onTap: item.onTap,
           isLast: index == items.length - 1,
@@ -1602,6 +1606,7 @@ class _SettingsItem {
   final IconData? icon;
   final Widget? leading;
   final String label;
+  final Widget? trailing;
   final VoidCallback? onTap;
   final Color? tintColor;
   final String? spotlightId;
@@ -1610,8 +1615,35 @@ class _SettingsItem {
     this.icon,
     this.leading,
     required this.label,
+    this.trailing,
     this.onTap,
     this.tintColor,
     this.spotlightId,
   });
+}
+
+class _AttentionDot extends StatelessWidget {
+  const _AttentionDot({required this.visible});
+
+  static const double _size = 10;
+
+  final ValueListenable<bool> visible;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.error;
+    return ValueListenableBuilder<bool>(
+      valueListenable: visible,
+      builder: (context, shown, _) => AnimatedScale(
+        scale: shown ? 1 : 0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutBack,
+        child: Container(
+          width: _size,
+          height: _size,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+      ),
+    );
+  }
 }

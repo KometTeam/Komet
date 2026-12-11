@@ -807,11 +807,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'When the network is restricted';
 
   @override
-  String get notificationsBackgroundLabel => 'Run in background';
+  String get notificationsBackgroundLabel => 'Notifications';
 
   @override
   String get notificationsBackgroundSubtitle =>
       'Stay connected when the internet is unreliable';
+
+  @override
+  String get notificationNudgeTitle => 'Turn on notifications?';
+
+  @override
+  String get notificationNudgeEnable => 'Turn on';
+
+  @override
+  String get notificationNudgeNever => 'Don’t show again';
+
+  @override
+  String get fkmDismissedTitle => 'You swiped away the notification service';
+
+  @override
+  String get fkmDismissedBody =>
+      'Leave it in the shade so notifications keep working';
+
+  @override
+  String get fkmDismissedDisable => 'Turn off notifications';
+
+  @override
+  String get fkmDismissedRestore => 'Bring the service back';
 
   @override
   String get notificationsBatteryLabel => 'Battery saving';

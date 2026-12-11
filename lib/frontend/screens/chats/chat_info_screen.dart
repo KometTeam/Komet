@@ -71,6 +71,7 @@ import 'chat_admin/chat_admin_state.dart';
 import 'chat_admin/ownership_transfer.dart';
 import '../../widgets/official_name.dart';
 import '../../widgets/verified_mark.dart';
+import '../../widgets/avatar_palette.dart';
 
 enum ChatInfoTab { media }
 
@@ -411,6 +412,8 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
 
   int? get _dialogPeerId =>
       widget.chatType == 'DIALOG' ? _otherId ?? widget.dialogPeerId : null;
+
+  int get _avatarColorId => _dialogPeerId ?? widget.chatId;
 
   // #***! человека открыли не видя (упоминание, отправитель) — имя и аву
   // берём из карточки с сервера, заглушка только если её так и не дали
@@ -1009,14 +1012,10 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
       fadeInDuration: fadeIn
           ? const Duration(milliseconds: 150)
           : Duration.zero,
-      errorWidget: (_, _, _) => ColoredBox(
-        color: cs.surfaceContainerHigh,
-        child: Center(
-          child: Text(
-            _chatName.isNotEmpty ? _chatName[0].toUpperCase() : '?',
-            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 32),
-          ),
-        ),
+      errorWidget: (_, _, _) => LetterAvatarFill(
+        name: _chatName,
+        colorId: _avatarColorId,
+        fontSize: 36,
       ),
     );
   }
@@ -1042,6 +1041,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
     if (url.isEmpty) {
       return KometAvatar(
         name: _chatName,
+        colorId: _avatarColorId,
         size: _headerAvatarSize,
         fontSize: 36,
         fadeIn: false,
@@ -2549,6 +2549,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
                 story: story,
                 radius: avatarRadius,
                 name: name,
+                colorId: member.id,
                 avatarUrl: avatar,
               ),
             const SizedBox(width: 14),
@@ -2610,24 +2611,20 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
     required StoryPreview? story,
     required double radius,
     required String name,
+    required int colorId,
     String? avatarUrl,
   }) {
-    final circle = (avatarUrl != null && avatarUrl.isNotEmpty)
+    final Widget circle = (avatarUrl != null && avatarUrl.isNotEmpty)
         ? CircleAvatar(
             radius: radius,
             backgroundImage: networkThumbnailProvider(avatarUrl, 144),
             backgroundColor: cs.primaryContainer,
           )
-        : CircleAvatar(
-            radius: radius,
-            backgroundColor: cs.primaryContainer,
-            child: Text(
-              name.isNotEmpty ? name[0].toUpperCase() : '?',
-              style: TextStyle(
-                color: cs.onPrimaryContainer,
-                fontSize: radius * 0.72,
-              ),
-            ),
+        : LetterAvatar(
+            name: name,
+            size: radius * 2,
+            colorId: colorId,
+            fontSize: radius * 0.72,
           );
     if (story == null) return circle;
     return Builder(

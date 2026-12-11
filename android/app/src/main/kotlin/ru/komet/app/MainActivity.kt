@@ -121,6 +121,7 @@ class MainActivity : AudioServiceFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        LabeledProcessTextPlugin.install(flutterEngine)
         FileOpener.attach(flutterEngine.dartExecutor.binaryMessenger, this)
         TonePicker.attach(flutterEngine.dartExecutor.binaryMessenger, this)
 

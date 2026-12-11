@@ -171,7 +171,12 @@ class _JoinRequestsScreenState extends State<JoinRequestsScreen>
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            KometAvatar(name: name, size: 44, imageUrl: m.avatarUrl),
+            KometAvatar(
+              name: name,
+              colorId: m.id,
+              size: 44,
+              imageUrl: m.avatarUrl,
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Text(

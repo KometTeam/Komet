@@ -811,11 +811,32 @@ class AppLocalizationsRu extends AppLocalizations {
       'Настройки при ограничениях сети';
 
   @override
-  String get notificationsBackgroundLabel => 'Работа в фоне';
+  String get notificationsBackgroundLabel => 'Уведомления';
 
   @override
   String get notificationsBackgroundSubtitle =>
       'Оставайтесь на связи при перебоях интернета';
+
+  @override
+  String get notificationNudgeTitle => 'Включите уведомления?';
+
+  @override
+  String get notificationNudgeEnable => 'Включить';
+
+  @override
+  String get notificationNudgeNever => 'Не показывать больше';
+
+  @override
+  String get fkmDismissedTitle => 'Вы смахнули сервис уведомлений';
+
+  @override
+  String get fkmDismissedBody => 'Не трогайте его для корректной работы';
+
+  @override
+  String get fkmDismissedDisable => 'Выключить уведомления';
+
+  @override
+  String get fkmDismissedRestore => 'Вернуть сервис';
 
   @override
   String get notificationsBatteryLabel => 'Энергосбережение';

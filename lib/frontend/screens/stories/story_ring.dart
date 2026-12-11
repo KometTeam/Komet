@@ -137,6 +137,7 @@ class _StoryRingState extends State<StoryRing> {
                       total: widget.preview.totalCount,
                       read: widget.preview.readCount,
                       child: KometAvatar(
+                        colorId: widget.preview.owner.ownerId,
                         name: name == '…' ? '?' : name,
                         size: diameter,
                         imageUrl: info?.avatarUrl,
@@ -240,6 +241,7 @@ class SegmentedRingPainter extends CustomPainter {
 class StorySelfTile extends StatefulWidget {
   final StoryPreview? preview;
   final StoryOwnerInfo? selfInfo;
+  final int? selfId;
   final void Function(Offset? center) onOpen;
   final VoidCallback onAdd;
   final double avatarRadius;
@@ -250,6 +252,7 @@ class StorySelfTile extends StatefulWidget {
     required this.onAdd,
     this.preview,
     this.selfInfo,
+    this.selfId,
     this.avatarRadius = 26,
   });
 
@@ -340,6 +343,7 @@ class _StorySelfTileState extends State<StorySelfTile> {
                         name: widget.selfInfo?.name.isNotEmpty == true
                             ? widget.selfInfo!.name
                             : '+',
+                        colorId: widget.selfId,
                         size: diameter,
                         imageUrl: widget.selfInfo?.avatarUrl,
                       ),
@@ -450,6 +454,7 @@ class FoldedStoryStack extends StatelessWidget {
                       ),
                     ),
                     child: KometAvatar(
+                      colorId: shown[i].owner.ownerId,
                       name: info?.name.isNotEmpty == true ? info!.name : '?',
                       size: avatarSize,
                       imageUrl: info?.avatarUrl,

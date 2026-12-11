@@ -371,10 +371,7 @@ class _AccountRow extends StatelessWidget {
                   name: fullName,
                   imageUrl: profile.baseUrl,
                   size: 36,
-                  backgroundColor: highlighted
-                      ? cs.primaryContainer
-                      : cs.surfaceContainerHighest,
-                  foregroundColor: cs.onSurface,
+                  colorId: profile.id,
                   fontSize: 16,
                 ),
               ),

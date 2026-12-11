@@ -1523,6 +1523,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
           child: Row(
             children: [
               KometAvatar(
+                colorId: reader.id,
                 name: reader.name,
                 imageUrl: reader.avatarUrl,
                 size: 30,

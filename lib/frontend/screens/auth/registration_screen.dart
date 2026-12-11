@@ -9,6 +9,7 @@ import '../../widgets/auth_limits_sheet.dart';
 import '../../widgets/custom_notification.dart';
 import '../../widgets/login_success_screen.dart';
 import '../../widgets/small_spinner.dart';
+import '../../widgets/avatar_palette.dart';
 
 class RegistrationScreen extends StatefulWidget {
   final String phoneNumber;
@@ -163,20 +164,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                           imageUrl: _selectedAvatarUrl!,
                           fit: BoxFit.cover,
                         )
-                      : Container(
-                          color: cs.primaryContainer,
-                          alignment: Alignment.center,
-                          child: Text(
-                            firstName.isNotEmpty
-                                ? firstName[0].toUpperCase()
-                                : '?',
-                            style: TextStyle(
-                              color: cs.onPrimaryContainer,
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
+                      : LetterAvatarFill(name: firstName, fontSize: 36),
                 ),
               ),
             ),

@@ -3254,7 +3254,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
     MessageTextSelectionGranularity granularity,
     bool showHandles,
   ) {
-    if (message.isControl || message.selectableText == null) return;
+    if (message.isControl || !message.hasSelectableContent) return;
     _textRangeAnchorId = message.id;
     _draggingMessageRange = false;
     _lastSelectionDragPosition = null;

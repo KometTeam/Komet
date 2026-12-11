@@ -1216,6 +1216,7 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         ),
                       ),
                       child: KometAvatar(
+                        colorId: preview.owner.ownerId,
                         name: info?.name.isNotEmpty == true ? info!.name : '?',
                         size: 34,
                         imageUrl: info?.avatarUrl,
@@ -1650,6 +1651,7 @@ class _OwnerCover extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 KometAvatar(
+                  colorId: preview.owner.ownerId,
                   name: info?.name.isNotEmpty == true ? info!.name : '?',
                   size: 92,
                   imageUrl: info?.avatarUrl,

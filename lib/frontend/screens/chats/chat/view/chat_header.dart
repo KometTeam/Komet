@@ -19,6 +19,7 @@ import 'package:komet/models/story.dart';
 import '../../../../../core/config/app_fonts.dart';
 import '../../../../widgets/local_avatar_builder.dart';
 import '../../../../widgets/verified_mark.dart';
+import '../../../../widgets/avatar_palette.dart';
 
 class ChatHeaderRow extends StatelessWidget {
   final bool glossy;
@@ -160,20 +161,12 @@ class ChatHeaderRow extends StatelessWidget {
                                     backgroundImage: photo,
                                   );
                                 }
-                                return CircleAvatar(
-                                  radius: d / 2,
-                                  backgroundColor: cs.primaryContainer,
-                                  child: Text(
-                                    name.isNotEmpty
-                                        ? name[0].toUpperCase()
-                                        : '?',
-                                    style: TextStyle(
-                                      color: cs.onPrimaryContainer,
-                                      fontSize: d * 0.36,
-                                      fontWeight: FontWeight.w600,
-                                      fontFamily: displayFontOf(context),
-                                    ),
-                                  ),
+                                return LetterAvatar(
+                                  name: name,
+                                  size: d,
+                                  colorId: _avatarColorId,
+                                  fontSize: d * 0.36,
+                                  fontFamily: displayFontOf(context),
                                 );
                               },
                             ),
@@ -343,16 +336,11 @@ class ChatHeaderRow extends StatelessWidget {
                                   backgroundImage: photo,
                                 );
                               }
-                              return CircleAvatar(
-                                radius: d / 2,
-                                backgroundColor: cs.primaryContainer,
-                                child: Text(
-                                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                                  style: TextStyle(
-                                    color: cs.onPrimaryContainer,
-                                    fontSize: d / 3,
-                                  ),
-                                ),
+                              return LetterAvatar(
+                                name: name,
+                                size: d,
+                                colorId: _avatarColorId,
+                                fontSize: d / 3,
                               );
                             },
                           ),
@@ -444,6 +432,8 @@ class ChatHeaderRow extends StatelessWidget {
   int get _peerId => chatType == 'DIALOG' && !_isSavedMessages && myId != 0
       ? chatId ^ myId
       : 0;
+
+  int get _avatarColorId => _peerId != 0 ? _peerId : chatId;
 
   ImageProvider? _photo(ImageProvider? local) {
     if (local != null) return thumbnailProvider(local, 144);

@@ -177,6 +177,7 @@ class _CallsTabState extends State<CallsTab>
                         size: 26,
                       )
                     : KometAvatar(
+                        colorId: call.peerId,
                         name: call.name,
                         imageUrl: call.avatarUrl,
                         size: 48,

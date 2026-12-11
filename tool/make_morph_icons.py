@@ -674,6 +674,8 @@ STOP_SCREEN_SHARE = 0xE0E3
 RECORD = 0xE837
 STOP_CIRCLE = 0xEF71
 VOLUME_DOWN = 0xE04D
+NOTIFICATIONS_OFF = 0xE7F6
+NOTIFICATIONS_ACTIVE = 0xE7F7
 
 POINTS = 56
 FPS = 60
@@ -1035,6 +1037,13 @@ SPECS = [
         from_cp=VOLUME_UP, to_cp=VOLUME_DOWN,
         fill=1.0,
         scale=[(0, 100), (10, 90), (DUR, 100)],
+    ),
+    dict(
+        name='ic_notifications_off_to_active',
+        from_cp=NOTIFICATIONS_OFF, to_cp=NOTIFICATIONS_ACTIVE,
+        fill=1.0,
+        rotation=[(0, 0), (8, -16), (14, 12), (19, -6), (DUR, 0)],
+        scale=[(0, 100), (8, 90), (DUR, 100)],
     ),
 ]
 

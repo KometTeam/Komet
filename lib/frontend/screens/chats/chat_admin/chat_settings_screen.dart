@@ -502,7 +502,12 @@ class _ChatSettingsScreenState extends State<ChatSettingsScreen> {
         dimension: 96,
         child: Stack(
           children: [
-            KometAvatar(name: _state.name, imageUrl: _state.imageUrl, size: 96),
+            KometAvatar(
+              name: _state.name,
+              colorId: _state.chatId,
+              imageUrl: _state.imageUrl,
+              size: 96,
+            ),
             if (_photoBusy)
               Positioned.fill(
                 child: DecoratedBox(

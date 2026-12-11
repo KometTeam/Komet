@@ -576,6 +576,14 @@ class CachedMessage {
           ?.whereType<FileAttachment>()
           .firstOrNull;
 
+  PollAttachment? get pollAttachment =>
+      (forwardedAttachment?.originalAttachments ?? attachments)
+          ?.whereType<PollAttachment>()
+          .firstOrNull;
+
+  bool get hasSelectableContent =>
+      selectableText != null || pollAttachment != null;
+
   String? get selectableText {
     final own = text;
     if (own != null && own.isNotEmpty) return own;
