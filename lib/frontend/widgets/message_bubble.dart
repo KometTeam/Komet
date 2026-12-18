@@ -20,6 +20,7 @@ import '../../core/utils/emoji_keyword_index.dart';
 import '../../core/utils/text_format.dart';
 import '../../core/utils/webview_support.dart';
 import '../../core/config/app_link_preview.dart';
+import '../../core/config/app_message_gradient.dart';
 import '../../l10n/app_localizations.dart';
 import 'custom_notification.dart';
 import 'hint_bubble.dart';
@@ -51,6 +52,7 @@ import 'attachment/bubbles/forwarded_bubble.dart';
 import 'lottie_image.dart';
 import 'message_animoji.dart';
 import 'bubble_geometry.dart';
+import 'message_gradient.dart';
 import 'text_with_meta.dart';
 import 'official_name.dart';
 import 'sending_clock_icon.dart';
@@ -1150,7 +1152,7 @@ class MessageBubble extends StatelessWidget {
 
   bool get _stretchesTextRow => message.replyInfo != null || _showsSenderName;
 
-  bool get _likelyForwarded =>
+  bool get likelyForwarded =>
       !message.isControl &&
       (_sentInOneBurstWith(prevMessage) || _sentInOneBurstWith(nextMessage));
 
@@ -1411,19 +1413,31 @@ class MessageBubble extends StatelessWidget {
       geometry: _reportedGeometry(context),
       slot: BubbleSlot.root,
       bubble: this,
-      child: _hasShareAttachment
-          ? ValueListenableBuilder<bool>(
-              valueListenable: AppLinkPreview.current,
-              builder: (context, _, _) => _buildBubble(context),
+      child: _outgoing
+          ? ValueListenableBuilder<MessageGradientColors?>(
+              valueListenable: AppMessageGradient.active,
+              builder: (context, gradient, _) =>
+                  _buildLinkAware(context, gradient),
             )
-          : _buildBubble(context),
+          : _buildLinkAware(context, null),
+    );
+  }
+
+  Widget _buildLinkAware(
+    BuildContext context,
+    MessageGradientColors? gradient,
+  ) {
+    if (!_hasShareAttachment) return _buildBubble(context, gradient);
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppLinkPreview.current,
+      builder: (context, _, _) => _buildBubble(context, gradient),
     );
   }
 
   BubbleGeometry? _reportedGeometry(BuildContext context) =>
       BubbleChrome.hiddenOf(context) ? null : geometry;
 
-  Widget _buildBubble(BuildContext context) {
+  Widget _buildBubble(BuildContext context, MessageGradientColors? gradient) {
     final cs = Theme.of(context).colorScheme;
     final contentType = _contentType;
 
@@ -1438,7 +1452,13 @@ class MessageBubble extends StatelessWidget {
     final width = listWidth;
     final height = listHeight;
     if (width != null && height != null) {
-      return _buildBubbleContent(context, cs, contentType, Size(width, height));
+      return _buildBubbleContent(
+        context,
+        cs,
+        contentType,
+        Size(width, height),
+        gradient,
+      );
     }
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1454,6 +1474,7 @@ class MessageBubble extends StatelessWidget {
           cs,
           contentType,
           Size(width ?? constraints.maxWidth, height ?? viewportHeight),
+          gradient,
         );
       },
     );
@@ -1479,11 +1500,21 @@ class MessageBubble extends StatelessWidget {
 
   Widget _buildBubbleContent(
     BuildContext context,
-    ColorScheme cs,
+    ColorScheme themeScheme,
     MessageType contentType,
     Size viewport,
+    MessageGradientColors? gradient,
   ) {
     if (viewport.isEmpty) return const SizedBox.shrink();
+    final jumboAnimoji = _jumboAnimojiUrls;
+    final noBubbleBackground =
+        _isVideoNote || _isSticker || jumboAnimoji != null;
+    final tint = noBubbleBackground ? null : gradient;
+    final tintedTheme = tint == null
+        ? null
+        : MessageGradientTheme.of(Theme.of(context), tint);
+    final cs = tintedTheme?.colorScheme ?? themeScheme;
+    final chromeHidden = BubbleChrome.hiddenOf(context);
     final shape = _computeShape();
     final hasReactions = _hasReactions();
     final hasPhotoCap =
@@ -1494,7 +1525,7 @@ class MessageBubble extends StatelessWidget {
             !_isVideoNote &&
             _jumboAnimojiUrls == null);
     final hasMultiPhotos = _computeHasMultiplePhotosNoCaption();
-    final textColor = bubbleTextColor(context);
+    final textColor = tint?.textColor ?? bubbleTextColor(context);
 
     final topMargin = _marginFor(
       shape == BubbleShape.singleBottom || shape == BubbleShape.groupedMiddle,
@@ -1502,7 +1533,6 @@ class MessageBubble extends StatelessWidget {
     final bottomMargin = _marginFor(
       shape == BubbleShape.singleTop || shape == BubbleShape.groupedMiddle,
     );
-    final jumboAnimoji = _jumboAnimojiUrls;
     final padding = jumboAnimoji != null
         ? EdgeInsets.zero
         : _paddingFor(contentType, shape);
@@ -1521,9 +1551,7 @@ class MessageBubble extends StatelessWidget {
     final maxBubbleWidth = isVideoNote
         ? (viewport.width - 24).clamp(0.0, 560.0).toDouble()
         : math.min(postSize.width, 640.0);
-    final noBubbleBackground =
-        isVideoNote || _isSticker || jumboAnimoji != null;
-    final bubbleColor = noBubbleBackground || BubbleChrome.hiddenOf(context)
+    final bubbleColor = noBubbleBackground || chromeHidden || tint != null
         ? Colors.transparent
         : (_outgoing ? cs.primaryContainer : cs.surfaceContainerHighest);
 
@@ -1532,7 +1560,7 @@ class MessageBubble extends StatelessWidget {
       cs: cs,
       text: textColor,
       metaInFooter: metaInFooter,
-      likelyForwarded: _likelyForwarded,
+      likelyForwarded: likelyForwarded,
       shape: shape,
       contentType: contentType,
       hasPhotoWithCaption: hasPhotoCap,
@@ -1663,32 +1691,39 @@ class MessageBubble extends StatelessWidget {
         AppBubbleShape.current,
         AppBubbleBehavior.current,
       ]),
-      builder: (context, child) => BubbleGeometryReporter(
-        geometry: _reportedGeometry(context),
-        slot: BubbleSlot.background,
-        child: Container(
+      builder: (context, child) {
+        final radius = noBubbleBackground
+            ? null
+            : _borderRadiusFor(
+                AppBubbleShape.current.value,
+                AppBubbleBehavior.current.value,
+                shape,
+                hasPhotoCap,
+                hasMultiPhotos,
+              );
+        final Widget box = Container(
           constraints: BoxConstraints(
             maxWidth: maxBubbleWidth,
             minHeight: showAvatarSlot && chatType == "CHAT"
                 ? _groupAvatarSize
                 : 0,
           ),
-          decoration: BoxDecoration(
-            color: bubbleColor,
-            borderRadius: noBubbleBackground
-                ? null
-                : _borderRadiusFor(
-                    AppBubbleShape.current.value,
-                    AppBubbleBehavior.current.value,
-                    shape,
-                    hasPhotoCap,
-                    hasMultiPhotos,
-                  ),
-          ),
+          decoration: BoxDecoration(color: bubbleColor, borderRadius: radius),
           padding: containerPadding,
           child: child,
-        ),
-      ),
+        );
+        return BubbleGeometryReporter(
+          geometry: _reportedGeometry(context),
+          slot: BubbleSlot.background,
+          child: tint == null || chromeHidden
+              ? box
+              : MessageGradientBackground(
+                  colors: tint,
+                  borderRadius: radius,
+                  child: box,
+                ),
+        );
+      },
       child: hasCommentsFooter
           ? _StackMatchTopWidth(
               growForBottom: true,
@@ -1698,7 +1733,7 @@ class MessageBubble extends StatelessWidget {
           : innerContent,
     );
 
-    return Padding(
+    final Widget row = Padding(
       padding: EdgeInsets.only(
         left: 8,
         right: 8,
@@ -1729,6 +1764,8 @@ class MessageBubble extends StatelessWidget {
         ),
       ),
     );
+    if (tintedTheme == null) return row;
+    return Theme(data: tintedTheme, child: row);
   }
 
   Widget _buildCommentsFooter(BuildContext context, ColorScheme cs) {

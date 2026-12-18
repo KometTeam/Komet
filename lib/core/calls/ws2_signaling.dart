@@ -324,7 +324,7 @@ class Ws2Signaling {
     extra: const {
       'capabilities': {
         'maxH264Decoders': 10,
-        'producerNotificationDataChannelVersion': 7,
+        'producerNotificationDataChannelVersion': 8,
         'producerCommandDataChannelVersion': 2,
         'audioMix': true,
         'consumerUpdate': true,
@@ -337,7 +337,6 @@ class Ws2Signaling {
         'consumerFastScreenShareQualityOnDemand': true,
         'red': true,
         'videoTracksCount': 10,
-        'csrcAccessible': true,
       },
     },
   );

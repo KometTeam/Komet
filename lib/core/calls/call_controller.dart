@@ -215,9 +215,7 @@ class CallController {
     final pending = _pending;
     if (pending == null) return;
     _pending = null;
-    CallBridge.instance.cancelIncoming(
-      conversationId: pending.conversationId,
-    );
+    CallBridge.instance.cancelIncoming(conversationId: pending.conversationId);
     _canceled.add(null);
   }
 

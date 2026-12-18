@@ -2000,6 +2000,36 @@ abstract class AppLocalizations {
   /// **'Experimental — living bars beneath the interface'**
   String get appearanceSpectrumSubtitle;
 
+  /// No description provided for @appearanceMessageGradientTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme gradient'**
+  String get appearanceMessageGradientTitle;
+
+  /// No description provided for @appearanceMessageGradientSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For messages'**
+  String get appearanceMessageGradientSubtitle;
+
+  /// No description provided for @appearanceMessageGradientTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top color'**
+  String get appearanceMessageGradientTop;
+
+  /// No description provided for @appearanceMessageGradientBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom color'**
+  String get appearanceMessageGradientBottom;
+
+  /// No description provided for @appearanceMessageGradientReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset colors'**
+  String get appearanceMessageGradientReset;
+
   /// No description provided for @appearanceAccentColorTitle.
   ///
   /// In en, this message translates to:
@@ -2251,6 +2281,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Looks like'**
   String get callInfoGuess;
+
+  /// No description provided for @callInfoDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices online'**
+  String get callInfoDevices;
+
+  /// No description provided for @callInfoDeviceInCall.
+  ///
+  /// In en, this message translates to:
+  /// **'in the call'**
+  String get callInfoDeviceInCall;
 
   /// No description provided for @callGuessBrowser.
   ///
@@ -2774,6 +2816,36 @@ abstract class AppLocalizations {
   /// **'Screen'**
   String get callScreenLabel;
 
+  /// No description provided for @callCameraLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get callCameraLabel;
+
+  /// No description provided for @callViewCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Show camera'**
+  String get callViewCamera;
+
+  /// No description provided for @callViewScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Show screen'**
+  String get callViewScreen;
+
+  /// No description provided for @callShowParticipants.
+  ///
+  /// In en, this message translates to:
+  /// **'Show participants'**
+  String get callShowParticipants;
+
+  /// No description provided for @callHideParticipants.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide participants'**
+  String get callHideParticipants;
+
   /// No description provided for @callUnmute.
   ///
   /// In en, this message translates to:
@@ -3043,6 +3115,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Animoji'**
   String get callBadgeAnimoji;
+
+  /// No description provided for @callBadgeServerRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Via server'**
+  String get callBadgeServerRelay;
 
   /// No description provided for @callInfoNoDataYet.
   ///
@@ -5876,24 +5954,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save changes'**
   String get editContactError;
 
-  /// No description provided for @downloadsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Recent downloads'**
-  String get downloadsTitle;
-
-  /// No description provided for @downloadsTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloads'**
-  String get downloadsTooltip;
-
-  /// No description provided for @downloadsSettings.
-  ///
-  /// In en, this message translates to:
-  /// **'Settings'**
-  String get downloadsSettings;
-
   /// No description provided for @downloadsEmpty.
   ///
   /// In en, this message translates to:
@@ -5953,12 +6013,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t play the file'**
   String get audioPlaybackFailed;
-
-  /// No description provided for @downloadsClearHistory.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear download history'**
-  String get downloadsClearHistory;
 
   /// No description provided for @downloadsClearTitle.
   ///
@@ -11282,6 +11336,54 @@ abstract class AppLocalizations {
   /// **'Checks every ~10 seconds when you were last online. Useful for testing ghost mode'**
   String get kometSettingsSelfOnlineCheckSubtitle;
 
+  /// No description provided for @kometSettingsCallsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls'**
+  String get kometSettingsCallsHeader;
+
+  /// No description provided for @kometSettingsCallExtrasLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Call extras'**
+  String get kometSettingsCallExtrasLabel;
+
+  /// No description provided for @kometSettingsCallExtrasSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'An image or GIF instead of the camera, and a fake mic mute. Long-press the camera and microphone buttons during a call'**
+  String get kometSettingsCallExtrasSubtitle;
+
+  /// No description provided for @callFakeMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Fake mute'**
+  String get callFakeMute;
+
+  /// No description provided for @callFakeMuteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Others see your mic as off but can still hear you'**
+  String get callFakeMuteSubtitle;
+
+  /// No description provided for @callImageCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Image or GIF'**
+  String get callImageCamera;
+
+  /// No description provided for @callImageCameraSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to the call instead of the camera'**
+  String get callImageCameraSubtitle;
+
+  /// No description provided for @callImageCameraFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t show the image: {error}'**
+  String callImageCameraFailed(Object error);
+
   /// No description provided for @kometSettingsDebugHeader.
   ///
   /// In en, this message translates to:
@@ -11455,6 +11557,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'couldn\'t download'**
   String get fileBubbleDownloadFailedReason;
+
+  /// No description provided for @fileBubbleCancelDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel download'**
+  String get fileBubbleCancelDownload;
 
   /// No description provided for @storyComposerUploadUrlFailed.
   ///
@@ -13543,6 +13651,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Messages'**
   String get searchCategoryMessages;
+
+  /// Search category tab: files downloaded on this device
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get searchCategoryFiles;
+
+  /// No description provided for @searchFilesDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get searchFilesDownloaded;
+
+  /// No description provided for @searchFilesNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No downloaded files match your search'**
+  String get searchFilesNotFound;
 
   /// Header of recently opened search results
   ///

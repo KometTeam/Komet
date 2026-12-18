@@ -91,8 +91,10 @@ class RingbackTone {
 
   bool get playing => _playing;
 
-  static bool wanted({required CallRole role, required CallSessionState state}) =>
-      role == CallRole.caller && state == CallSessionState.ringing;
+  static bool wanted({
+    required CallRole role,
+    required CallSessionState state,
+  }) => role == CallRole.caller && state == CallSessionState.ringing;
 
   void start() {
     if (_started) return;

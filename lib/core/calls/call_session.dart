@@ -14,6 +14,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../config/app_camera.dart';
 import '../config/app_microphone.dart';
 import '../config/app_pulse_source.dart';
+import '../config/komet_settings.dart';
 import '../config/launch_flags.dart';
 import '../utils/logger.dart';
 import '../utils/parse.dart';
@@ -21,11 +22,13 @@ import 'audio_devices.dart';
 import 'camera_devices.dart';
 import 'call_admin.dart';
 import 'call_bridge.dart';
+import 'call_image_frames.dart';
 import 'call_info.dart';
 import 'conversation_params.dart';
 import 'pulse_audio.dart';
 import 'remote_screens.dart';
 import 'screen_frame_probe.dart';
+import 'sfu_channel_dump.dart';
 import 'sfu_data_channel.dart';
 import 'screen_share_pipeline.dart';
 import 'sfu_screen_channel.dart';
@@ -111,6 +114,31 @@ class CallParticipant {
   bool get isAdmin => roles.contains('ADMIN') || roles.contains('CREATOR');
   bool get isCreator => roles.contains('CREATOR');
   bool get isSpeaker => roles.contains('SPEAKER');
+
+  final Map<String, CallPeerDevice> devices = {};
+  String? activeDevice;
+
+  CallPeerDevice? get currentDevice {
+    final active = activeDevice;
+    if (active != null) return devices[active];
+    return devices.length == 1 ? devices.values.single : null;
+  }
+}
+
+// #***! одно устройство участника: у человека их бывает несколько в сети сразу,
+// а в звонке из них только то, что взяло трубку
+class CallPeerDevice {
+  final String? platform;
+  final String? clientType;
+  final String? transport;
+
+  const CallPeerDevice({this.platform, this.clientType, this.transport});
+
+  CallPeerDevice merge(CallPeerDevice other) => CallPeerDevice(
+    platform: other.platform ?? platform,
+    clientType: other.clientType ?? clientType,
+    transport: other.transport ?? transport,
+  );
 }
 
 // #***! сообщение в чате звонка
@@ -150,6 +178,7 @@ class CallSession {
 
   // #***! флаги своей и чужой стороны
   bool _muted = false;
+  bool _fakeMuted = false;
   bool _micUnavailable = false;
   bool _speakerOn = false;
   bool _speakerChosen = false;
@@ -166,7 +195,7 @@ class CallSession {
 
   String? _remoteDevice;
   bool _opponentAccepted = false;
-  final Map<String, String> _parkedAnswers = {};
+  final Map<String, ({String sdp, bool relayed})> _parkedAnswers = {};
   final Map<String, List<RTCIceCandidate>> _parkedCandidates = {};
   Timer? _p2pWatchdog;
   static const Duration _p2pConnectLimit = Duration(seconds: 10);
@@ -186,6 +215,7 @@ class CallSession {
   bool _localScreen = false;
   CameraFacing _cameraFacing = CameraFacing.front;
   MediaStream? _cameraStream;
+  VideoFrameSource? _imageCamera;
   MediaStream? _screenStream;
   // #***! отправители аудио камеры и экрана, треки подменяем на лету
   RTCRtpSender? _audioSender;
@@ -236,6 +266,7 @@ class CallSession {
   StreamSubscription<Set<String>>? _sfuActivitySub;
   StreamSubscription<Set<String>>? _sfuStalledSub;
   StreamSubscription<Map<String, double>>? _sfuNetworkSub;
+  StreamSubscription<List<SfuSlotSource>>? _sfuSlotSub;
   Set<int> _sfuActive = const {};
   SfuScreenChannel? _sfuScreen;
   ScreenFrameProbe? _screenProbe;
@@ -246,6 +277,11 @@ class CallSession {
   final Map<int, int> _slotBytes = {};
   final Map<int, int> _slotIdle = {};
   List<int> _layoutCameras = const [];
+  bool _serverSlots = false;
+  bool _layoutGateOpen = false;
+  Timer? _layoutGateTimer;
+  static const Duration _layoutGateFallback = Duration(seconds: 5);
+  final Map<String, int> _layoutStopSequence = {};
   Timer? _slotProbeTimer;
   bool _refreshingSlots = false;
   bool _cameraOpening = false;
@@ -341,8 +377,10 @@ class CallSession {
   int? get peerUserId => _peerId;
 
   bool get localVideo => _localVideo;
+  bool get localImageCamera => _imageCamera != null;
   bool get localScreen => _localScreen;
-  bool get mirrorsLocalVideo => !_localScreen && _cameraFacing.mirrored;
+  bool get mirrorsLocalCamera => _cameraFacing.mirrored;
+  bool get mirrorsLocalVideo => !_localScreen && mirrorsLocalCamera;
   MediaStream? get localVideoStream =>
       _localScreen ? _screenStream : _cameraStream;
   MediaStream? get localCameraStream => _cameraStream;
@@ -453,7 +491,8 @@ class CallSession {
 
   bool get isMuted => _muted;
   bool get micUnavailable => _micUnavailable;
-  bool get audioTransmitting => !_muted || LaunchFlags.noMute;
+  bool get isFakeMuted => _muted && _fakeMuted;
+  bool get audioTransmitting => !_muted || _fakeMuted || LaunchFlags.noMute;
   String? get micDeviceId => _micDeviceId;
   String? get pulseSource => _pulseSource;
   bool get isSpeaker => _speakerOn;
@@ -481,6 +520,10 @@ class CallSession {
   }
 
   void _notifyInfo() {
+    final peer = _peerId == null ? null : _participants[_peerId];
+    if (peer != null && peer.devices.isNotEmpty) {
+      info.peerPlatform = peer.platform;
+    }
     if (!_info.isClosed) _info.add(null);
     if (_topology == 'SERVER') _scheduleDisplayLayout();
   }
@@ -633,9 +676,8 @@ class CallSession {
     await _disposeMicStream();
 
     await _stopScreenPipeline();
-    await _disposeStream(_cameraStream);
+    await _disposeCameraStream();
     await _disposeStream(_screenStream);
-    _cameraStream = null;
     _screenStream = null;
     _localVideo = false;
     _localScreen = false;
@@ -947,7 +989,7 @@ class CallSession {
           entry.value == CallMuteState.mute.wire ||
           entry.value == CallMuteState.mutePermanent.wire;
       if (!muting || exempt || !apply.contains(entry.key)) continue;
-      if (entry.key == CallMedia.audio.wire && !_muted) {
+      if (entry.key == CallMedia.audio.wire && (!_muted || _fakeMuted)) {
         await _applyMuted(true, announce: true);
         _notice(CallNotice.micMutedByAdmin);
       } else if (entry.key == CallMedia.video.wire && _localVideo) {
@@ -969,6 +1011,7 @@ class CallSession {
       mediaSettings: msg['mediaSettings'],
       muteStates: msg['muteStates'],
     );
+    _noteDevice(_participants[id]!, msg['peerId'], active: true);
     _notifyInfo();
     if (_topology == 'SERVER' || (_peerId != null && id != _peerId)) return;
     _armP2pWatchdog();
@@ -988,6 +1031,12 @@ class CallSession {
     _opponentAccepted = true;
     _remoteDevice = device ?? _parkedAnswers.keys.firstOrNull;
     final chosen = _remoteDevice;
+    final opponent = _peerId == null ? null : _participants[_peerId];
+    if (opponent != null && chosen != null) {
+      opponent.activeDevice = chosen;
+      _showDevice(opponent);
+      _notifyInfo();
+    }
     final answer = chosen == null ? null : _parkedAnswers[chosen];
     final candidates = chosen == null ? null : _parkedCandidates[chosen];
     final dropped = _parkedAnswers.keys.where((d) => d != chosen).toList();
@@ -1003,8 +1052,8 @@ class CallSession {
     if (candidates != null) _pendingCandidates.addAll(candidates);
     try {
       if (answer != null) {
-        _applyRemoteSdp(answer, _peerId);
-        await _acceptRemoteSdp(pc, 'answer', answer);
+        _applyRemoteSdp(answer.sdp, _peerId, relayed: answer.relayed);
+        await _acceptRemoteSdp(pc, 'answer', answer.sdp);
       } else if (_remoteDescSet) {
         await _flushCandidates();
       }
@@ -1161,15 +1210,18 @@ class CallSession {
     return parseIntOrNull(ext['id']);
   }
 
-  void _applyMeta(int id, Map<dynamic, dynamic> source) {
+  void _applyMeta(
+    int id,
+    Map<dynamic, dynamic> source, {
+    bool activePeer = true,
+  }) {
     final p = _participants[id];
     if (p == null) return;
     final ext = source['externalId'];
     if (ext is Map && ext['type'] is String) p.externalType = ext['type'];
     final device = parseIntOrNull(source['deviceIdx']);
     if (device != null) p.deviceIdx = device;
-    final peer = source['peerId'];
-    if (peer is Map && peer['type'] is String) p.transport = peer['type'];
+    if (activePeer) _noteDevice(p, source['peerId'], active: true);
     final session = source['sessionState'];
     if (session is Map && session['connected'] is bool) {
       p.mediaConnected = session['connected'];
@@ -1442,6 +1494,8 @@ class CallSession {
         );
         if (channel.label == SfuScreenChannel.receiveLabel) {
           _sfuScreen?.bind(channel);
+        } else {
+          SfuChannelDump.attach(channel);
         }
         return;
       }
@@ -1478,6 +1532,7 @@ class CallSession {
           unawaited(applyAudioRoute());
           unawaited(_resolvePath());
           unawaited(_collectReceivers());
+          if (_topology == 'SERVER') _armLayoutGateFallback();
         }
       }
       if (_topology == 'SERVER') return;
@@ -1779,6 +1834,9 @@ class CallSession {
     _sfuActivitySub = notifications.audioActivity.listen(_onSfuActivity);
     _sfuStalledSub = notifications.stalledVideo.listen(_onSfuStalled);
     _sfuNetworkSub = notifications.networkStatus.listen(_onSfuNetwork);
+    _sfuSlotSub = notifications.slotSources.listen(
+      (sources) => unawaited(_onSfuSlotSources(sources)),
+    );
     for (final label in _sfuChannelLabels) {
       final channel = await _createSfuChannel(pc, label);
       if (channel != null) notifications.bind(channel);
@@ -1842,10 +1900,14 @@ class CallSession {
       );
       channel.onDataChannelState = (state) {
         logger.i('[call][sfu] data channel $label $state');
-        if (state == RTCDataChannelState.RTCDataChannelOpen) {
+        if (state != RTCDataChannelState.RTCDataChannelOpen) return;
+        if (label == SfuNotificationChannel.label) {
+          _openLayoutGate();
+        } else {
           _scheduleDisplayLayout();
         }
       };
+      SfuChannelDump.attach(channel);
       _sfuChannels.add(channel);
       return channel;
     } catch (e) {
@@ -1859,6 +1921,71 @@ class CallSession {
 
   @visibleForTesting
   void debugSfuNetwork(Map<String, double> statuses) => _onSfuNetwork(statuses);
+
+  @visibleForTesting
+  Future<void> debugSfuSlotSources(List<SfuSlotSource> sources) =>
+      _onSfuSlotSources(sources);
+
+  @visibleForTesting
+  Map<int, int> get debugSlotParticipants => Map.unmodifiable(_slotParticipant);
+
+  // #***! сервер сам говорит, чья камера теперь в слоте pat-N, это и есть привязка
+  Future<void> _onSfuSlotSources(List<SfuSlotSource> sources) async {
+    if (_ended || sources.isEmpty) return;
+    final slots = Map<int, int>.of(_slotParticipant);
+    var accepted = false;
+    for (final source in sources) {
+      if (_isStale(source)) {
+        logger.d('[call][sfu] устаревшая раздача слота: $source');
+        continue;
+      }
+      accepted = true;
+      final key = source.trackKey;
+      slots.remove(source.slot);
+      final owner = key == null ? null : _cameraOwnerOf(key);
+      if (owner == null) continue;
+      slots
+        ..removeWhere((_, id) => id == owner)
+        ..[source.slot] = owner;
+    }
+    logger.i('[call][sfu] slot sources: $sources');
+    if (!accepted) return;
+    _serverSlots = true;
+    await _applySlots(slots);
+  }
+
+  // #***! -1 значит, что сервер раздал слот сам, а не по нашей команде, такое устаревшим не бывает
+  bool _isStale(SfuSlotSource source) {
+    final key = source.trackKey;
+    final stopped = key == null ? null : _layoutStopSequence[key];
+    return stopped != null &&
+        source.sequenceNumber >= 0 &&
+        source.sequenceNumber < stopped;
+  }
+
+  int? _cameraOwnerOf(String trackKey) {
+    final media = trackKey
+        .split(':')
+        .where((seg) => seg.startsWith('s'))
+        .firstOrNull;
+    if (media != null && media != 'sCAMERA') return null;
+    return _participantIdFrom(trackKey);
+  }
+
+  Future<void> _applySlots(Map<int, int> slots) async {
+    if (mapEquals(slots, _slotParticipant)) return;
+    final affected = <int>{
+      for (final MapEntry(:key, :value) in _slotParticipant.entries)
+        if (slots[key] != value) value,
+      for (final MapEntry(:key, :value) in slots.entries)
+        if (_slotParticipant[key] != value) value,
+    };
+    _slotParticipant
+      ..clear()
+      ..addAll(slots);
+    logger.i('[call][sfu] video slots: $slots');
+    await _rebindSlotTracks(affected);
+  }
 
   void _onSfuStalled(Set<String> keys) {
     final stalled = {
@@ -1907,11 +2034,34 @@ class CallSession {
     _updateSpeaking();
   }
 
-  Future<void> _rebindSlotTracks() async {
-    await _clearParticipantStreams();
+  Future<void> _rebindSlotTracks(Set<int> affected) async {
+    await _dropParticipantStreams(affected);
     if (_topology == 'SERVER') await _resetRemoteStream();
     await _collectReceivers();
     _notifyInfo();
+  }
+
+  // #***! раздачу слотов сервер шлёт в producerNotification в момент выделения, раскладка до его открытия теряет её
+  void _openLayoutGate() {
+    _layoutGateTimer?.cancel();
+    _layoutGateTimer = null;
+    if (_layoutGateOpen || _ended) return;
+    _layoutGateOpen = true;
+    unawaited(_publishDisplayLayout(force: true));
+  }
+
+  // #***! каналы открываются после соединения, ждём их от него, а не от создания
+  void _armLayoutGateFallback() {
+    if (_layoutGateOpen || _sfuNotifications == null) return;
+    _layoutGateTimer?.cancel();
+    _layoutGateTimer = Timer(_layoutGateFallback, () {
+      _layoutGateTimer = null;
+      if (_layoutGateOpen) return;
+      logger.w(
+        '[call][sfu] producerNotification не открылся, раскладка без него',
+      );
+      _openLayoutGate();
+    });
   }
 
   void _scheduleDisplayLayout() {
@@ -1925,9 +2075,16 @@ class CallSession {
   // #***! говорим серверу чьи видео и в каком размере нужны
   Future<void> _publishDisplayLayout({bool force = false}) async {
     if (_sfuNotifications == null || _topology != 'SERVER' || _ended) return;
+    if (!_layoutGateOpen) return;
     final (:layouts, :cameras) = _displayLayout();
     if (!force && _layoutSent && mapEquals(layouts, _lastLayout)) return;
-    if (!await _sendLayoutOverSignaling(layouts)) return;
+    final sequence = await _sendLayoutOverSignaling(layouts);
+    if (sequence == null) return;
+    if (sequence > 0) {
+      for (final key in _lastLayout.keys) {
+        if (!layouts.containsKey(key)) _layoutStopSequence[key] = sequence;
+      }
+    }
     _lastLayout = layouts;
     _layoutSent = true;
     _assignVideoSlots(cameras);
@@ -1996,16 +2153,17 @@ class CallSession {
     }
   }
 
+  // #***! пока сервер не раздал слоты сам, угадываем по байтам
   Future<void> _refreshVideoSlotsOnce() async {
     final pc = _pc;
-    if (pc == null || _topology != 'SERVER' || _ended) return;
+    if (pc == null || _topology != 'SERVER' || _ended || _serverSlots) return;
     final Map<int, int> bytes;
     try {
       bytes = await _videoSlotBytes(pc);
     } catch (_) {
       return;
     }
-    if (_pc != pc) return;
+    if (_pc != pc || _serverSlots) return;
 
     final active = <int>[];
     bytes.forEach((slot, received) {
@@ -2029,13 +2187,7 @@ class CallSession {
     for (var i = 0; i < unbound.length && i < free.length; i++) {
       slots[free[i]] = unbound[i];
     }
-
-    if (mapEquals(slots, _slotParticipant)) return;
-    _slotParticipant
-      ..clear()
-      ..addAll(slots);
-    logger.i('[call][sfu] video slots: $slots');
-    await _rebindSlotTracks();
+    await _applySlots(slots);
   }
 
   Future<Map<int, int>> _videoSlotBytes(RTCPeerConnection pc) async {
@@ -2058,16 +2210,18 @@ class CallSession {
     return bytes;
   }
 
-  Future<bool> _sendLayoutOverSignaling(Map<String, String> layouts) async {
+  // #***! номер команды нужен, чтобы отбросить раздачу слота, запрошенную до отказа от этого видео
+  Future<int?> _sendLayoutOverSignaling(Map<String, String> layouts) async {
     final signaling = _signaling;
-    if (signaling == null) return false;
+    if (signaling == null) return null;
     try {
       final reply = await signaling.updateDisplayLayout(layouts);
       logger.i('[call][sfu] ws2 update-display-layout reply: $reply');
-      return true;
+      final sequence = reply['sequence'];
+      return sequence is int ? sequence : 0;
     } catch (e) {
       logger.w('[call][sfu] ws2 update-display-layout failed: $e');
-      return false;
+      return null;
     }
   }
 
@@ -2169,12 +2323,17 @@ class CallSession {
   Future<void> _closeSfuChannels() async {
     _layoutDebounce?.cancel();
     _layoutDebounce = null;
+    _layoutGateTimer?.cancel();
+    _layoutGateTimer = null;
+    _layoutGateOpen = false;
     await _sfuActivitySub?.cancel();
     _sfuActivitySub = null;
     await _sfuStalledSub?.cancel();
     _sfuStalledSub = null;
     await _sfuNetworkSub?.cancel();
     _sfuNetworkSub = null;
+    await _sfuSlotSub?.cancel();
+    _sfuSlotSub = null;
     _sfuActive = const {};
     for (final p in _participants.values) {
       p.videoStalled = false;
@@ -2194,6 +2353,8 @@ class CallSession {
     _slotParticipant.clear();
     _slotBytes.clear();
     _slotIdle.clear();
+    _serverSlots = false;
+    _layoutStopSequence.clear();
     _layoutCameras = const [];
     _lastLayout = const {};
     _layoutSent = false;
@@ -2515,7 +2676,7 @@ class CallSession {
         t.cancel();
         return;
       }
-      if (_cameraOpening) return;
+      if (_cameraOpening || _serverSlots) return;
       if (_layoutCameras.isNotEmpty || _slotParticipant.isNotEmpty) {
         unawaited(_refreshVideoSlots());
       }
@@ -3067,9 +3228,12 @@ class CallSession {
       final type = sdp['type'] as String?;
       final desc = sdp['sdp'] as String?;
       if (type == null || desc == null) return;
+      final relayed = sdp['p2pRelay'] == true;
 
       if (park) {
-        if (type == 'answer') _parkedAnswers[device] = desc;
+        if (type == 'answer') {
+          _parkedAnswers[device] = (sdp: desc, relayed: relayed);
+        }
         logger.i(
           '[call][p2p] $type from device $device parked until the opponent '
           'picks up',
@@ -3078,7 +3242,11 @@ class CallSession {
       }
       if (type == 'offer' && role != CallRole.caller) _remoteDevice ??= device;
 
-      _applyRemoteSdp(desc, _participantIdFrom(msg['participantId']));
+      _applyRemoteSdp(
+        desc,
+        _participantIdFrom(msg['participantId']),
+        relayed: relayed,
+      );
       logger.t(
         '[call] remote $type video: ${_videoDir(desc)} '
         'codecs=[${_videoCodecs(desc)}] ufrag=${_iceUfrag(desc)}',
@@ -3241,13 +3409,13 @@ class CallSession {
   }
 
   // #***! мьют, дорожку не убираем а глушим иначе собеседник увидит разрыв
-  Future<void> setMuted(bool muted) async {
+  Future<void> setMuted(bool muted, {bool fake = false}) async {
     if (!muted && _micUnavailable && !await _restoreMic()) {
       _notifyInfo();
       _notice(CallNotice.micUnavailable);
       return;
     }
-    await _applyMuted(muted, announce: true);
+    await _applyMuted(muted, announce: true, fake: fake);
   }
 
   Future<bool> _restoreMic() async {
@@ -3286,8 +3454,13 @@ class CallSession {
     await _disposeStream(previous);
   }
 
-  Future<void> _applyMuted(bool muted, {bool announce = false}) async {
+  Future<void> _applyMuted(
+    bool muted, {
+    bool announce = false,
+    bool fake = false,
+  }) async {
     _muted = muted;
+    _fakeMuted = muted && fake && KometSettings.callExtras.value;
     _applyAudioTracks();
     _notifyInfo();
     if (announce) await _sendMediaSettings();
@@ -3393,7 +3566,7 @@ class CallSession {
 
   // #***! включение камеры
   Future<void> switchCamera() async {
-    if (!_localVideo || _pc == null) return;
+    if (!_localVideo || _imageCamera != null || _pc == null) return;
     final cameras = await CameraDevices.cameras();
     if (cameras.length < 2) return;
     final currentId = _cameraStream
@@ -3413,6 +3586,7 @@ class CallSession {
   }
 
   String? get cameraDeviceId {
+    if (_imageCamera != null) return null;
     final live = _cameraStream
         ?.getVideoTracks()
         .firstOrNull
@@ -3436,8 +3610,7 @@ class CallSession {
       try {
         await _videoSender?.replaceTrack(null);
       } catch (_) {}
-      await _disposeStream(_cameraStream);
-      _cameraStream = null;
+      await _disposeCameraStream();
       _notifyInfo();
     }
 
@@ -3457,13 +3630,51 @@ class CallSession {
     }
     logger.i('[call] camera opened in ${opening.elapsedMilliseconds} ms');
 
-    await _disposeStream(_cameraStream);
+    await _disposeCameraStream();
     _cameraStream = stream;
 
-    final tracks = stream.getVideoTracks();
-    final track = tracks.isEmpty ? null : tracks.first;
+    final track = stream.getVideoTracks().firstOrNull;
     if (track != null) {
       _cameraFacing = await CameraDevices.facingOfTrack(track);
+    }
+    await _publishCamera(pc, track, stream);
+  }
+
+  // #***! картинка или гифка вместо камеры, в звонок уходит как обычная камера
+  Future<void> startImageCamera(CallImageFrames image) async {
+    final pc = _pc;
+    if (pc == null || !KometSettings.callExtras.value) return;
+    final source = await VideoFrameSource.create();
+    try {
+      await source.setFrames(image.width, image.height, [
+        for (final frame in image.frames)
+          VideoSourceFrame(frame.i420, durationMs: frame.durationMs),
+      ]);
+    } catch (_) {
+      await source.dispose();
+      rethrow;
+    }
+    if (_pc != pc || _ended) {
+      await source.dispose();
+      return;
+    }
+    logger.i(
+      '[call] image camera ${image.width}x${image.height}, '
+      '${image.frames.length} frames',
+    );
+    await _disposeCameraStream();
+    _imageCamera = source;
+    _cameraStream = source.stream;
+    _cameraFacing = CameraFacing.back;
+    await _publishCamera(pc, source.track, source.stream);
+  }
+
+  Future<void> _publishCamera(
+    RTCPeerConnection pc,
+    MediaStreamTrack? track,
+    MediaStream stream,
+  ) async {
+    if (track != null) {
       if (_videoSender == null) {
         _videoSender = await pc.addTrack(track, stream);
       } else {
@@ -3486,8 +3697,7 @@ class CallSession {
     try {
       await _videoSender?.replaceTrack(null);
     } catch (_) {}
-    await _disposeStream(_cameraStream);
-    _cameraStream = null;
+    await _disposeCameraStream();
     _localVideo = false;
     await _sendMediaSettings();
     _notifyInfo();
@@ -3611,9 +3821,13 @@ class CallSession {
     }
   }
 
-  Future<void> _clearParticipantStreams() async {
-    final entries = Map<int, MediaStream>.from(_participantStreams);
-    _participantStreams.clear();
+  Future<void> _clearParticipantStreams() =>
+      _dropParticipantStreams(_participantStreams.keys.toList());
+
+  Future<void> _dropParticipantStreams(Iterable<int> ids) async {
+    final entries = <int, MediaStream>{
+      for (final id in ids) id: ?_participantStreams.remove(id),
+    };
     for (final id in entries.keys) {
       if (!_participantStreamUpdates.isClosed) {
         _participantStreamUpdates.add(id);
@@ -3623,6 +3837,20 @@ class CallSession {
       try {
         await stream.dispose();
       } catch (_) {}
+    }
+  }
+
+  Future<void> _disposeCameraStream() async {
+    final image = _imageCamera;
+    final stream = _cameraStream;
+    _imageCamera = null;
+    _cameraStream = null;
+    if (image != null) {
+      try {
+        await image.dispose();
+      } catch (_) {}
+    } else {
+      await _disposeStream(stream);
     }
   }
 
@@ -3685,9 +3913,8 @@ class CallSession {
     await _disposeMicStream();
     await PulseAudio.closeBridge();
     await _stopScreenPipeline();
-    await _disposeStream(_cameraStream);
+    await _disposeCameraStream();
     await _disposeStream(_screenStream);
-    _cameraStream = null;
     _screenStream = null;
     await _pc?.close();
     if (_ownRemoteStream) {
@@ -3774,33 +4001,67 @@ class CallSession {
     }
   }
 
+  // #***! registered-peer приходит на каждое устройство участника в сети, а не
+  // только на то, что в звонке; платформу показываем у взявшего трубку
   void _applyRegisteredPeer(Map<String, dynamic> msg) {
     final id = _participantIdFrom(msg['participantId']);
     final participant = id == null ? null : _participants[id];
-    if (participant != null) {
-      if (msg['platform'] is String) participant.platform = msg['platform'];
-      if (msg['clientType'] is String) {
-        participant.clientType = msg['clientType'];
-      }
-      _applyMeta(participant.id, msg);
-      _notifyInfo();
-    }
-    final peer = msg['peerId'];
-    if (peer is Map && peer['type'] == 'WEB_TRANSPORT') return;
+    if (participant == null) return;
+    _applyMeta(participant.id, msg, activePeer: false);
     final platform = msg['platform'];
-    if (platform is String && platform.isNotEmpty) {
-      info.peerPlatform = platform;
-      _notifyInfo();
-    }
+    final clientType = msg['clientType'];
+    _noteDevice(
+      participant,
+      msg['peerId'],
+      platform: platform is String && platform.isNotEmpty ? platform : null,
+      clientType: clientType is String && clientType.isNotEmpty
+          ? clientType
+          : null,
+    );
+    _notifyInfo();
   }
 
-  void _applyRemoteSdp(String sdp, int? participantId) {
-    final engine = CallParse.engineKind(sdp);
-    final participant = participantId == null
-        ? null
-        : _participants[participantId];
-    if (participant != null && engine != null) participant.engine = engine;
-    info.peerEngine = CallParse.engineLabel(engine);
+  void _noteDevice(
+    CallParticipant p,
+    Object? peerId, {
+    String? platform,
+    String? clientType,
+    bool active = false,
+  }) {
+    final device = _deviceOf(peerId);
+    if (device == null) return;
+    final type = peerId is Map ? peerId['type'] : null;
+    p.devices[device] = (p.devices[device] ?? const CallPeerDevice()).merge(
+      CallPeerDevice(
+        platform: platform,
+        clientType: clientType,
+        transport: type is String && type.isNotEmpty ? type : null,
+      ),
+    );
+    if (active) p.activeDevice = device;
+    _showDevice(p);
+  }
+
+  void _showDevice(CallParticipant p) {
+    final shown = p.currentDevice;
+    p.platform = shown?.platform;
+    p.transport = shown?.transport;
+    if (shown?.clientType case final type?) p.clientType = type;
+  }
+
+  // #***! с p2pRelay SDP пишет ретранслятор сервера, а не клиент собеседника,
+  // так что движок по нему не определить
+  void _applyRemoteSdp(String sdp, int? participantId, {bool relayed = false}) {
+    if (relayed) {
+      info.serverRelay = true;
+    } else {
+      final engine = CallParse.engineKind(sdp);
+      final participant = participantId == null
+          ? null
+          : _participants[participantId];
+      if (participant != null && engine != null) participant.engine = engine;
+      info.peerEngine = CallParse.engineLabel(engine);
+    }
     info.audioCodec ??= CallParse.audioCodec(sdp);
     info.dtlsFingerprint ??= CallParse.fingerprint(sdp);
     if (CallParse.hasAnimoji(sdp)) info.animoji = true;

@@ -39,6 +39,7 @@ import 'core/config/app_badge.dart';
 import 'core/config/app_notifications.dart';
 import 'core/config/app_show_extra_info.dart';
 import 'core/config/app_spectrum_background.dart';
+import 'core/config/app_message_gradient.dart';
 import 'core/config/app_bubble_behavior.dart';
 import 'core/config/app_camera.dart';
 import 'core/config/komet_settings.dart';
@@ -234,7 +235,8 @@ void main(List<String> args) async {
     );
   } else if (LaunchFlags.callDebug) {
     logger.i(
-      '[call] запуск с ${LaunchFlags.callDebugFlag}: в лог идут только звонки',
+      '[call] запуск с ${LaunchFlags.callDebugFlag}: в лог идут только звонки, '
+      'с полными пакетами звонка и data channel сервера (там токены звонка)',
     );
   }
   MediaKitVideoPlatform.registerOnDesktop();
@@ -300,6 +302,7 @@ void main(List<String> args) async {
   final digitalIdNativeFuture = AppDigitalIdNative.load();
   final showExtraInfoFuture = AppShowExtraInfo.load();
   final spectrumBackgroundFuture = AppSpectrumBackground.load();
+  final messageGradientFuture = AppMessageGradient.load();
   final badgeFuture = AppBadge.load();
   final notificationsFuture = AppNotifications.load();
   final trafficCaptureFuture = TrafficMonitor.instance.load();
@@ -381,6 +384,7 @@ void main(List<String> args) async {
     digitalIdNativeFuture,
     showExtraInfoFuture,
     spectrumBackgroundFuture,
+    messageGradientFuture,
   ]);
   debugPrint('KOMET-STARTUP: DeviceContactsService.loadFromStartup...');
   unawaited(DeviceContactsService.loadFromStartup());
@@ -745,7 +749,8 @@ class KometAppState extends State<KometApp>
       state,
       external: AppLock.instance.inExternal,
     );
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       unawaited(PerChatJsonStore.flushAll());
     }
     final background =
@@ -1215,7 +1220,8 @@ class KometAppState extends State<KometApp>
                         final gradientWallpaper = _globalGradientActive
                             ? _globalWallpaper
                             : null;
-                        final gradientColors = gradientWallpaper?.gradientColors;
+                        final gradientColors =
+                            gradientWallpaper?.gradientColors;
                         final brightness = Theme.of(context).brightness;
                         final overlayStyle = brightness == Brightness.dark
                             ? SystemUiOverlayStyle.light
@@ -1225,47 +1231,58 @@ class KometAppState extends State<KometApp>
                             statusBarColor: Colors.transparent,
                           ),
                           child: Listener(
-                          behavior: HitTestBehavior.translucent,
-                          onPointerDown: (_) =>
-                              AppLock.instance.noteInteraction(),
-                          child: AppLockLayer(
-                          child: Stack(
-                          fit: StackFit.expand,
-                          clipBehavior: Clip.none,
-                          children: [
-                            if (gradientColors != null && gradientColors.isNotEmpty)
-                              Positioned.fill(
-                                child: MeshGradientBackground(
-                                  colors: gradientColors,
-                                  animate: gradientWallpaper!.gradientAnimated,
-                                  rotation: gradientWallpaper.gradientRotation,
-                                ),
+                            behavior: HitTestBehavior.translucent,
+                            onPointerDown: (_) =>
+                                AppLock.instance.noteInteraction(),
+                            child: AppLockLayer(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                clipBehavior: Clip.none,
+                                children: [
+                                  if (gradientColors != null &&
+                                      gradientColors.isNotEmpty)
+                                    Positioned.fill(
+                                      child: MeshGradientBackground(
+                                        colors: gradientColors,
+                                        animate:
+                                            gradientWallpaper!.gradientAnimated,
+                                        rotation:
+                                            gradientWallpaper.gradientRotation,
+                                      ),
+                                    ),
+                                  RepaintBoundary(
+                                    key: _captureBoundaryKey,
+                                    child:
+                                        NotificationListener<
+                                          ScrollNotification
+                                        >(
+                                          onNotification: (notification) {
+                                            if (notification
+                                                is ScrollEndNotification) {
+                                              PerformanceMonitor.instance
+                                                  .markActivityEnd();
+                                            } else {
+                                              PerformanceMonitor.instance.mark(
+                                                'scroll',
+                                              );
+                                            }
+                                            return false;
+                                          },
+                                          child: KeyboardDismissal(
+                                            child: sChild!,
+                                          ),
+                                        ),
+                                  ),
+                                  const Positioned.fill(
+                                    child: FloatingVideoNoteLayer(),
+                                  ),
+                                  const Positioned.fill(
+                                    child: FloatingCallBadgeLayer(),
+                                  ),
+                                  if (fpsOn) const FpsOverlayLayer(),
+                                ],
                               ),
-                            RepaintBoundary(
-                              key: _captureBoundaryKey,
-                              child: NotificationListener<ScrollNotification>(
-                                onNotification: (notification) {
-                                  if (notification is ScrollEndNotification) {
-                                    PerformanceMonitor.instance
-                                        .markActivityEnd();
-                                  } else {
-                                    PerformanceMonitor.instance.mark('scroll');
-                                  }
-                                  return false;
-                                },
-                                child: KeyboardDismissal(child: sChild!),
-                              ),
                             ),
-                            const Positioned.fill(
-                              child: FloatingVideoNoteLayer(),
-                            ),
-                            const Positioned.fill(
-                              child: FloatingCallBadgeLayer(),
-                            ),
-                            if (fpsOn) const FpsOverlayLayer(),
-                          ],
-                          ),
-                          ),
                           ),
                         );
                       },

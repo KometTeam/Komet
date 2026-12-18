@@ -6,6 +6,7 @@ import '../../widgets/connection_status.dart';
 
 import '../../../core/config/app_bubble_behavior.dart';
 import '../../../core/config/app_bubble_shape.dart';
+import '../../../core/config/app_message_gradient.dart';
 import '../../../core/config/app_pill_gradient.dart';
 import '../../../core/config/app_visual_style.dart';
 import '../../../core/config/app_spectrum_background.dart';
@@ -20,6 +21,7 @@ import '../../widgets/settings_card.dart';
 import '../../widgets/spotlight.dart';
 import '../../../core/whats_new/spotlight_ids.dart';
 import '../../widgets/message_actions_style_card.dart';
+import '../../widgets/message_gradient.dart';
 import '../../../core/config/app_shape.dart';
 import '../../../core/utils/seed_scheme.dart';
 
@@ -123,6 +125,8 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                     onColorChanged: _onColorChanged,
                     onReset: _resetToSystem,
                   ),
+                  const SizedBox(height: 12),
+                  const _MessageGradientCard(),
                   const SizedBox(height: 12),
                   _BubbleShapeCard(onChanged: _onStyleChanged),
                   const SizedBox(height: 12),
@@ -441,25 +445,30 @@ class _ChatPreview extends StatelessWidget {
       listenable: Listenable.merge([
         AppBubbleShape.current,
         AppBubbleBehavior.current,
+        AppMessageGradient.active,
       ]),
       builder: (context, _) {
         final style = AppBubbleShape.current.value;
         final behavior = AppBubbleBehavior.current.value;
+        final gradient = AppMessageGradient.active.value;
         return SettingsPanel(
           color: cs.surfaceContainerLow,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < messages.length; i++) ...[
-                if (i > 0) SizedBox(height: messages[i].isTop ? 8 : 2),
-                _PreviewBubble(
-                  text: messages[i].text,
-                  isMe: messages[i].isMe,
-                  radius: _radiusFor(messages[i], style, behavior),
-                ),
+          child: MessageGradientFrame(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < messages.length; i++) ...[
+                  if (i > 0) SizedBox(height: messages[i].isTop ? 8 : 2),
+                  _PreviewBubble(
+                    text: messages[i].text,
+                    isMe: messages[i].isMe,
+                    radius: _radiusFor(messages[i], style, behavior),
+                    gradient: messages[i].isMe ? gradient : null,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },
@@ -479,30 +488,249 @@ class _PreviewBubble extends StatelessWidget {
   final String text;
   final bool isMe;
   final BorderRadius radius;
+  final MessageGradientColors? gradient;
 
   const _PreviewBubble({
     required this.text,
     required this.isMe,
     required this.radius,
+    this.gradient,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final bg = isMe ? cs.primaryContainer : cs.surfaceContainerHighest;
-    final fg = Theme.of(context).brightness == Brightness.dark
-        ? Colors.white
-        : Colors.black;
+    final gradient = this.gradient;
+    final fg =
+        gradient?.textColor ??
+        (Theme.of(context).brightness == Brightness.dark
+            ? Colors.white
+            : Colors.black);
+    final Widget bubble = Container(
+      constraints: const BoxConstraints(maxWidth: 220),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: gradient != null
+            ? null
+            : isMe
+            ? cs.primaryContainer
+            : cs.surfaceContainerHighest,
+        borderRadius: radius,
+      ),
+      child: Text(text, style: TextStyle(color: fg, fontSize: 15, height: 1.3)),
+    );
 
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 220),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(color: bg, borderRadius: radius),
-        child: Text(
-          text,
-          style: TextStyle(color: fg, fontSize: 15, height: 1.3),
+      child: gradient == null
+          ? bubble
+          : MessageGradientBackground(
+              colors: gradient,
+              borderRadius: radius,
+              child: bubble,
+            ),
+    );
+  }
+}
+
+enum _GradientStop { top, bottom }
+
+class _MessageGradientCard extends StatefulWidget {
+  const _MessageGradientCard();
+
+  @override
+  State<_MessageGradientCard> createState() => _MessageGradientCardState();
+}
+
+class _MessageGradientCardState extends State<_MessageGradientCard> {
+  final _debounce = Debouncer(const Duration(milliseconds: 350));
+  _GradientStop? _editing;
+
+  @override
+  void dispose() {
+    _debounce.dispose();
+    super.dispose();
+  }
+
+  ValueNotifier<Color> _notifierOf(_GradientStop stop) => switch (stop) {
+    _GradientStop.top => AppMessageGradient.top,
+    _GradientStop.bottom => AppMessageGradient.bottom,
+  };
+
+  void _onToggle(bool value) {
+    Haptics.selection();
+    if (!value) setState(() => _editing = null);
+    AppMessageGradient.saveEnabled(value);
+  }
+
+  void _onEdit(_GradientStop stop) {
+    Haptics.tap();
+    setState(() => _editing = _editing == stop ? null : stop);
+  }
+
+  void _onColorChanged(_GradientStop stop, Color color) {
+    _notifierOf(stop).value = color;
+    _debounce.run(() {
+      switch (stop) {
+        case _GradientStop.top:
+          AppMessageGradient.saveTop(AppMessageGradient.top.value);
+        case _GradientStop.bottom:
+          AppMessageGradient.saveBottom(AppMessageGradient.bottom.value);
+      }
+    });
+  }
+
+  void _onReset() {
+    Haptics.selection();
+    _debounce.cancel();
+    AppMessageGradient.reset();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    return SettingsPanel(
+      padding: EdgeInsets.zero,
+      child: ValueListenableBuilder<bool>(
+        valueListenable: AppMessageGradient.enabled,
+        builder: (context, enabled, _) => Column(
+          children: [
+            SettingsToggleTile(
+              icon: Symbols.format_color_fill,
+              label: l10n.appearanceMessageGradientTitle,
+              subtitle: l10n.appearanceMessageGradientSubtitle,
+              value: enabled,
+              onChanged: _onToggle,
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeInOut,
+              alignment: Alignment.topCenter,
+              child: enabled
+                  ? ValueListenableBuilder<MessageGradientColors>(
+                      valueListenable: AppMessageGradient.colors,
+                      builder: (context, colors, _) =>
+                          _buildEditor(cs, l10n, colors),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEditor(
+    ColorScheme cs,
+    AppLocalizations l10n,
+    MessageGradientColors colors,
+  ) {
+    final editing = _editing;
+    final isDefault = colors == MessageGradientColors.defaults;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: cs.outlineVariant.withValues(alpha: 0.35),
+        ),
+        _GradientStopRow(
+          label: l10n.appearanceMessageGradientTop,
+          color: colors.top,
+          expanded: editing == _GradientStop.top,
+          onTap: () => _onEdit(_GradientStop.top),
+        ),
+        _GradientStopRow(
+          label: l10n.appearanceMessageGradientBottom,
+          color: colors.bottom,
+          expanded: editing == _GradientStop.bottom,
+          onTap: () => _onEdit(_GradientStop.bottom),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeInOut,
+          alignment: Alignment.topCenter,
+          child: editing == null
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                  child: ColorWheelPicker(
+                    key: ValueKey(editing),
+                    color: editing == _GradientStop.top
+                        ? colors.top
+                        : colors.bottom,
+                    onChanged: (color) => _onColorChanged(editing, color),
+                  ),
+                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: FilledButton.tonal(
+            onPressed: isDefault ? null : _onReset,
+            style: FilledButton.styleFrom(shape: AppShape.buttonBorder),
+            child: Text(l10n.appearanceMessageGradientReset),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _GradientStopRow extends StatelessWidget {
+  final String label;
+  final Color color;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  const _GradientStopRow({
+    required this.label,
+    required this.color,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+          child: Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: cs.outlineVariant.withValues(alpha: 0.5),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(color: cs.onSurface, fontSize: 15),
+                ),
+              ),
+              AnimatedRotation(
+                duration: const Duration(milliseconds: 200),
+                turns: expanded ? 0.5 : 0,
+                child: Icon(
+                  Symbols.expand_more,
+                  color: cs.onSurfaceVariant,
+                  size: 24,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

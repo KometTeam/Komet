@@ -41,6 +41,10 @@ abstract final class BuildProfile {
   static const bool insecureTransport = !isStoreRelease;
   static const bool trafficCapture = !isStoreRelease;
   static const bool pranks = !isStoreRelease;
+
+  /// Call extras: an image or GIF sent as the camera, and a mute that only
+  /// tells the others the mic is off. Both mislead the other participants.
+  static const bool callExtras = !isStoreRelease;
   static const bool hiddenContentViewers = !isStoreRelease;
   static const bool digitalId = !isStoreRelease;
   static const bool ipGeoLookup = !isStoreRelease;

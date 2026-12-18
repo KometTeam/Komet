@@ -1026,7 +1026,8 @@ class _FileRow extends StatelessWidget {
     if (fileId == null) return;
     if (MediaDownloadProgress.notifier(cacheName).value != null) return;
 
-    MediaDownloadProgress.set(cacheName, 0);
+    final report = MediaDownloadProgress.reporter(cacheName);
+    report(0);
     final result = await openCachedFile(
       cacheName,
       () => messagesModule.getFileUrl(
@@ -1034,8 +1035,8 @@ class _FileRow extends StatelessWidget {
         chatId: item.chatId,
         fileId: fileId,
       ),
-      onProgress: (p) => MediaDownloadProgress.set(cacheName, p),
-      onReady: () => MediaDownloadProgress.set(cacheName, null),
+      onProgress: report,
+      onReady: () => report(null),
       download: DownloadMetadata(
         cacheName: cacheName,
         name: downloadKindForName(att.name ?? '') == DownloadKind.file
@@ -1052,7 +1053,7 @@ class _FileRow extends StatelessWidget {
       ),
     );
 
-    if (!context.mounted) return;
+    if (!context.mounted || result.cancelled) return;
     final path = result.path;
     if (result.noAppToOpen && path != null) {
       await shareUnopenableFile(context, path);

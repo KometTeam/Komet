@@ -103,6 +103,8 @@ class _GroupCallViewState extends State<GroupCallView> {
   int _accountId = 0;
   int _chatUnread = 0;
   CallVideoKey? _focus;
+  final Map<int, CallVideoSource> _preferred = {};
+  bool _sidebarOpen = true;
   List<Object> _gridVisible = const [];
   Size _gridTile = Size.zero;
 
@@ -113,6 +115,12 @@ class _GroupCallViewState extends State<GroupCallView> {
     super.initState();
     _subscribe();
     unawaited(_resolveAccount());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _publishVideoRequests();
   }
 
   @override
@@ -137,8 +145,15 @@ class _GroupCallViewState extends State<GroupCallView> {
     _infoSub = _session.infoUpdates.listen((_) {
       if (!mounted) return;
       _chatUnread = _readChatUnread();
+      _preferred.removeWhere((id, _) {
+        final p = _participant(id);
+        return p == null || !_hasBoth(p);
+      });
       final focus = _focus;
-      if (focus != null && !_isLive(focus)) _focus = null;
+      if (focus != null && !_isLive(focus)) {
+        final other = (focus.$1, _otherSource(focus.$2));
+        _focus = _isLive(other) ? other : null;
+      }
       setState(() {});
       _publishVideoRequests();
     });
@@ -158,27 +173,52 @@ class _GroupCallViewState extends State<GroupCallView> {
     return null;
   }
 
+  bool _live(CallParticipant p, CallVideoSource source) => switch (source) {
+    CallVideoSource.camera => p.isSelf ? _session.localVideo : p.videoEnabled,
+    CallVideoSource.screen => p.isSelf ? _session.localScreen : p.screenSharing,
+  };
+
   bool _isLive(CallVideoKey key) {
     final p = _participant(key.$1);
-    if (p == null) return false;
-    return switch (key.$2) {
-      CallVideoSource.camera => p.isSelf ? _session.localVideo : p.videoEnabled,
-      CallVideoSource.screen =>
-        p.isSelf ? _session.localScreen : p.screenSharing,
-    };
+    return p != null && _live(p, key.$2);
   }
 
+  bool _hasBoth(CallParticipant p) =>
+      _live(p, CallVideoSource.screen) && _live(p, CallVideoSource.camera);
+
+  static CallVideoSource _otherSource(CallVideoSource source) =>
+      source == CallVideoSource.screen
+      ? CallVideoSource.camera
+      : CallVideoSource.screen;
+
   CallVideoKey? _primaryVideo(CallParticipant p) {
-    final screen = p.isSelf ? _session.localScreen : p.screenSharing;
-    if (screen) return (p.id, CallVideoSource.screen);
-    final camera = p.isSelf ? _session.localVideo : p.videoEnabled;
-    if (camera) return (p.id, CallVideoSource.camera);
+    final preferred = _preferred[p.id];
+    if (preferred != null && _live(p, preferred)) return (p.id, preferred);
+    if (_live(p, CallVideoSource.screen)) return (p.id, CallVideoSource.screen);
+    if (_live(p, CallVideoSource.camera)) return (p.id, CallVideoSource.camera);
     return null;
   }
 
   void _setFocus(CallVideoKey? focus) {
     if (focus == _focus) return;
-    setState(() => _focus = focus);
+    final p = focus == null ? null : _participant(focus.$1);
+    setState(() {
+      if (p != null && _hasBoth(p)) _preferred[p.id] = focus!.$2;
+      _focus = focus;
+    });
+    _publishVideoRequests();
+  }
+
+  void _showSource(int id, CallVideoSource source) {
+    setState(() {
+      _preferred[id] = source;
+      if (_focus?.$1 == id) _focus = (id, source);
+    });
+    _publishVideoRequests();
+  }
+
+  void _toggleSidebar() {
+    setState(() => _sidebarOpen = !_sidebarOpen);
     _publishVideoRequests();
   }
 
@@ -195,18 +235,27 @@ class _GroupCallViewState extends State<GroupCallView> {
     final focus = _focus;
     if (focus != null) {
       views[focus] = CallSession.stageVideoRequest;
-      final width = MediaQuery.sizeOf(context).width;
-      final height = _stripHeight(width >= GroupCallView.wideBreakpoint);
-      final tile = Size(height * CallStrip.aspect, height) * ratio;
-      final ids = _stripIds(focus);
-      final fitting = CallStrip.fittingCount(width, height, 8);
-      for (final id in ids.take(fitting)) {
+      final screen = MediaQuery.sizeOf(context);
+      final wide = screen.width >= GroupCallView.wideBreakpoint;
+      final axis = wide ? Axis.vertical : Axis.horizontal;
+      final extent = wide ? _sidebarWidth(screen.width) : _stripExtent;
+      final showsStrip = !wide || _sidebarOpen;
+      final tile = CallStrip.tileSize(extent, axis) * ratio;
+      final fitting = showsStrip
+          ? CallStrip.fittingCount(
+              wide ? screen.height : screen.width,
+              extent,
+              _stripGap,
+              axis: axis,
+            )
+          : 0;
+      for (final id in _stripIds(focus).take(fitting)) {
         final p = _participant(id);
         if (p == null) continue;
         final key = p.id == focus.$1
-            ? (p.id, CallVideoSource.camera)
+            ? (p.id, _otherSource(focus.$2))
             : _primaryVideo(p);
-        if (key != null && !views.containsKey(key)) {
+        if (key != null && _isLive(key) && !views.containsKey(key)) {
           views[key] = (size: tile, cover: true);
         }
       }
@@ -220,11 +269,16 @@ class _GroupCallViewState extends State<GroupCallView> {
     _session.setVideoRequests(views);
   }
 
-  static double _stripHeight(bool wide) => wide ? 120 : 92;
+  static const double _stripExtent = 92;
+  static const double _stripGap = 8;
+
+  static double _sidebarWidth(double screenWidth) =>
+      (screenWidth * 0.18).clamp(200.0, 280.0);
 
   List<int> _stripIds(CallVideoKey focus) => [
     for (final p in _ordered())
-      if (p.id != focus.$1 || focus.$2 == CallVideoSource.screen) p.id,
+      if (p.id != focus.$1 || focus.$2 == CallVideoSource.screen || _hasBoth(p))
+        p.id,
   ];
 
   void _onChatsChanged() {
@@ -509,7 +563,7 @@ class _GroupCallViewState extends State<GroupCallView> {
                       widget.onToggleScreen();
                     }),
                   ),
-                  if (session.localVideo)
+                  if (session.localVideo && !session.localImageCamera)
                     ListTile(
                       leading: const Icon(Symbols.cameraswitch),
                       title: Text(l10n.callSwitchCamera),
@@ -566,7 +620,7 @@ class _GroupCallViewState extends State<GroupCallView> {
     final peer = focus == null ? null : _participant(focus.$1);
     final remote = peer != null && !peer.isSelf ? peer : null;
     return CallFullscreenScope(
-      stage: focus,
+      stage: focus?.$1,
       screen: remote != null && focus?.$2 == CallVideoSource.screen
           ? _session.remoteScreenOf(remote.id)
           : null,
@@ -836,7 +890,9 @@ class _GroupCallViewState extends State<GroupCallView> {
     final CallVideoKey? video = source == null
         ? _primaryVideo(p)
         : (p.id, source);
+    final shown = video?.$2;
     final expandable = video != null && _isLive(video);
+    final swappable = source == null && _hasBoth(p);
     return CallParticipantTile(
       name: view.name,
       avatarUrl: view.avatarUrl,
@@ -848,10 +904,12 @@ class _GroupCallViewState extends State<GroupCallView> {
       screenSharing: p.screenSharing,
       networkRating: p.networkRating,
       videoStalled: p.videoStalled,
-      media: (avatar) => widget.mediaOf(p, avatar, source: source),
+      media: (avatar) => widget.mediaOf(p, avatar, source: shown),
       onTap: () => _openParticipantMenu(p),
       expandTooltip: l10n.callTooltipExpand,
       onExpand: expandable ? () => _setFocus(video) : null,
+      showing: swappable ? shown : null,
+      onSwapSource: swappable ? (other) => _showSource(p.id, other) : null,
       info: () => callParticipantInfo(l10n, _session, p),
     );
   }
@@ -870,6 +928,7 @@ class _GroupCallViewState extends State<GroupCallView> {
     final p = _participant(focus.$1)!;
     final view = widget.resolve(p);
     final screen = focus.$2 == CallVideoSource.screen;
+    final both = _hasBoth(p);
     final muted = p.isSelf ? widget.muted : !p.audioEnabled;
     final avatar = Center(
       child: KometAvatar(
@@ -880,10 +939,24 @@ class _GroupCallViewState extends State<GroupCallView> {
       ),
     );
     return CallStage(
-      key: ValueKey(focus),
+      key: ValueKey(p.id),
+      mediaKey: focus,
       media: widget.mediaOf(p, avatar, source: focus.$2, stage: true) ?? avatar,
-      label: screen ? l10n.callScreenOf(view.name) : view.name,
-      labelIcon: screen ? Symbols.screen_share : Symbols.videocam,
+      label: screen && !both ? l10n.callScreenOf(view.name) : view.name,
+      labelIcon: both
+          ? Symbols.person
+          : screen
+          ? Symbols.screen_share
+          : Symbols.videocam,
+      sourceSwitch: both
+          ? (iconsOnly) => CallSourceSwitch(
+              value: focus.$2,
+              onChanged: (source) => _showSource(p.id, source),
+              screenLabel: l10n.callScreenLabel,
+              cameraLabel: l10n.callCameraLabel,
+              iconsOnly: iconsOnly,
+            )
+          : null,
       speaking: !screen && !muted && _session.isSpeaking(p.id),
       collapseTooltip: l10n.callExitFocus,
       onCollapse: () => _setFocus(null),
@@ -896,31 +969,60 @@ class _GroupCallViewState extends State<GroupCallView> {
   }
 
   Widget _stage(bool wide, CallVideoKey focus, VoidCallback toggleFullscreen) {
-    final handPositions = _session.handPositions;
+    final l10n = AppLocalizations.of(context)!;
     final strip = _stripIds(focus);
-    final gap = wide ? 10.0 : 8.0;
+    final stage = _stageView(focus, toggleFullscreen);
+    if (wide) {
+      final sidebar = _sidebarWidth(MediaQuery.sizeOf(context).width);
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: stage),
+            if (strip.isNotEmpty) ...[
+              CallSidebarHandle(
+                open: _sidebarOpen,
+                tooltip: _sidebarOpen
+                    ? l10n.callHideParticipants
+                    : l10n.callShowParticipants,
+                onTap: _toggleSidebar,
+              ),
+              _Sidebar(
+                open: _sidebarOpen,
+                width: sidebar,
+                child: _strip(focus, strip, Axis.vertical, sidebar),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
     return Padding(
-      padding: EdgeInsets.fromLTRB(8, 12, 8, wide ? 12 : 8),
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
       child: Column(
         children: [
-          Expanded(child: _stageView(focus, toggleFullscreen)),
+          Expanded(child: stage),
           if (strip.isNotEmpty) ...[
-            SizedBox(height: gap),
-            CallStrip<int>(
-              ids: strip,
-              height: _stripHeight(wide),
-              gap: 8,
-              tileBuilder: (context, id, size) {
-                final other = _participant(id)!;
-                return _participantTile(
-                  other,
-                  handPositions,
-                  source: id == focus.$1 ? CallVideoSource.camera : null,
-                );
-              },
-            ),
+            const SizedBox(height: _stripGap),
+            _strip(focus, strip, Axis.horizontal, _stripExtent),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _strip(CallVideoKey focus, List<int> ids, Axis axis, double extent) {
+    final handPositions = _session.handPositions;
+    return CallStrip<int>(
+      ids: ids,
+      axis: axis,
+      extent: extent,
+      gap: _stripGap,
+      tileBuilder: (context, id, size) => _participantTile(
+        _participant(id)!,
+        handPositions,
+        source: id == focus.$1 ? _otherSource(focus.$2) : null,
       ),
     );
   }
@@ -1083,7 +1185,11 @@ class _GroupCallViewState extends State<GroupCallView> {
             icon: Symbols.mic,
             slashAsset: 'assets/lottie/ic_mic_on_to_off.json',
             slashed: muted,
-            label: muted ? l10n.callUnmute : l10n.callMute,
+            label: muted
+                ? (session.isFakeMuted
+                      ? l10n.callMicStillLive
+                      : l10n.callUnmute)
+                : l10n.callMute,
             background: muted ? cs.primary : cs.surfaceContainerHighest,
             foreground: muted ? cs.onPrimary : cs.onSurface,
             onTap: () => _guarded(
@@ -1140,6 +1246,38 @@ class _GroupCallViewState extends State<GroupCallView> {
           onTap: widget.onHangup,
         ),
       ],
+    );
+  }
+}
+
+class _Sidebar extends StatelessWidget {
+  final bool open;
+  final double width;
+  final Widget child;
+
+  const _Sidebar({
+    required this.open,
+    required this.width,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: open ? 1 : 0),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      child: SizedBox(width: width, child: child),
+      builder: (context, shown, child) {
+        if (shown <= 0) return const SizedBox.shrink();
+        return ClipRect(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            widthFactor: shown,
+            child: child,
+          ),
+        );
+      },
     );
   }
 }

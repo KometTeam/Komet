@@ -33,6 +33,7 @@ import 'call_controls.dart';
 import 'call_fullscreen.dart';
 import 'call_glyphs.dart';
 import 'call_mic_sheet.dart';
+import 'call_settings_sheet.dart';
 import 'call_participant_tile.dart';
 import 'call_participants_sheet.dart';
 import 'call_stage.dart';
@@ -86,6 +87,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
   late final AnimationController _videoController;
   final RTCVideoRenderer _remoteRenderer = RTCVideoRenderer();
   final RTCVideoRenderer _localRenderer = RTCVideoRenderer();
+  final RTCVideoRenderer _localCameraRenderer = RTCVideoRenderer();
   final Map<int, RTCVideoRenderer> _tileRenderers = {};
   StreamSubscription<int>? _tileStreamSub;
   bool _rendererReady = false;
@@ -213,6 +215,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
   Future<void> _initRenderer() async {
     await _remoteRenderer.initialize();
     await _localRenderer.initialize();
+    await _localCameraRenderer.initialize();
     if (!mounted) return;
     _rendererReady = true;
     _localRendererReady = true;
@@ -492,7 +495,14 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
 
   void _syncLocalPreview() {
     if (!_localRendererReady) return;
-    _localRenderer.srcObject = _session?.localVideoStream;
+    final session = _session;
+    _localRenderer.srcObject = session?.localVideoStream;
+    final cameraBeside =
+        session != null && session.localScreen && session.localVideo;
+    final camera = cameraBeside ? session.localCameraStream : null;
+    if (_localCameraRenderer.srcObject?.id != camera?.id) {
+      _localCameraRenderer.srcObject = camera;
+    }
   }
 
   @override
@@ -520,8 +530,12 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     _videoController.dispose();
     if (_rendererReady) _remoteRenderer.srcObject = null;
     _remoteRenderer.dispose();
-    if (_localRendererReady) _localRenderer.srcObject = null;
+    if (_localRendererReady) {
+      _localRenderer.srcObject = null;
+      _localCameraRenderer.srcObject = null;
+    }
     _localRenderer.dispose();
+    _localCameraRenderer.dispose();
     super.dispose();
   }
 
@@ -558,6 +572,19 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
         ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain
         : RTCVideoViewObjectFit.RTCVideoViewObjectFitCover;
     if (p.isSelf) {
+      if (source == CallVideoSource.camera && session.localScreen) {
+        if (!session.localVideo ||
+            !_localRendererReady ||
+            _localCameraRenderer.srcObject == null) {
+          return null;
+        }
+        return CallVideoView(
+          renderer: _localCameraRenderer,
+          mirror: session.mirrorsLocalCamera,
+          objectFit: fit,
+          placeholder: avatar,
+        );
+      }
       final local = switch (source) {
         CallVideoSource.camera => session.localVideo,
         CallVideoSource.screen => session.localScreen,
@@ -595,6 +622,16 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
     final session = _session;
     if (session == null) return;
     showCallMicrophoneSheet(
+      context,
+      session: session,
+      scheme: _darkScheme(context),
+    );
+  }
+
+  void _showCameras() {
+    final session = _session;
+    if (session == null) return;
+    showCallCameraSheet(
       context,
       session: session,
       scheme: _darkScheme(context),
@@ -794,7 +831,7 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: CallStrip<String>(
                         ids: strip,
-                        height: wide ? 120 : 92,
+                        extent: wide ? 120 : 92,
                         tileBuilder: (context, id, size) => id == 'peer'
                             ? _peerStripTile(session)
                             : _selfStripTile(session),
@@ -1284,8 +1321,9 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
           foreground: video ? cs.onPrimary : cs.onSurface,
           busy: _videoBusy,
           onTap: _toggleVideo,
+          onLongPress: _showCameras,
         ),
-        if (video)
+        if (video && _session?.localImageCamera != true)
           CallButton(
             icon: Symbols.cameraswitch,
             label: l10n.callSwitchCamera,
@@ -1308,7 +1346,9 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
           slashedIcon: Symbols.mic_off,
           slashed: _isMuted,
           label: _isMuted
-              ? (LaunchFlags.noMute ? l10n.callMicStillLive : l10n.callUnmute)
+              ? (LaunchFlags.noMute || _session?.isFakeMuted == true
+                    ? l10n.callMicStillLive
+                    : l10n.callUnmute)
               : l10n.callMute,
           background: _isMuted ? cs.primary : cs.surfaceContainerHighest,
           foreground: _isMuted ? cs.onPrimary : cs.onSurface,
@@ -1489,6 +1529,8 @@ class _CallInfoSheet extends StatelessWidget {
         _badge(cs, Symbols.noise_control_on, l10n.callBadgeNoiseSuppression),
       if (info?.animoji == true)
         _badge(cs, Symbols.mood, l10n.callBadgeAnimoji),
+      if (info?.serverRelay == true)
+        _badge(cs, Symbols.dns, l10n.callBadgeServerRelay),
     ];
 
     return SafeArea(

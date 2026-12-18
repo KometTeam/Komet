@@ -3,7 +3,7 @@ import '../../../../backend/modules/chats.dart'
 import '../../../../backend/modules/contacts.dart' show PhoneLookupResult;
 import '../../../../core/storage/search_history_store.dart';
 
-enum SearchCategory { all, chats, channels, bots, messages }
+enum SearchCategory { all, chats, channels, bots, messages, files }
 
 typedef SearchPeerTest = bool Function(int userId);
 
@@ -99,6 +99,7 @@ class SearchResults {
         ],
       ),
       SearchCategory.messages => SearchResults(messages: messages),
+      SearchCategory.files => SearchResults.empty,
     };
   }
 }
@@ -121,6 +122,6 @@ bool historyFits(
     SearchCategory.chats => !bot && !isChannelType(entry.chatType),
     SearchCategory.channels => isChannelType(entry.chatType),
     SearchCategory.bots => bot,
-    SearchCategory.messages => false,
+    SearchCategory.messages || SearchCategory.files => false,
   };
 }

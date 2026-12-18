@@ -17,10 +17,13 @@ import 'package:komet/core/crypto/message_decryption_cache.dart';
 import 'package:komet/core/utils/haptics.dart';
 import 'package:komet/core/utils/text_format.dart';
 import 'package:komet/frontend/widgets/animated_text_swap.dart';
+import 'package:komet/frontend/widgets/attachment/bubbles/meta_marks.dart'
+    show messageMetaNotes;
 import 'package:komet/frontend/widgets/liquid_glass.dart';
 import 'package:komet/frontend/widgets/message_actions_overlay.dart'
     show
         MessageActionItem,
+        MessageActionNote,
         MessageActionsController,
         MessageActionsInteraction,
         MessageReader,
@@ -266,6 +269,7 @@ class SelectableMessageRow extends StatefulWidget {
   final CachedMessage message;
   final bool outgoing;
   final bool failedSend;
+  final bool likelyForwarded;
   final ValueListenable<Set<String>> selectedIds;
   final Animation<double> selectionAnim;
   final bool Function() isSelectionActive;
@@ -312,6 +316,7 @@ class SelectableMessageRow extends StatefulWidget {
     required this.message,
     required this.outgoing,
     this.failedSend = false,
+    this.likelyForwarded = false,
     required this.selectedIds,
     required this.selectionAnim,
     required this.isSelectionActive,
@@ -440,6 +445,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       interaction: MessageActionsInteraction.tap,
       editHistory: failed ? null : widget.message.editHistory,
       infoRows: failed ? null : _infoRows(),
+      notes: failed ? const [] : _metaNotes(),
       loadReadBy: failed ? null : widget.loadReadBy,
       onReaderTap: failed ? null : widget.onReaderTap,
       loadReportReasons: failed ? null : widget.loadReportReasons,
@@ -483,6 +489,12 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
   List<MessageInfoRow>? _infoRows() => AppShowExtraInfo.current.value
       ? buildMessageInfoRows(widget.message)
       : null;
+
+  List<MessageActionNote> _metaNotes() => messageMetaNotes(
+    AppLocalizations.of(context)!,
+    likelyForwarded: widget.likelyForwarded,
+    typingMs: widget.message.typingMs,
+  );
 
   ChatReactionSettings? get _settings => widget.reactionSettings?.value;
 
@@ -564,6 +576,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       interaction: MessageActionsInteraction.click,
       editHistory: failed ? null : widget.message.editHistory,
       infoRows: failed ? null : _infoRows(),
+      notes: failed ? const [] : _metaNotes(),
       loadReadBy: failed ? null : widget.loadReadBy,
       onReaderTap: failed ? null : widget.onReaderTap,
       loadReportReasons: failed ? null : widget.loadReportReasons,

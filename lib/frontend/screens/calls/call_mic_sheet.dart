@@ -5,6 +5,7 @@ import '../../../core/calls/audio_devices.dart';
 import '../../../core/calls/call_session.dart';
 import '../../../core/calls/pulse_audio.dart';
 import '../../../core/config/app_fonts.dart';
+import '../../../core/config/komet_settings.dart';
 import '../../../core/config/launch_flags.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../widgets/custom_notification.dart';
@@ -136,6 +137,7 @@ class _MicrophoneSheetState extends State<_MicrophoneSheet> {
           children: [
             _header(cs, l10n),
             if (LaunchFlags.noMute) _noMuteHint(cs, l10n),
+            if (KometSettings.callExtras.value) _fakeMuteTile(cs, l10n),
             if (options == null)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 24),
@@ -221,6 +223,25 @@ class _MicrophoneSheetState extends State<_MicrophoneSheet> {
         ),
       ],
     ),
+  );
+
+  Future<void> _setFakeMute(bool on) async {
+    await widget.session.setMuted(on, fake: on);
+    if (mounted) setState(() {});
+  }
+
+  Widget _fakeMuteTile(ColorScheme cs, AppLocalizations l10n) => SwitchListTile(
+    secondary: Icon(Symbols.voice_over_off, color: cs.onSurface),
+    title: Text(
+      l10n.callFakeMute,
+      style: TextStyle(color: cs.onSurface, fontSize: 16),
+    ),
+    subtitle: Text(
+      l10n.callFakeMuteSubtitle,
+      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13),
+    ),
+    value: widget.session.isFakeMuted,
+    onChanged: _setFakeMute,
   );
 
   Widget _noMuteHint(ColorScheme cs, AppLocalizations l10n) => Padding(

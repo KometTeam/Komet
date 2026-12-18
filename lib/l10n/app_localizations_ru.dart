@@ -1021,6 +1021,21 @@ class AppLocalizationsRu extends AppLocalizations {
       'Экспериментально — живые полосы под интерфейсом';
 
   @override
+  String get appearanceMessageGradientTitle => 'Тематический градиент';
+
+  @override
+  String get appearanceMessageGradientSubtitle => 'Для сообщений';
+
+  @override
+  String get appearanceMessageGradientTop => 'Верхний цвет';
+
+  @override
+  String get appearanceMessageGradientBottom => 'Нижний цвет';
+
+  @override
+  String get appearanceMessageGradientReset => 'Сбросить цвета';
+
+  @override
   String get appearanceAccentColorTitle => 'Акцентный цвет';
 
   @override
@@ -1150,6 +1165,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get callInfoGuess => 'Похоже на';
+
+  @override
+  String get callInfoDevices => 'Устройства в сети';
+
+  @override
+  String get callInfoDeviceInCall => 'в звонке';
 
   @override
   String get callGuessBrowser => 'браузер';
@@ -1429,6 +1450,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get callScreenLabel => 'Экран';
 
   @override
+  String get callCameraLabel => 'Камера';
+
+  @override
+  String get callViewCamera => 'Показать камеру';
+
+  @override
+  String get callViewScreen => 'Показать трансляцию';
+
+  @override
+  String get callShowParticipants => 'Показать участников';
+
+  @override
+  String get callHideParticipants => 'Скрыть участников';
+
+  @override
   String get callUnmute => 'Вкл. звук';
 
   @override
@@ -1572,6 +1608,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get callBadgeAnimoji => 'Анимодзи';
+
+  @override
+  String get callBadgeServerRelay => 'Через сервер';
 
   @override
   String get callInfoNoDataYet => 'Данные появятся после соединения…';
@@ -3103,15 +3142,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get editContactError => 'Не удалось сохранить изменения';
 
   @override
-  String get downloadsTitle => 'Недавние загрузки';
-
-  @override
-  String get downloadsTooltip => 'Загрузки';
-
-  @override
-  String get downloadsSettings => 'Настройки';
-
-  @override
   String get downloadsEmpty => 'Скачанные файлы появятся здесь';
 
   @override
@@ -3140,9 +3170,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get audioPlaybackFailed => 'Не удалось воспроизвести файл';
-
-  @override
-  String get downloadsClearHistory => 'Очистить историю загрузок';
 
   @override
   String get downloadsClearTitle => 'Очистить историю загрузок?';
@@ -6359,6 +6386,34 @@ class AppLocalizationsRu extends AppLocalizations {
       'Каждые ~10 секунд сверяет, когда вы были онлайн. Полезно для проверки ghost mode';
 
   @override
+  String get kometSettingsCallsHeader => 'Звонки';
+
+  @override
+  String get kometSettingsCallExtrasLabel => 'Доп. функции в звонках';
+
+  @override
+  String get kometSettingsCallExtrasSubtitle =>
+      'Картинка или GIF вместо камеры и фейковое выключение микрофона. Включаются долгим нажатием на кнопки камеры и микрофона в звонке';
+
+  @override
+  String get callFakeMute => 'Фейковый мьют';
+
+  @override
+  String get callFakeMuteSubtitle =>
+      'Собеседники видят выключенный микрофон, но продолжают вас слышать';
+
+  @override
+  String get callImageCamera => 'Изображение или GIF';
+
+  @override
+  String get callImageCameraSubtitle => 'Уходит в звонок вместо камеры';
+
+  @override
+  String callImageCameraFailed(Object error) {
+    return 'Не удалось показать изображение: $error';
+  }
+
+  @override
   String get kometSettingsDebugHeader => 'Отладка';
 
   @override
@@ -6449,6 +6504,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get fileBubbleDownloadFailedReason => 'не удалось загрузить';
+
+  @override
+  String get fileBubbleCancelDownload => 'Отменить загрузку';
 
   @override
   String get storyComposerUploadUrlFailed =>
@@ -7683,6 +7741,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get searchCategoryMessages => 'Сообщения';
+
+  @override
+  String get searchCategoryFiles => 'Файлы';
+
+  @override
+  String get searchFilesDownloaded => 'Скачанные';
+
+  @override
+  String get searchFilesNotFound => 'Среди скачанных файлов такого нет';
 
   @override
   String get searchRecent => 'Недавние';

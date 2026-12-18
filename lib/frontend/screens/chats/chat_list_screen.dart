@@ -49,7 +49,6 @@ import '../../../core/utils/format.dart';
 import '../../../models/shared_payload.dart';
 import '../../widgets/rich_message_controller.dart';
 import 'share_composer_bar.dart';
-import '../../../core/utils/download_history.dart';
 import '../../../core/utils/link_opener.dart';
 import '../../../core/utils/text_format.dart';
 import '../../../core/utils/update_checker.dart';
@@ -128,7 +127,6 @@ import '../stories/story_ring.dart';
 import '../../widgets/attachment/bubbles/bubble_context.dart';
 import '../../widgets/sending_clock_icon.dart';
 import '../stories/story_viewer_screen.dart';
-import '../downloads_screen.dart';
 import '../../widgets/media_playback_pill.dart';
 import '../../../core/config/app_fonts.dart';
 import '../lock/lock_glyph.dart';
@@ -2534,22 +2532,6 @@ class _ChatListScreenState extends State<ChatListScreen>
                                     if (!widget.forwardMode &&
                                         !widget.archiveMode &&
                                         !_shareMode)
-                                      IconButton(
-                                        key: const ValueKey('downloads-button'),
-                                        tooltip: AppLocalizations.of(
-                                          context,
-                                        )!.downloadsTooltip,
-                                        icon: Icon(
-                                          Symbols.download_for_offline,
-                                          color: cs.outline,
-                                          weight: 400,
-                                        ),
-                                        onPressed: () =>
-                                            unawaited(_openDownloads()),
-                                      ),
-                                    if (!widget.forwardMode &&
-                                        !widget.archiveMode &&
-                                        !_shareMode)
                                       const _LockNowButton(),
                                     PopupMenuButton<int>(
                                       icon: Icon(
@@ -4736,66 +4718,6 @@ class _ChatListScreenState extends State<ChatListScreen>
       case 2:
         unawaited(_markAllChatsRead());
     }
-  }
-
-  Future<void> _openDownloads() async {
-    final record = await pushSwipeable<DownloadRecord>(
-      context,
-      (_) => const DownloadsScreen(),
-      settings: const RouteSettings(name: DownloadsScreen.routeName),
-    );
-    if (record == null || !mounted) return;
-    await _openDownloadedMessage(record);
-  }
-
-  Future<void> _openDownloadedMessage(DownloadRecord record) async {
-    final chatId = record.chatId;
-    final messageId = record.messageId;
-    if (chatId == null || messageId == null || messageId.isEmpty) return;
-    final profile = _profile ?? await AppDatabase.loadActiveProfile();
-    if (profile == null || !mounted) return;
-
-    CachedChat? chat;
-    for (final item in _chats) {
-      if (item.id == chatId) {
-        chat = item;
-        break;
-      }
-    }
-    if (chat == null) {
-      await chats.ensureChatCached(api, profile.id, chatId);
-      final cached = await chats.getChat(profile.id, chatId);
-      if (cached.isNotEmpty) chat = cached.first;
-    }
-    if (!mounted) return;
-
-    final selection = DesktopChatSelection(
-      chatId: chatId,
-      name:
-          chat?.title ??
-          (record.sourceName.trim().isEmpty
-              ? AppLocalizations.of(context)!.hubChatTileTitle
-              : record.sourceName.trim()),
-      imageUrl: chat?.iconUrl ?? '',
-      chatType: chat?.type ?? 'CHAT',
-      initialMessageId: messageId,
-      initialMessageTime: record.messageTime,
-    );
-    if (widget.onChatSelected != null) {
-      widget.onChatSelected!(selection);
-      return;
-    }
-    pushSwipeable(
-      context,
-      (_) => ChatScreen(
-        chatId: selection.chatId,
-        name: selection.name,
-        imageUrl: selection.imageUrl,
-        chatType: selection.chatType,
-        initialMessageId: selection.initialMessageId,
-        initialMessageTime: selection.initialMessageTime,
-      ),
-    );
   }
 
   void _openSearch() =>

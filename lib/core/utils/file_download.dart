@@ -9,13 +9,20 @@ class FileDownloadResult {
   final String? path;
   final String? error;
   final bool noAppToOpen;
+  final bool cancelled;
 
   const FileDownloadResult({
     required this.ok,
     this.path,
     this.error,
     this.noAppToOpen = false,
+    this.cancelled = false,
   });
+
+  static const FileDownloadResult cancellation = FileDownloadResult(
+    ok: false,
+    cancelled: true,
+  );
 }
 
 // #***! открыть файл, скачав если надо
@@ -75,11 +82,18 @@ Future<FileDownloadResult> ensureCachedFile(
     onReady?.call();
   }
 
+  final ticket = MediaCache.cancellationTicket(cacheName);
+  bool cancelled() => MediaCache.isCancelled(cacheName, ticket);
+
   try {
     var file = await MediaCache.existing(cacheName);
 
     if (file == null) {
       final url = await resolveUrl();
+      if (cancelled()) {
+        ready();
+        return FileDownloadResult.cancellation;
+      }
       if (url == null || url.isEmpty) {
         ready();
         return const FileDownloadResult(ok: false, error: 'нет ссылки');
@@ -87,8 +101,17 @@ Future<FileDownloadResult> ensureCachedFile(
       file = await MediaCache.getOrDownload(
         cacheName,
         url,
-        onProgress: onProgress,
+        onProgress: onProgress == null
+            ? null
+            : (value) {
+                if (!cancelled()) onProgress(value);
+              },
+        cancelTicket: ticket,
       );
+      if (cancelled()) {
+        ready();
+        return FileDownloadResult.cancellation;
+      }
       if (file == null) {
         ready();
         return const FileDownloadResult(ok: false, error: 'ошибка загрузки');

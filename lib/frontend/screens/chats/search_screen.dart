@@ -18,11 +18,19 @@ import '../../widgets/small_spinner.dart';
 import '../../widgets/swipe_route.dart';
 import '../contacts/open_contact_profile.dart';
 import 'chat_screen.dart';
+import 'search/search_downloads.dart';
 import 'search/search_results.dart';
 import '../../widgets/official_name.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({
+    super.key,
+    this.initialCategory = SearchCategory.all,
+    this.highlightDownload,
+  });
+
+  final SearchCategory initialCategory;
+  final String? highlightDownload;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -41,7 +49,8 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _loading = false;
   SearchResults _results = SearchResults.empty;
   Map<int, Map<String, dynamic>> _msgChatMeta = const {};
-  SearchCategory _category = SearchCategory.all;
+  late SearchCategory _category = widget.initialCategory;
+  bool _searchStale = false;
   List<SearchHistoryEntry> _history = const [];
   final Set<int> _bots = {};
   final Set<int> _checkedPeers = {};
@@ -57,9 +66,11 @@ class _SearchScreenState extends State<SearchScreen> {
       unawaited(_loadHistory());
       unawaited(_checkPeers(_listedDialogPeers()));
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNode.requestFocus();
-    });
+    if (widget.initialCategory != SearchCategory.files) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
   }
 
   @override
@@ -143,6 +154,10 @@ class _SearchScreenState extends State<SearchScreen> {
       _category = category;
       _listedExpanded = false;
     });
+    if (category != SearchCategory.files && _searchStale) {
+      _searchStale = false;
+      if (_controller.text.trim().isNotEmpty) unawaited(_runSearch());
+    }
   }
 
   void _onChanged(String value) {
@@ -153,6 +168,15 @@ class _SearchScreenState extends State<SearchScreen> {
         _loading = false;
         _results = SearchResults.empty;
         _msgChatMeta = const {};
+      });
+      return;
+    }
+    if (_category == SearchCategory.files) {
+      _debounce.cancel();
+      _seq++;
+      setState(() {
+        _searchStale = true;
+        _loading = false;
       });
       return;
     }
@@ -412,7 +436,14 @@ class _SearchScreenState extends State<SearchScreen> {
           onSelected: _selectCategory,
         ),
       ),
-      body: query.isEmpty ? _buildIdle(cs) : _buildResults(cs, query),
+      body: _category == SearchCategory.files
+          ? SearchDownloads(
+              query: query,
+              highlightCacheName: widget.highlightDownload,
+            )
+          : query.isEmpty
+          ? _buildIdle(cs)
+          : _buildResults(cs, query),
     );
   }
 
@@ -830,6 +861,7 @@ class SearchCategoryBar extends StatelessWidget implements PreferredSizeWidget {
         SearchCategory.channels => l10n.searchCategoryChannels,
         SearchCategory.bots => l10n.searchCategoryBots,
         SearchCategory.messages => l10n.searchCategoryMessages,
+        SearchCategory.files => l10n.searchCategoryFiles,
       };
 
   @override
@@ -842,18 +874,46 @@ class SearchCategoryBar extends StatelessWidget implements PreferredSizeWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         children: [
           for (final category in SearchCategory.values)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: ChoiceChip(
-                key: ValueKey(category),
-                label: Text(labelOf(l10n, category)),
-                selected: category == selected,
-                showCheckmark: false,
-                onSelected: (_) => onSelected(category),
+            _RevealOnMount(
+              reveal: category == selected,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ChoiceChip(
+                  key: ValueKey(category),
+                  label: Text(labelOf(l10n, category)),
+                  selected: category == selected,
+                  showCheckmark: false,
+                  onSelected: (_) => onSelected(category),
+                ),
               ),
             ),
         ],
       ),
     );
   }
+}
+
+class _RevealOnMount extends StatefulWidget {
+  const _RevealOnMount({required this.reveal, required this.child});
+
+  final bool reveal;
+  final Widget child;
+
+  @override
+  State<_RevealOnMount> createState() => _RevealOnMountState();
+}
+
+class _RevealOnMountState extends State<_RevealOnMount> {
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.reveal) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(context, alignment: 0.5);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

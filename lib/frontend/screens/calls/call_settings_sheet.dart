@@ -1,12 +1,16 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/calls/call_admin.dart';
+import '../../../core/calls/call_image_frames.dart';
 import '../../../core/calls/call_session.dart';
 import '../../../core/calls/camera_devices.dart';
 import '../../../core/config/app_fonts.dart';
+import '../../../core/config/komet_settings.dart';
+import '../../../core/security/app_lock.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../widgets/custom_notification.dart';
 import '../../widgets/sheet_helpers.dart';
@@ -238,6 +242,28 @@ class _CameraSheet extends StatefulWidget {
 class _CameraSheetState extends State<_CameraSheet> {
   late final Future<List<VideoInputDevice>> _cameras = CameraDevices.cameras();
   String? _switching;
+  bool _loadingImage = false;
+
+  bool get _idle => _switching == null && !_loadingImage;
+
+  Future<void> _pickImage() async {
+    final l10n = AppLocalizations.of(context)!;
+    final picked = await AppLock.instance.external(
+      () => FilePicker.platform.pickFiles(type: FileType.image),
+    );
+    final path = picked?.files.firstOrNull?.path;
+    if (path == null || !mounted) return;
+    setState(() => _loadingImage = true);
+    try {
+      final image = await CallImageFrames.load(path);
+      await widget.session.startImageCamera(image);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loadingImage = false);
+      showCustomNotification(context, l10n.callImageCameraFailed(e));
+    }
+  }
 
   Future<void> _select(VideoInputDevice camera) async {
     final l10n = AppLocalizations.of(context)!;
@@ -305,13 +331,34 @@ class _CameraSheetState extends State<_CameraSheet> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : null,
-                  onTap: _switching == null ? () => _select(cameras[i]) : null,
+                  onTap: _idle ? () => _select(cameras[i]) : null,
                 ),
+              if (KometSettings.callExtras.value) _imageTile(cs, l10n),
               const SizedBox(height: 8),
             ],
           );
         },
       ),
+    );
+  }
+
+  Widget _imageTile(ColorScheme cs, AppLocalizations l10n) {
+    final active = widget.session.localImageCamera;
+    return ListTile(
+      leading: Icon(
+        active ? Symbols.radio_button_checked : Symbols.gif_box,
+        color: active ? cs.primary : null,
+      ),
+      title: Text(l10n.callImageCamera),
+      subtitle: Text(l10n.callImageCameraSubtitle),
+      trailing: _loadingImage
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Symbols.image),
+      onTap: _idle ? _pickImage : null,
     );
   }
 }

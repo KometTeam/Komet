@@ -1019,6 +1019,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Experimental — living bars beneath the interface';
 
   @override
+  String get appearanceMessageGradientTitle => 'Theme gradient';
+
+  @override
+  String get appearanceMessageGradientSubtitle => 'For messages';
+
+  @override
+  String get appearanceMessageGradientTop => 'Top color';
+
+  @override
+  String get appearanceMessageGradientBottom => 'Bottom color';
+
+  @override
+  String get appearanceMessageGradientReset => 'Reset colors';
+
+  @override
   String get appearanceAccentColorTitle => 'Accent color';
 
   @override
@@ -1147,6 +1162,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callInfoGuess => 'Looks like';
+
+  @override
+  String get callInfoDevices => 'Devices online';
+
+  @override
+  String get callInfoDeviceInCall => 'in the call';
 
   @override
   String get callGuessBrowser => 'browser';
@@ -1427,6 +1448,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callScreenLabel => 'Screen';
 
   @override
+  String get callCameraLabel => 'Camera';
+
+  @override
+  String get callViewCamera => 'Show camera';
+
+  @override
+  String get callViewScreen => 'Show screen';
+
+  @override
+  String get callShowParticipants => 'Show participants';
+
+  @override
+  String get callHideParticipants => 'Hide participants';
+
+  @override
   String get callUnmute => 'Unmute';
 
   @override
@@ -1570,6 +1606,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callBadgeAnimoji => 'Animoji';
+
+  @override
+  String get callBadgeServerRelay => 'Via server';
 
   @override
   String get callInfoNoDataYet => 'Data will appear after connecting…';
@@ -3089,15 +3128,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editContactError => 'Couldn\'t save changes';
 
   @override
-  String get downloadsTitle => 'Recent downloads';
-
-  @override
-  String get downloadsTooltip => 'Downloads';
-
-  @override
-  String get downloadsSettings => 'Settings';
-
-  @override
   String get downloadsEmpty => 'Downloaded files will appear here';
 
   @override
@@ -3126,9 +3156,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioPlaybackFailed => 'Couldn\'t play the file';
-
-  @override
-  String get downloadsClearHistory => 'Clear download history';
 
   @override
   String get downloadsClearTitle => 'Clear download history?';
@@ -6302,6 +6329,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'Checks every ~10 seconds when you were last online. Useful for testing ghost mode';
 
   @override
+  String get kometSettingsCallsHeader => 'Calls';
+
+  @override
+  String get kometSettingsCallExtrasLabel => 'Call extras';
+
+  @override
+  String get kometSettingsCallExtrasSubtitle =>
+      'An image or GIF instead of the camera, and a fake mic mute. Long-press the camera and microphone buttons during a call';
+
+  @override
+  String get callFakeMute => 'Fake mute';
+
+  @override
+  String get callFakeMuteSubtitle =>
+      'Others see your mic as off but can still hear you';
+
+  @override
+  String get callImageCamera => 'Image or GIF';
+
+  @override
+  String get callImageCameraSubtitle =>
+      'Sent to the call instead of the camera';
+
+  @override
+  String callImageCameraFailed(Object error) {
+    return 'Couldn\'t show the image: $error';
+  }
+
+  @override
   String get kometSettingsDebugHeader => 'Debugging';
 
   @override
@@ -6391,6 +6447,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileBubbleDownloadFailedReason => 'couldn\'t download';
+
+  @override
+  String get fileBubbleCancelDownload => 'Cancel download';
 
   @override
   String get storyComposerUploadUrlFailed => 'Couldn\'t get the upload address';
@@ -7620,6 +7679,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchCategoryMessages => 'Messages';
+
+  @override
+  String get searchCategoryFiles => 'Files';
+
+  @override
+  String get searchFilesDownloaded => 'Downloaded';
+
+  @override
+  String get searchFilesNotFound => 'No downloaded files match your search';
 
   @override
   String get searchRecent => 'Recent';

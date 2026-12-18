@@ -106,7 +106,11 @@ class _KometAvatarState extends State<KometAvatar>
   @override
   Widget build(BuildContext context) {
     final colorId = widget.colorId ?? widget.userId;
-    _background = AvatarPalette.colorFor(colorId, widget.name);
+    _background = AvatarPalette.colorFor(
+      colorId,
+      widget.name,
+      accent: AvatarPalette.accentOf(context),
+    );
     final placeholder = LetterAvatarFill(
       name: widget.name,
       colorId: colorId,

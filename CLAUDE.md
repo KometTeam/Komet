@@ -57,7 +57,7 @@ as `Флаги запуска: …` and warns about unknown arguments. Add a new
 |-----------------------|-----------------------------|-------------------------------------------------------------------------|
 | `--debug`             | `KOMET_DEBUG=true`          | every log level passes; every wire packet is logged with its JSON       |
 | `--dw19p-im-crazy`    | `KOMET_DW19P_IM_CRAZY=true` | same, plus the payload of opcode 19 (`LOGIN`)                           |
-| `--calldebug`         | `KOMET_CALL_DEBUG=true`     | only call logs (`[call…`, `[media]`, `CallBridge.`) at every level, no wire packets; `--debug` wins |
+| `--calldebug`         | `KOMET_CALL_DEBUG=true`     | only call logs (`[call…`, `[media]`, `CallBridge.`) at every level, plus the full call packets and SFU data-channel traffic (below); `--debug` wins |
 | `--debug-test`        | `DEBUG_TEST=true`           | fake-data mode: skips login, opens the shell as account `-424242`       |
 | `--contacts N`        | `DEBUG_CONTACTS=N`          | implies `--debug-test` and generates N fake contacts                    |
 | `--berserk`           | `BERSERK=true`              | drops the profile on login to exercise profile recovery                 |
@@ -72,6 +72,14 @@ Without `--dw19p-im-crazy` the `LOGIN` payload is replaced by its length in both
 carries the session token and the whole account snapshot. Payloads of every other opcode go out
 verbatim — including `AUTH`/`AUTH_REQUEST` responses with their tokens — so a `--debug` log is
 not safe to publish as is.
+
+`--calldebug` logs what the server sends during a call without the rest of the traffic: the main
+socket's call opcodes in full (`Opcode.callOpcodes`, `[call][wire]`, `WireDebugLog.recordCall`),
+every ws2 command and notification, and every message on every SFU data channel (`[call][dc]`,
+`SfuChannelDump`): notifications decoded from msgpack with their hex, repeats of an unchanged
+notification counted instead of logged, screen-share packets as header + payload head, channels
+nothing else listens to (`producerCommand`, server-opened ones) included. The call token (`vcp` of
+`NOTIF_CALL_START`, join links) ends up in this log too.
 
 Packets are logged by `WireDebugLog` from `Api._onWireLog`, tagged `api<N>/<pre|auth|web>`, so
 the two parallel sessions of the experimental "always SMS" login stay apart. Extra login
@@ -225,6 +233,10 @@ branch or tag. The patches:
   thread, so the UI froze for the 1–2 s a V4L2 camera takes to start;
 - `VideoFrameTap` hands the frames of a video track to Dart: raw I420 on Linux/Windows, VP8 encoded
   with MediaCodec on Android.
+- `VideoFrameSource` is the reverse: a local video track fed with I420 frames from Dart, looped
+  natively and re-sent ~15 times a second so a still image keeps the encoder alive (Android, desktop
+  via `CreateCustomVideoSource`, iOS/macOS; not on web). "Call extras" in Komet settings use it to
+  send an image or GIF as the camera (`CallImageFrames` decodes it off the UI isolate).
 
 Call screen sharing follows MAX: in SERVER topology frames travel as VP8/VP9 over SFU data channels,
 not as an RTP track — `consumerScreenShare` to send (`ScreenSharePipeline`, libvpx encoder in an

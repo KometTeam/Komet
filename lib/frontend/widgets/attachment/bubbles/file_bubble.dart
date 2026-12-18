@@ -23,6 +23,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../models/attachment.dart';
 import '../../custom_notification.dart';
 import '../../decrypted_photo.dart';
+import '../../lottie_morph_toggle.dart';
 import '../../photo_viewer.dart';
 import '../../share_unopenable_file.dart';
 import '../../thumbnail_provider.dart';
@@ -85,6 +86,7 @@ class _FileBubbleState extends State<FileBubble> {
   static const double _previewHeight = 160;
 
   bool _opening = false;
+  int _activation = 0;
 
   BubbleContext get ctx => widget.ctx;
   FileAttachment get file => widget.file;
@@ -121,7 +123,8 @@ class _FileBubbleState extends State<FileBubble> {
         final cached = MediaCache.presence(cacheName).value;
         final progress = MediaDownloadProgress.notifier(cacheName).value;
         final openingFile = _opening && !audioFile;
-        final busy = openingFile || progress != null;
+        final downloading = progress != null;
+        final busy = openingFile || downloading;
         final available = fileId != null && ctx.uploadProgress == null;
         final status = progress != null
             ? 'Загрузка ${(progress * 100).round()}%'
@@ -205,52 +208,21 @@ class _FileBubbleState extends State<FileBubble> {
                   ),
                   const SizedBox(width: 12),
                   if (available)
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: isMe
-                            ? ctx.systemTint
-                            : ctx.cs.surfaceContainerHighest,
-                        shape: BoxShape.circle,
-                      ),
-                      child: busy
-                          ? Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                value: progress != null && progress > 0
-                                    ? progress
-                                    : null,
-                                color: isMe
-                                    ? ctx.cs.onPrimaryContainer
-                                    : ctx.cs.primary,
-                              ),
-                            )
-                          : Icon(
-                              !cached
-                                  ? Symbols.download
-                                  : audioFile
-                                  ? MediaPlayback
-                                                    .instance
-                                                    .audioFile
-                                                    .value
-                                                    ?.cacheName ==
-                                                cacheName &&
-                                            AudioPlaybackController
-                                                .isInitialized &&
-                                            AudioPlaybackController
-                                                .instance
-                                                .playing
-                                                .value
-                                        ? Symbols.pause
-                                        : Symbols.play_arrow
-                                  : Symbols.open_in_new,
-                              color: isMe
-                                  ? ctx.cs.onPrimaryContainer
-                                  : ctx.cs.primary,
-                              size: 18,
-                            ),
+                    _FileActionButton(
+                      cached: cached,
+                      downloading: downloading,
+                      busy: busy,
+                      progress: progress,
+                      cachedIcon: audioFile
+                          ? _isPlaying(cacheName)
+                                ? Symbols.pause
+                                : Symbols.play_arrow
+                          : Symbols.open_in_new,
+                      color: isMe ? ctx.cs.onPrimaryContainer : ctx.cs.primary,
+                      background: isMe
+                          ? ctx.systemTint
+                          : ctx.cs.surfaceContainerHighest,
+                      onCancel: () => _cancelDownload(cacheName),
                     ),
                 ],
               ),
@@ -277,15 +249,21 @@ class _FileBubbleState extends State<FileBubble> {
         final onTap = available ? () => _activate(name, cacheName) : null;
         return Semantics(
           button: true,
-          enabled: available && !busy,
+          enabled: available && (!busy || downloading),
           label: name,
           value: '$status · $sizeStr',
-          hint: available && !busy
+          hint: downloading
+              ? l10n.fileBubbleCancelDownload
+              : available && !busy
               ? cached
                     ? 'Открыть файл'
                     : 'Скачать и открыть файл'
               : null,
-          onTap: busy ? null : onTap,
+          onTap: downloading
+              ? () => _cancelDownload(cacheName)
+              : busy
+              ? null
+              : onTap,
           excludeSemantics: !audioFile,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -298,10 +276,24 @@ class _FileBubbleState extends State<FileBubble> {
     );
   }
 
+  bool _isPlaying(String cacheName) =>
+      MediaPlayback.instance.audioFile.value?.cacheName == cacheName &&
+      AudioPlaybackController.isInitialized &&
+      AudioPlaybackController.instance.playing.value;
+
+  void _cancelDownload(String cacheName) {
+    if (MediaDownloadProgress.notifier(cacheName).value == null) return;
+    Haptics.tap();
+    MediaDownloadProgress.cancel(cacheName);
+    _activation++;
+    if (_opening) setState(() => _opening = false);
+  }
+
   Future<void> _activate(String name, String cacheName) async {
     if (_opening || MediaDownloadProgress.notifier(cacheName).value != null) {
       return;
     }
+    final run = ++_activation;
     setState(() => _opening = true);
     try {
       if (downloadKindForName(name) == DownloadKind.audio) {
@@ -319,7 +311,7 @@ class _FileBubbleState extends State<FileBubble> {
         );
       }
     } finally {
-      if (mounted) setState(() => _opening = false);
+      if (mounted && run == _activation) setState(() => _opening = false);
     }
   }
 
@@ -470,25 +462,29 @@ class _FileBubbleState extends State<FileBubble> {
     if (fileId == null) return;
     Haptics.tap();
 
+    final ticket = MediaCache.cancellationTicket(cacheName);
+    bool cancelled() => MediaCache.isCancelled(cacheName, ticket);
+    final report = MediaDownloadProgress.reporter(cacheName);
     File? local = await MediaCache.existing(cacheName);
     final wasCached = local != null;
-    if (!wasCached) MediaDownloadProgress.set(cacheName, 0);
+    if (!wasCached) report(0);
     try {
       if (local == null) {
         final url = await _fileUrl();
-        if (url != null && url.isNotEmpty) {
+        if (url != null && url.isNotEmpty && !cancelled()) {
           local = await MediaCache.getOrDownload(
             cacheName,
             url,
-            onProgress: (p) => MediaDownloadProgress.set(cacheName, p),
+            onProgress: report,
+            cancelTicket: ticket,
           );
         }
       }
     } finally {
-      if (!wasCached) MediaDownloadProgress.set(cacheName, null);
+      if (!wasCached) report(null);
     }
 
-    if (!context.mounted) return;
+    if (!context.mounted || cancelled()) return;
     if (local == null) {
       showCustomNotification(
         context,
@@ -593,7 +589,8 @@ class _FileBubbleState extends State<FileBubble> {
     final cached = MediaCache.presence(cacheName).value;
     final kind = downloadKindForName(name);
 
-    if (!cached) MediaDownloadProgress.set(cacheName, 0);
+    final report = MediaDownloadProgress.reporter(cacheName);
+    if (!cached) report(0);
     final result = await widget
         .openFile(
           cacheName,
@@ -602,8 +599,8 @@ class _FileBubbleState extends State<FileBubble> {
             chatId: ctx.message.chatId,
             fileId: fileId,
           ),
-          onProgress: (p) => MediaDownloadProgress.set(cacheName, p),
-          onReady: () => MediaDownloadProgress.set(cacheName, null),
+          onProgress: report,
+          onReady: () => report(null),
           download: DownloadMetadata(
             cacheName: cacheName,
             name: name,
@@ -616,8 +613,8 @@ class _FileBubbleState extends State<FileBubble> {
             messageTime: ctx.message.time,
           ),
         )
-        .whenComplete(() => MediaDownloadProgress.set(cacheName, null));
-    if (!context.mounted) return;
+        .whenComplete(() => report(null));
+    if (!context.mounted || result.cancelled) return;
     final path = result.path;
     if (result.noAppToOpen && path != null) {
       await shareUnopenableFile(context, path);
@@ -654,12 +651,13 @@ class _FileBubbleState extends State<FileBubble> {
       return;
     }
     final cached = MediaCache.presence(cacheName).value;
-    if (!cached) MediaDownloadProgress.set(cacheName, 0);
+    final report = MediaDownloadProgress.reporter(cacheName);
+    if (!cached) report(0);
     final result = await (widget.cacheAudioFile ?? ensureCachedFile)(
       cacheName,
       _fileUrl,
-      onProgress: (value) => MediaDownloadProgress.set(cacheName, value),
-      onReady: () => MediaDownloadProgress.set(cacheName, null),
+      onProgress: report,
+      onReady: () => report(null),
       download: DownloadMetadata(
         cacheName: cacheName,
         name: name,
@@ -672,7 +670,7 @@ class _FileBubbleState extends State<FileBubble> {
         messageTime: ctx.message.time,
       ),
     );
-    if (!context.mounted) return;
+    if (!context.mounted || result.cancelled) return;
     final l10n = AppLocalizations.of(context)!;
     if (!result.ok || result.path == null) {
       showCustomNotification(
@@ -705,6 +703,122 @@ class _FileBubbleState extends State<FileBubble> {
         showCustomNotification(context, l10n.audioPlaybackFailed);
       }
     }
+  }
+}
+
+class _FileActionButton extends StatelessWidget {
+  const _FileActionButton({
+    required this.cached,
+    required this.downloading,
+    required this.busy,
+    required this.progress,
+    required this.cachedIcon,
+    required this.color,
+    required this.background,
+    required this.onCancel,
+  });
+
+  static const double _size = 34;
+  static const double _iconSize = 18;
+  static const Duration _switch = Duration(milliseconds: 220);
+
+  final bool cached;
+  final bool downloading;
+  final bool busy;
+  final double? progress;
+  final IconData cachedIcon;
+  final Color color;
+  final Color background;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final transfer = downloading || !cached;
+    final button = Container(
+      width: _size,
+      height: _size,
+      decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: _switch,
+              child: busy
+                  ? Padding(
+                      key: const ValueKey('ring'),
+                      padding: const EdgeInsets.all(1.5),
+                      child: _DownloadRing(progress: progress, color: color),
+                    )
+                  : const SizedBox.shrink(key: ValueKey('idle')),
+            ),
+          ),
+          AnimatedSwitcher(
+            duration: _switch,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(scale: animation, child: child),
+            ),
+            child: transfer
+                ? LottieMorphToggle(
+                    key: const ValueKey('transfer'),
+                    value: downloading,
+                    offIcon: Symbols.download,
+                    onIcon: Symbols.close,
+                    toOnAsset: 'assets/lottie/ic_download_to_close.json',
+                    toOffAsset: 'assets/lottie/ic_close_to_download.json',
+                    color: color,
+                    size: _iconSize,
+                    fill: 0,
+                  )
+                : Icon(
+                    cachedIcon,
+                    key: ValueKey(cachedIcon),
+                    color: color,
+                    size: _iconSize,
+                  ),
+          ),
+        ],
+      ),
+    );
+    if (!downloading) return button;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: onCancel,
+      child: button,
+    );
+  }
+}
+
+class _DownloadRing extends StatelessWidget {
+  const _DownloadRing({required this.progress, required this.color});
+
+  final double? progress;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = progress;
+    final track = color.withValues(alpha: 0.2);
+    if (value == null || value <= 0) {
+      return CircularProgressIndicator(
+        strokeWidth: 2,
+        color: color,
+        backgroundColor: track,
+      );
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: value.clamp(0.0, 1.0)),
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOut,
+      builder: (context, shown, _) => CircularProgressIndicator(
+        strokeWidth: 2,
+        value: shown,
+        color: color,
+        backgroundColor: track,
+      ),
+    );
   }
 }
 

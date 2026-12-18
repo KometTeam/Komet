@@ -33,7 +33,8 @@ class MediaCache {
   }
 
   static Directory? _dir;
-  static final Map<String, Future<File?>> _inFlight = {};
+  static final Map<String, _Download> _inFlight = {};
+  static final Map<String, int> _cancellations = {};
   static final Set<String> _present = {};
   static final Map<String, ValueNotifier<bool>> _presence = {};
 
@@ -43,6 +44,7 @@ class MediaCache {
     _mutations = Future.value();
     _dir = null;
     _inFlight.clear();
+    _cancellations.clear();
     _present.clear();
     for (final notifier in _presence.values) {
       notifier.dispose();
@@ -182,21 +184,48 @@ class MediaCache {
     void Function(double progress)? onProgress,
     int? maxBytes,
     Map<String, String> headers = const {},
+    int? cancelTicket,
   }) async {
     name = _sanitize(name);
+    final ticket = cancelTicket ?? cancellationTicket(name);
     final existingFile = await existing(name);
     if (existingFile != null) return existingFile;
 
-    final running = _inFlight[name];
-    if (running != null) return running;
-
-    final future = _download(name, url, onProgress, maxBytes, headers);
-    _inFlight[name] = future;
-    try {
-      return await future;
-    } finally {
-      _inFlight.remove(name);
+    while (true) {
+      if (isCancelled(name, ticket)) return null;
+      final running = _inFlight[name];
+      if (running == null) break;
+      if (!running.cancelled) return running.future;
+      await running.future;
     }
+
+    final download = _Download();
+    download.future = _download(
+      name,
+      url,
+      onProgress,
+      maxBytes,
+      headers,
+      download,
+    );
+    _inFlight[name] = download;
+    try {
+      return await download.future;
+    } finally {
+      if (identical(_inFlight[name], download)) _inFlight.remove(name);
+    }
+  }
+
+  static int cancellationTicket(String name) =>
+      _cancellations[_sanitize(name)] ?? 0;
+
+  static bool isCancelled(String name, int ticket) =>
+      cancellationTicket(name) != ticket;
+
+  static void cancelDownload(String name) {
+    name = _sanitize(name);
+    _cancellations[name] = cancellationTicket(name) + 1;
+    _inFlight[name]?.cancel();
   }
 
   // #***! качаем в .part и переименовываем, недокачанное не станет валидным кэшем
@@ -206,12 +235,14 @@ class MediaCache {
     void Function(double progress)? onProgress,
     int? maxBytes,
     Map<String, String> headers,
+    _Download download,
   ) async {
     final generation = _generation;
-    final file = await fileFor(name);
-    final part = File('${file.path}.part');
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15);
+    download.client = client;
+    final file = await fileFor(name);
+    final part = File('${file.path}.part');
     IOSink? sink;
     final pinned = _sanitize(name).startsWith(keptPrefix);
     final quota = MediaCache.maxBytes;
@@ -221,6 +252,7 @@ class MediaCache {
         : maxSingleFileBytes;
     final cap = !pinned && quota > 0 && quota < hardCap ? quota : hardCap;
     try {
+      if (download.cancelled) return null;
       final request = await client
           .getUrl(Uri.parse(url))
           .timeout(const Duration(seconds: 15));
@@ -240,6 +272,7 @@ class MediaCache {
       sink = part.openWrite();
       var overflowed = false;
       await for (final chunk in response.timeout(const Duration(seconds: 30))) {
+        if (download.cancelled) break;
         received += chunk.length;
         if (received > cap) {
           overflowed = true;
@@ -252,6 +285,7 @@ class MediaCache {
       }
       await sink.close();
       sink = null;
+      if (download.cancelled) return null;
       if (total >= 0 && received != total) {
         throw const FormatException('Incomplete download');
       }
@@ -264,7 +298,8 @@ class MediaCache {
       }
       if (received == 0) return null;
       return await _mutate(() async {
-        if (generation != _generation ||
+        if (download.cancelled ||
+            generation != _generation ||
             (pinned && !await _pinnedFits(name, received))) {
           return null;
         }
@@ -358,5 +393,16 @@ class MediaCache {
   static String _sanitize(String name) {
     final cleaned = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
     return cleaned.isEmpty ? 'file' : cleaned;
+  }
+}
+
+class _Download {
+  late final Future<File?> future;
+  HttpClient? client;
+  bool cancelled = false;
+
+  void cancel() {
+    cancelled = true;
+    client?.close(force: true);
   }
 }

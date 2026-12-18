@@ -6,6 +6,8 @@ import '../../core/config/input_platform.dart';
 /// Standard rounded top shape for modal bottom sheets.
 const RoundedRectangleBorder kSheetShape = AppShape.sheetBorder;
 
+const double _handleSpace = 16;
+
 Future<T?> showAppBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -29,9 +31,15 @@ Future<T?> showAppBottomSheet<T>({
   AnimationStyle? sheetAnimationStyle,
   bool? requestFocus,
 }) {
+  final reserveHandleSpace = showDragHandle == true && !isTouchPlatform;
   return showModalBottomSheet<T>(
     context: context,
-    builder: builder,
+    builder: reserveHandleSpace
+        ? (sheetContext) => Padding(
+            padding: const EdgeInsets.only(top: _handleSpace),
+            child: builder(sheetContext),
+          )
+        : builder,
     backgroundColor: backgroundColor,
     barrierLabel: barrierLabel,
     elevation: elevation,

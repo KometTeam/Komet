@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../widgets/bubble_geometry.dart';
+import '../../../widgets/message_gradient.dart';
 import 'view/message_enter.dart';
 
 class ComposerSnapshot {
@@ -296,14 +297,23 @@ class _RenderFlightScene extends RenderBox
       return;
     }
     final canvas = context.canvas;
+    _fill.shader = null;
     if (frame.reveal < 1) {
       _fill.color = frame.fieldColor;
       canvas.drawRRect(frame.radius.toRRect(frame.shape.shift(offset)), _fill);
     }
-    _fill.color = frame.bubbleColor.withValues(
-      alpha: frame.bubbleColor.a * frame.reveal,
-    );
+    final gradientShader = frame.bubbleGradient?.shaderFor(this, offset);
+    if (gradientShader != null) {
+      _fill
+        ..shader = gradientShader
+        ..color = Color.fromRGBO(0, 0, 0, frame.reveal);
+    } else {
+      _fill.color = frame.bubbleColor.withValues(
+        alpha: frame.bubbleColor.a * frame.reveal,
+      );
+    }
     canvas.drawRRect(frame.radius.toRRect(frame.shape.shift(offset)), _fill);
+    _fill.shader = null;
 
     _clip.layer = context.pushClipRect(
       needsCompositing,
@@ -358,8 +368,9 @@ class _RenderFlightScene extends RenderBox
         !background.hasSize) {
       return null;
     }
-    final decoration = _decorationOf(background);
-    if (decoration == null) return null;
+    final chrome = _chromeOf(background);
+    if (chrome == null) return null;
+    final decoration = chrome.decoration;
 
     final rise = MessageEnter.pendingRiseOf(root);
     Offset local(Offset global) => globalToLocal(global);
@@ -396,6 +407,7 @@ class _RenderFlightScene extends RenderBox
       ),
       fieldColor: from.fieldColor,
       bubbleColor: decoration.color ?? const Color(0x00000000),
+      bubbleGradient: chrome.gradient,
       reveal: TelegramMotion.reveal(t),
       textAt: textTo + shift + Offset(0, baselineGap * vertical),
       bubbleAt: rootAt + shift - Offset(0, baselineGap * (1 - vertical)),
@@ -404,12 +416,17 @@ class _RenderFlightScene extends RenderBox
 
   static double _lerp(double a, double b, double t) => a + (b - a) * t;
 
-  static BoxDecoration? _decorationOf(RenderBox box) {
+  static ({BoxDecoration decoration, RenderMessageGradient? gradient})?
+  _chromeOf(RenderBox box) {
+    RenderMessageGradient? gradient;
     RenderObject? node = box;
     while (node != null) {
+      if (node is RenderMessageGradient) gradient = node;
       if (node is RenderDecoratedBox) {
         final decoration = node.decoration;
-        return decoration is BoxDecoration ? decoration : null;
+        return decoration is BoxDecoration
+            ? (decoration: decoration, gradient: gradient)
+            : null;
       }
       node = node is RenderObjectWithChildMixin ? node.child : null;
     }
@@ -423,6 +440,7 @@ class _Frame {
     required this.radius,
     required this.fieldColor,
     required this.bubbleColor,
+    required this.bubbleGradient,
     required this.reveal,
     required this.textAt,
     required this.bubbleAt,
@@ -432,6 +450,7 @@ class _Frame {
   final BorderRadius radius;
   final Color fieldColor;
   final Color bubbleColor;
+  final RenderMessageGradient? bubbleGradient;
   final double reveal;
   final Offset textAt;
   final Offset bubbleAt;

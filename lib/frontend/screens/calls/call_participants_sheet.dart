@@ -450,7 +450,7 @@ class _ParticipantMenu extends StatelessWidget {
         _item(cs, Symbols.chat, l10n.callParticipantMessage, () {
           close(onMessage);
         }),
-      if (mine && session.localVideo)
+      if (mine && session.localVideo && !session.localImageCamera)
         _item(cs, Symbols.cameraswitch, l10n.callSwitchCamera, () {
           close(onSwitchCamera);
         }),
@@ -521,33 +521,26 @@ class _ParticipantMenu extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Row(
-                children: [
-                  KometAvatar(
-                    name: view.name,
-                    imageUrl: view.avatarUrl,
-                    userId: view.contactId,
-                    size: 40,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      view.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: cs.onSurface,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: displayFontOf(context),
-                      ),
-                    ),
-                  ),
-                ],
+            ListTile(
+              leading: KometAvatar(
+                name: view.name,
+                imageUrl: view.avatarUrl,
+                userId: view.contactId,
+                size: 40,
+              ),
+              title: Text(
+                view.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: cs.onSurface,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  fontFamily: displayFontOf(context),
+                ),
               ),
             ),
+            Divider(height: 1, color: cs.outlineVariant),
             ...items,
             const SizedBox(height: 8),
           ],

@@ -676,6 +676,8 @@ STOP_CIRCLE = 0xEF71
 VOLUME_DOWN = 0xE04D
 NOTIFICATIONS_OFF = 0xE7F6
 NOTIFICATIONS_ACTIVE = 0xE7F7
+DOWNLOAD = 0xF090
+CLOSE = 0xE5CD
 
 POINTS = 56
 FPS = 60
@@ -1044,6 +1046,18 @@ SPECS = [
         fill=1.0,
         rotation=[(0, 0), (8, -16), (14, 12), (19, -6), (DUR, 0)],
         scale=[(0, 100), (8, 90), (DUR, 100)],
+    ),
+    dict(
+        name='ic_download_to_close',
+        from_cp=DOWNLOAD, to_cp=CLOSE,
+        rotation=[(0, 0), (12, 45), (DUR, 90)],
+        scale=[(0, 100), (10, 84), (DUR, 100)],
+    ),
+    dict(
+        name='ic_close_to_download',
+        from_cp=CLOSE, to_cp=DOWNLOAD,
+        rotation=[(0, -90), (12, -45), (DUR, 0)],
+        scale=[(0, 100), (10, 84), (DUR, 100)],
     ),
 ]
 

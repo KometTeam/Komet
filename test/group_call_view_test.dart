@@ -245,6 +245,127 @@ void main() {
     );
   });
 
+  testWidgets('камеру и трансляцию одного участника можно переключать', (
+    tester,
+  ) async {
+    final session = _session();
+    await _join(session, _selfId);
+    await _join(session, 2, video: true, screen: true);
+    await _join(session, 3);
+
+    await _pumpAt(tester, const Size(1280, 800), session);
+    expect(session.debugDisplayLayout().layouts.keys, {'u2:sSCREEN'});
+
+    await tester.tap(find.byTooltip('Показать камеру'));
+    await _settle(tester);
+    expect(session.debugDisplayLayout().layouts.keys, {'u2:sCAMERA'});
+    expect(find.byTooltip('Показать трансляцию'), findsOneWidget);
+
+    await tester.tap(find.byType(CallExpandButton));
+    await _settle(tester);
+    expect(find.byType(CallSourceSwitch), findsOneWidget);
+    expect(
+      session.debugDisplayLayout().layouts['u2:sCAMERA'],
+      'sz=1280x720:fit=cn',
+    );
+    expect(session.debugDisplayLayout().layouts, contains('u2:sSCREEN'));
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(CallSourceSwitch),
+        matching: find.text('Экран'),
+      ),
+    );
+    await _settle(tester);
+    expect(find.byType(CallStage), findsOneWidget);
+    expect(
+      session.debugDisplayLayout().layouts['u2:sSCREEN'],
+      'sz=1280x720:fit=cn',
+    );
+    expect(session.debugDisplayLayout().layouts, contains('u2:sCAMERA'));
+
+    await session.debugHandleNotification({
+      'notification': 'media-settings-changed',
+      'participantId': 2,
+      'mediaSettings': const {'isAudioEnabled': true, 'isVideoEnabled': true},
+    });
+    await _settle(tester);
+    expect(find.byType(CallStage), findsOneWidget);
+    expect(find.byType(CallSourceSwitch), findsNothing);
+    expect(
+      session.debugDisplayLayout().layouts['u2:sCAMERA'],
+      'sz=1280x720:fit=cn',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('переключатель источника помещается на узкой сцене', (
+    tester,
+  ) async {
+    final session = _session();
+    await _join(session, _selfId);
+    await _join(session, 2, video: true, screen: true);
+
+    await _pumpAt(tester, const Size(320, 640), session);
+    final tile = find.ancestor(
+      of: find.text('Участник 2'),
+      matching: find.byType(CallParticipantTile),
+    );
+    await tester.tap(
+      find.descendant(of: tile, matching: find.byType(CallExpandButton)),
+    );
+    await _settle(tester);
+
+    expect(find.byType(CallSourceSwitch), findsOneWidget);
+    expect(
+      tester.widget<CallSourceSwitch>(find.byType(CallSourceSwitch)).iconsOnly,
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('участники справа от сцены сворачиваются стрелкой', (
+    tester,
+  ) async {
+    final session = _session();
+    await _join(session, _selfId);
+    await _join(session, 2, video: true);
+    await _join(session, 4, screen: true);
+
+    await _pumpAt(tester, const Size(1280, 800), session);
+    final screenTile = find.ancestor(
+      of: find.text('Участник 4'),
+      matching: find.byType(CallParticipantTile),
+    );
+    await tester.tap(
+      find.descendant(of: screenTile, matching: find.byType(CallExpandButton)),
+    );
+    await _settle(tester);
+
+    final stage = tester.getRect(find.byType(CallStage));
+    final tiles = find.byType(CallParticipantTile);
+    expect(tiles, findsNWidgets(3));
+    for (var i = 0; i < 3; i++) {
+      expect(tester.getRect(tiles.at(i)).left, greaterThan(stage.right));
+    }
+    expect(session.debugDisplayLayout().layouts, contains('u2:sCAMERA'));
+
+    await tester.tap(find.byTooltip('Скрыть участников'));
+    await _settle(tester);
+    expect(find.byType(CallParticipantTile), findsNothing);
+    expect(session.debugDisplayLayout().layouts.keys, {'u4:sSCREEN'});
+    expect(
+      tester.getRect(find.byType(CallStage)).width,
+      greaterThan(stage.width),
+    );
+
+    await tester.tap(find.byTooltip('Показать участников'));
+    await _settle(tester);
+    expect(find.byType(CallParticipantTile), findsNWidgets(3));
+    expect(session.debugDisplayLayout().layouts, contains('u2:sCAMERA'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('«на весь экран» оставляет только трансляцию', (tester) async {
     final session = _session();
     await _join(session, _selfId);

@@ -797,7 +797,11 @@ class Api {
   /// лог вёлся вручную из [sendRequest] по локальному счётчику, из-за чего
   /// хендшейк/пинги в дамп не попадали, а seq был смещён относительно провода.
   void _onWireLog(WireLogEvent e) {
-    if (LaunchFlags.debug) WireDebugLog.record(debugTag, e);
+    if (LaunchFlags.debug) {
+      WireDebugLog.record(debugTag, e);
+    } else if (LaunchFlags.callDebug) {
+      WireDebugLog.recordCall(debugTag, e);
+    }
     // #***! в фоне и без монитора не тратим время на разбор
     if (!AppForeground.value && !TrafficMonitor.instance.enabled) return;
     final payload = _decodeWireJson(e.json);

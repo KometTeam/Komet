@@ -6,6 +6,21 @@ import '../../../../core/config/komet_settings.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../hint_bubble.dart';
+import '../../message_actions_overlay.dart' show MessageActionNote;
+
+List<MessageActionNote> messageMetaNotes(
+  AppLocalizations l10n, {
+  required bool likelyForwarded,
+  required int? typingMs,
+}) => [
+  if (likelyForwarded && KometSettings.showForward.value)
+    MessageActionNote(Symbols.forward, l10n.metaMarksLikelyForwarded),
+  if (typingMs != null && KometSettings.showTypingTime.value)
+    MessageActionNote(
+      Symbols.timer,
+      l10n.metaMarksTypingTime(formatApproxDuration(l10n, typingMs)),
+    ),
+];
 
 class MetaHintMark extends StatelessWidget {
   final ValueListenable<bool> enabled;

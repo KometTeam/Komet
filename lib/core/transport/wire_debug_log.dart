@@ -18,6 +18,13 @@ class WireDebugLog {
     );
   }
 
+  static void recordCall(String session, WireLogEvent event) {
+    if (!Opcode.callOpcodes.contains(event.opcode)) return;
+    logger.t(
+      '[call][wire] ${describe(session: session, event: event, revealLoginPayload: false)}',
+    );
+  }
+
   static String describe({
     required String session,
     required WireLogEvent event,

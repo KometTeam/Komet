@@ -35,10 +35,18 @@ void main() {
     expect(
       guess(
         CallParticipant(id: 2)
-          ..transport = 'WEB_TRANSPORT'
+          ..platform = 'WEB'
           ..engine = CallEngine.libwebrtc,
       ),
       'Chrome, Chromium или Safari',
+    );
+    expect(
+      guess(
+        CallParticipant(id: 2)
+          ..transport = 'WEB_TRANSPORT'
+          ..engine = CallEngine.libwebrtc,
+      ),
+      'нативный libwebrtc',
     );
     expect(
       guess(
@@ -56,6 +64,69 @@ void main() {
       guess(CallParticipant(id: 1, isSelf: true)..platform = 'WEB'),
       isNull,
     );
+  });
+
+  test(
+    'платформа берётся с устройства в звонке, а не с последнего в сети',
+    () async {
+      final sfu = CallSession(
+        ws2Config: Ws2Config(
+          uri: Uri.parse('wss://calls.invalid/ws'),
+          userId: 1,
+        ),
+        role: CallRole.joiner,
+        isGroup: true,
+      )..debugTopology = 'SERVER';
+      await sfu.debugHandleNotification({
+        'notification': 'participant-joined',
+        'participant': {
+          'id': 2,
+          'externalId': {'id': '502'},
+          'mediaSettings': {'isAudioEnabled': true},
+          'roles': const <String>[],
+        },
+      });
+      Future<void> register(Map<String, Object> peerId, String platform) =>
+          sfu.debugHandleNotification({
+            'notification': 'registered-peer',
+            'participantId': 2,
+            'participantType': 'USER',
+            'clientType': 'ONE_ME',
+            'platform': platform,
+            'peerId': peerId,
+          });
+
+      await register({'id': -11, 'type': 'WEB_TRANSPORT'}, 'ANDROID');
+      await sfu.debugHandleNotification({
+        'notification': 'accepted-call',
+        'participantId': 2,
+        'participantType': 'USER',
+        'peerId': {'id': -11, 'type': 'WEB_TRANSPORT'},
+      });
+      await register({'id': 22}, 'WEB');
+
+      final p = sfu.participants.firstWhere((p) => p.id == 2);
+      final rows = {
+        for (final row in callParticipantInfo(l10n, sfu, p))
+          row.label: row.value,
+      };
+      expect(rows[l10n.callInfoPlatform], 'ANDROID');
+      expect(rows[l10n.callInfoTransport], 'WEB_TRANSPORT');
+      expect(
+        rows[l10n.callInfoDevices],
+        'ANDROID (WEB_TRANSPORT) — в звонке, WEB',
+      );
+      expect(rows[l10n.callInfoGuess], 'приложение для Android');
+    },
+  );
+
+  test('без устройства в звонке платформу из нескольких не выбираем', () {
+    final p = CallParticipant(id: 2)
+      ..devices['1'] = const CallPeerDevice(platform: 'ANDROID')
+      ..devices['2'] = const CallPeerDevice(platform: 'WEB');
+    expect(p.currentDevice, isNull);
+    p.activeDevice = '2';
+    expect(p.currentDevice?.platform, 'WEB');
   });
 
   test('движок определяется по строке o= в SDP', () {

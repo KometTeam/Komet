@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:material_color_utilities/material_color_utilities.dart';
+
+import '../../core/utils/seed_scheme.dart';
 
 class AvatarPalette {
   static const List<(Color, Color)> gradients = [
@@ -13,6 +16,62 @@ class AvatarPalette {
 
   static const Color letterColor = Colors.white;
 
+  static const double _hueShare = 0.35;
+  static const double _maxHueShift = 35;
+  static const double _chromaShare = 0.55;
+  static const double _minChroma = 22;
+  static const int _cachedAccents = 8;
+
+  static final Map<int, List<(Color, Color)>> _tinted = {};
+
+  static Color accentOf(BuildContext context) =>
+      Theme.of(context).colorScheme.primary;
+
+  static List<(Color, Color)> gradientsFor(Color accent) {
+    final key = accent.toARGB32();
+    final cached = _tinted[key];
+    if (cached != null) return cached;
+    if (_tinted.length >= _cachedAccents) _tinted.clear();
+    final source = Hct.fromInt(key);
+    return _tinted[key] = [for (final pair in gradients) tint(pair, source)];
+  }
+
+  @visibleForTesting
+  static (Color, Color) tint((Color, Color) pair, Hct accent) {
+    final top = Hct.fromInt(pair.$1.toARGB32());
+    final bottom = Hct.fromInt(pair.$2.toARGB32());
+    final achromatic = accent.chroma < kAchromaticSeedChroma;
+    final shift = achromatic
+        ? 0.0
+        : _hueShiftToward(_midHue(top.hue, bottom.hue), accent.hue);
+    final targetChroma = achromatic || accent.chroma < _minChroma
+        ? _minChroma
+        : accent.chroma;
+    return (
+      _shifted(top, shift, targetChroma),
+      _shifted(bottom, shift, targetChroma),
+    );
+  }
+
+  static Color _shifted(Hct color, double shift, double targetChroma) {
+    final blended = color.chroma + (targetChroma - color.chroma) * _chromaShare;
+    final chroma = blended < color.chroma ? blended : color.chroma;
+    final hue = (color.hue + shift + 360) % 360;
+    return Color(Hct.from(hue, chroma, color.tone).toInt());
+  }
+
+  static double _signedHueDistance(double from, double to) =>
+      (to - from + 540) % 360 - 180;
+
+  static double _midHue(double a, double b) =>
+      (a + _signedHueDistance(a, b) / 2 + 360) % 360;
+
+  static double _hueShiftToward(double from, double to) =>
+      (_signedHueDistance(from, to) * _hueShare).clamp(
+        -_maxHueShift,
+        _maxHueShift,
+      );
+
   static int chatColorId({
     required int chatId,
     required String? chatType,
@@ -25,8 +84,12 @@ class AvatarPalette {
     return key.abs() % gradients.length;
   }
 
-  static LinearGradient gradientFor(int? id, String name) {
-    final (top, bottom) = gradients[indexFor(id, name)];
+  static LinearGradient gradientFor(
+    int? id,
+    String name, {
+    required Color accent,
+  }) {
+    final (top, bottom) = gradientsFor(accent)[indexFor(id, name)];
     return LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
@@ -34,8 +97,8 @@ class AvatarPalette {
     );
   }
 
-  static Color colorFor(int? id, String name) {
-    final (top, bottom) = gradients[indexFor(id, name)];
+  static Color colorFor(int? id, String name, {required Color accent}) {
+    final (top, bottom) = gradientsFor(accent)[indexFor(id, name)];
     return Color.lerp(top, bottom, 0.5)!;
   }
 
@@ -113,7 +176,11 @@ class LetterAvatarFill extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         shape: circle ? BoxShape.circle : BoxShape.rectangle,
-        gradient: AvatarPalette.gradientFor(colorId, name),
+        gradient: AvatarPalette.gradientFor(
+          colorId,
+          name,
+          accent: AvatarPalette.accentOf(context),
+        ),
       ),
       child: Center(
         child: Text(

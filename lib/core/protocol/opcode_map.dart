@@ -117,6 +117,19 @@ abstract class Opcode {
   static const int videoChatMembers = 195; // Участники видеочата
   static const int getInboundCalls = 103; // Входящие звонки
 
+  static const Set<int> callOpcodes = {
+    videoChatStart,
+    videoChatStartActive,
+    videoChatHistory,
+    videoChatDeleteHistory,
+    callHistorySync,
+    videoChatCreateJoinLink,
+    videoChatJoinByLink,
+    videoChatMembers,
+    getInboundCalls,
+    notifCallStart,
+  };
+
   // ── Media & Files ──────────────────────────────────────────────────
   static const int photoUpload = 80; // Загрузка фото
   static const int stickerUpload = 81; // Загрузка стикера

@@ -1930,9 +1930,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
     final l10n = AppLocalizations.of(context)!;
     final name = file.name ?? l10n.attachmentFileFallback;
     final cacheName = '${fileId}_$name';
-    if (!MediaCache.presence(cacheName).value) {
-      MediaDownloadProgress.set(cacheName, 0);
-    }
+    final report = MediaDownloadProgress.reporter(cacheName);
+    if (!MediaCache.presence(cacheName).value) report(0);
     final downloaded = await ensureCachedFile(
       cacheName,
       () => messagesModule.getFileUrl(
@@ -1940,8 +1939,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
         chatId: message.chatId,
         fileId: fileId,
       ),
-      onProgress: (value) => MediaDownloadProgress.set(cacheName, value),
-      onReady: () => MediaDownloadProgress.set(cacheName, null),
+      onProgress: report,
+      onReady: () => report(null),
       download: DownloadMetadata(
         cacheName: cacheName,
         name: name,
@@ -1953,8 +1952,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
         messageId: message.id,
         messageTime: message.time,
       ),
-    ).whenComplete(() => MediaDownloadProgress.set(cacheName, null));
-    if (!mounted) return;
+    ).whenComplete(() => report(null));
+    if (!mounted || downloaded.cancelled) return;
     final path = downloaded.path;
     if (!downloaded.ok || path == null) {
       showCustomNotification(context, l10n.fileBubbleDownloadFailed);
@@ -2176,9 +2175,13 @@ class _ChatScreenState extends State<_ChatScreenBody>
 
   Future<void> _reloadChatMeta() async {
     if (_myId == 0) return;
-    final rows = await chats.getChat(_myId, _screen.chatId);
-    if (!mounted || rows.isEmpty) return;
-    final fresh = _withPendingUnpin(rows.first);
+    final known = chats.cachedChat(_myId, _screen.chatId)?.chat;
+    final stored = known == null
+        ? await chats.getChat(_myId, _screen.chatId)
+        : const <CachedChat>[];
+    final latest = known ?? (stored.isEmpty ? null : stored.first);
+    if (!mounted || latest == null) return;
+    final fresh = _withPendingUnpin(latest);
     final current = chat;
     if (current != null && _mergeReadMarks(current, fresh)) {
       _syncOtherReadTime();
@@ -5879,6 +5882,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
                             message: message,
                           outgoing: isMe && !channelPost,
                           failedSend: failedSend,
+                          likelyForwarded: bubble.likelyForwarded,
                           composerHeight: _composerHeight,
                           selectedIds: _selectedIds,
                           selectionAnim: _selectionAnim,

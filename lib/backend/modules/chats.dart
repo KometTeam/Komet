@@ -48,6 +48,23 @@ Map<int, int> parseParticipants(dynamic raw) {
   return {};
 }
 
+String encodeParticipants(Map<int, int> participants) =>
+    jsonEncode(participants.map((k, v) => MapEntry(k.toString(), v)));
+
+Int64List packParticipants(Map<int, int> participants) {
+  final packed = Int64List(participants.length * 2);
+  var at = 0;
+  participants.forEach((id, mark) {
+    packed[at++] = id;
+    packed[at++] = mark;
+  });
+  return packed;
+}
+
+String encodePackedParticipants(Int64List packed) => encodeParticipants({
+  for (var at = 0; at < packed.length; at += 2) packed[at]: packed[at + 1],
+});
+
 // #***! время в старших битах id, младшие 16 это счётчик внутри миллисекунды
 /// Server message ids carry their timestamp in the high bits: the low 16 bits
 /// are an intra-millisecond sequence number.
@@ -273,9 +290,7 @@ class CachedChat {
     'dont_disturb_until': dontDisturbUntil,
     'is_online': isOnline ? 1 : 0,
     'seen_time': seenTime,
-    'participants': jsonEncode(
-      participants.map((k, v) => MapEntry(k.toString(), v)),
-    ),
+    'participants': encodeParticipants(participants),
     'options': options.isEmpty ? null : options.join(','),
     'owner': owner,
     'admins': admins.isEmpty ? null : admins.join(','),
@@ -572,21 +587,12 @@ class ChatsModule {
     String messageId,
     int mark,
   ) async {
-    final rows = await AppDatabase.loadChat(accountId, chatId);
-    if (rows.isEmpty) return;
-    final row = Map<String, dynamic>.from(rows.first);
-    if ((row['unread_count'] as int? ?? 0) == 0) return;
+    final chat = await _chatForUpdate(accountId, chatId);
+    if (chat == null || chat.unreadCount == 0) return;
 
     final readsStayLocal = _readsStayLocal;
     if (_readsHeldLocally) {
-      await _rememberLocalRead(
-        accountId,
-        chatId,
-        rows.first,
-        messageId,
-        mark,
-        left: 0,
-      );
+      await _rememberLocalRead(accountId, chat, messageId, mark, left: 0);
     }
     final msgIdNum = int.tryParse(messageId);
     if (msgIdNum != null && !readsStayLocal) {
@@ -600,14 +606,9 @@ class ChatsModule {
       } catch (_) {}
     }
 
-    final fresh = await AppDatabase.loadChat(accountId, chatId);
-    if (fresh.isEmpty) return;
-    final cached = CachedChat.fromDbRow(fresh.first);
-    final currentMark = cached.participants[accountId] ?? 0;
-    final participants = Map<int, int>.from(cached.participants)
-      ..[accountId] = mark > currentMark ? mark : currentMark;
-    final updated = cached.copyWith(unreadCount: 0, participants: participants);
-    await _commitChatContent([(fresh.first, updated.toDbRow())]);
+    if (!await _commitOwnRead(accountId, chatId, mark: mark, unread: 0)) {
+      return;
+    }
     unawaited(PushService.clearChatNotification(chatId));
   }
 
@@ -633,35 +634,80 @@ class ChatsModule {
       } catch (_) {}
     }
 
-    final rows = await AppDatabase.loadChat(accountId, chatId);
-    if (rows.isEmpty) return;
     final next = remaining < 0 ? 0 : remaining;
     if (_readsHeldLocally) {
-      await _rememberLocalRead(
-        accountId,
-        chatId,
-        rows.first,
-        messageId,
-        mark,
-        left: next,
-      );
+      final chat = await _chatForUpdate(accountId, chatId);
+      if (chat == null) return;
+      await _rememberLocalRead(accountId, chat, messageId, mark, left: next);
     }
-    final cached = CachedChat.fromDbRow(rows.first);
-    final currentMark = cached.participants[accountId] ?? 0;
-    final nextMark = mark > currentMark ? mark : currentMark;
-    if (cached.unreadCount == next && nextMark == currentMark) {
-      if (next == 0) unawaited(PushService.clearChatNotification(chatId));
+    if (!await _commitOwnRead(accountId, chatId, mark: mark, unread: next)) {
       return;
     }
-    final participants = Map<int, int>.from(cached.participants)
-      ..[accountId] = nextMark;
-    final updated = cached.copyWith(
-      unreadCount: next,
-      participants: participants,
+    if (next == 0) unawaited(PushService.clearChatNotification(chatId));
+  }
+
+  static const int _inlineParticipantsEncodeLimit = 512;
+  static const int _ownReadCommitAttempts = 3;
+
+  Future<CachedChat?> _chatForUpdate(int accountId, int chatId) async {
+    final known = _chatsById[chatId];
+    if (known != null &&
+        known.accountId == accountId &&
+        _readyAccounts.contains(accountId)) {
+      return known;
+    }
+    final rows = await AppDatabase.loadChat(accountId, chatId);
+    return rows.isEmpty ? null : CachedChat.fromDbRow(rows.first);
+  }
+
+  Future<String> _encodeParticipantsOffThread(Map<int, int> participants) {
+    if (participants.length <= _inlineParticipantsEncodeLimit) {
+      return SynchronousFuture(encodeParticipants(participants));
+    }
+    return compute(
+      encodePackedParticipants,
+      packParticipants(participants),
+      debugLabel: 'encodeParticipants',
     );
-    await _commitChatContent([(rows.first, updated.toDbRow())]);
-    if (next == 0) {
-      unawaited(PushService.clearChatNotification(chatId));
+  }
+
+  Future<bool> _commitOwnRead(
+    int accountId,
+    int chatId, {
+    required int mark,
+    required int unread,
+  }) async {
+    for (var attempt = 1; ; attempt++) {
+      final current = await _chatForUpdate(accountId, chatId);
+      if (current == null) return false;
+      final inMemory = identical(_chatsById[chatId], current);
+      final ownMark = current.participants[accountId] ?? 0;
+      final advances = mark > ownMark;
+      if (current.unreadCount == unread && !advances) return true;
+      final participants = advances
+          ? (Map<int, int>.of(current.participants)..[accountId] = mark)
+          : current.participants;
+      final encoded = advances
+          ? await _encodeParticipantsOffThread(participants)
+          : null;
+      final moved = inMemory && !identical(_chatsById[chatId], current);
+      if (moved && attempt < _ownReadCommitAttempts) continue;
+      final values = <String, Object?>{
+        if (current.unreadCount != unread) 'unread_count': unread,
+        'participants': ?encoded,
+      };
+      await AppDatabase.updateChatColumns([
+        (accountId: accountId, chatId: chatId, values: values),
+      ]);
+      if (inMemory && identical(_chatsById[chatId], current)) {
+        _applyChatToMemory(
+          current.copyWith(unreadCount: unread, participants: participants),
+          inList: _inListById[chatId] ?? ChatListState.visible,
+        );
+      } else {
+        _applyChatChanges(chatId, values);
+      }
+      return true;
     }
   }
 
@@ -876,14 +922,15 @@ class ChatsModule {
 
   // #***! центральная точка обновления кэша, вызывается вместо голого _bump()
   void _applyChatToMemory(CachedChat updated, {int inList = 1}) {
-    _bump();
     if (inList == 0) {
       _removeChatFromMemory(updated.id);
+      _bump();
       return;
     }
     final old = _chatsById[updated.id];
     _chatsById[updated.id] = updated;
     _inListById[updated.id] = inList;
+    _bump();
     final notifier = _chatNotifiers[updated.id];
     if (notifier != null) {
       notifier.value = updated;
@@ -955,21 +1002,19 @@ class ChatsModule {
 
   Future<void> _rememberLocalRead(
     int accountId,
-    int chatId,
-    Map<String, Object?> row,
+    CachedChat chat,
     String messageId,
     int mark, {
     required int left,
   }) {
-    final cached = CachedChat.fromDbRow(row);
     return GhostReadStore.instance.noteLocalRead(
       accountId,
-      chatId,
+      chat.id,
       messageId: messageId,
       mark: mark,
       left: left,
-      serverUnread: cached.unreadCount,
-      serverOwnMark: cached.participants[accountId] ?? 0,
+      serverUnread: chat.unreadCount,
+      serverOwnMark: chat.participants[accountId] ?? 0,
     );
   }
 
