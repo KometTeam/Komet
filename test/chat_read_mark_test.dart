@@ -151,4 +151,33 @@ void main() {
     expect(chats.chatsChanged.value, revision);
     expect((await _stored(chatId)).participants[_accountId], _memberMark + 10);
   });
+
+  test('a read mark of another account leaves the open one alone', () async {
+    const chatId = -703;
+    const otherId = 2;
+    await AppDatabase.saveProfile(ProfileData.stub(otherId));
+    await chats.cacheServerChat({
+      ..._bigGroup(chatId, unread: 25),
+      'participants': {'$_accountId': 0, '$otherId': 0},
+    }, otherId);
+    await chats.cacheServerChat({
+      ..._bigGroup(chatId, unread: 40),
+      'participants': {'$_accountId': 0, '$otherId': 0},
+    }, _accountId);
+
+    await chats.markReadUpTo(
+      _MarkApi(),
+      otherId,
+      chatId,
+      '5000',
+      _memberMark + 10,
+      remaining: 3,
+    );
+
+    final open = chats.cachedChat(_accountId, chatId)!.chat;
+    expect(open.unreadCount, 40);
+    expect(open.participants[otherId], 0);
+    final row = await AppDatabase.loadChat(otherId, chatId);
+    expect(CachedChat.fromDbRow(row.single).unreadCount, 3);
+  });
 }

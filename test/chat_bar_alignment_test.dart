@@ -47,12 +47,12 @@ void main() {
       contextOf: () => throw UnimplementedError(),
       isMounted: () => true,
       myId: () => 1,
-      onRecorded: (File file, int durationMs, List<double> amps) async {},
+      onRecorded: (File file, int durationMs, List<double> amps, _) async {},
     );
     note = VideoNoteController(
       contextOf: () => throw UnimplementedError(),
       isMounted: () => true,
-      onRecorded: (File file, int durationMs) async {},
+      onRecorded: (File file, int durationMs, _) async {},
       formatElapsed: (ms) => '0:00',
       bottomInset: () => 0,
     );

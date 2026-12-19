@@ -160,5 +160,63 @@ void main() {
       final pixel = await _pixel(tester, boundary, 155);
       expect(_redShare(pixel), closeTo(_expectedRedShare(155), 0.05));
     });
+
+    testWidgets('bubbles stop checking their place once they settle', (
+      tester,
+    ) async {
+      final boundary = GlobalKey();
+      await tester.pumpWidget(_framed(boundary, _bubble()));
+      expect(debugWatchedMessageGradients, 1);
+
+      for (var i = 0; i < 25; i++) {
+        tester.binding.scheduleFrame();
+        await tester.pump();
+      }
+      expect(debugWatchedMessageGradients, 0);
+    });
+
+    testWidgets('a settled bubble moved by a rebuild catches up', (
+      tester,
+    ) async {
+      final boundary = GlobalKey();
+      final shift = ValueNotifier<double>(0);
+      addTearDown(shift.dispose);
+      await tester.pumpWidget(
+        _framed(
+          boundary,
+          ValueListenableBuilder<double>(
+            valueListenable: shift,
+            builder: (context, dy, _) => Transform.translate(
+              offset: Offset(0, dy),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: RepaintBoundary(
+                  child: MessageGradientBackground(
+                    colors: _colors,
+                    child: SizedBox(
+                      key: ValueKey(dy),
+                      width: 40,
+                      height: _bubbleHeight,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 25; i++) {
+        tester.binding.scheduleFrame();
+        await tester.pump();
+      }
+      expect(debugWatchedMessageGradients, 0);
+
+      shift.value = 150;
+      await tester.pump();
+      await tester.pump();
+
+      final pixel = await _pixel(tester, boundary, 155);
+      expect(_redShare(pixel), closeTo(_expectedRedShare(155), 0.05));
+    });
   });
 }

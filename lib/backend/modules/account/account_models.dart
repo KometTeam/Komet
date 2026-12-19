@@ -535,7 +535,7 @@ class LoginSyncParams {
   final String? chatCacheFingerprint;
   final bool serverConfigSeen;
 
-  static const String serverConfigRevision = '3';
+  static const String serverConfigRevision = '4';
 
   static Future<void> forgetServerConfig(int accountId) =>
       AppDatabase.setSyncValue(accountId, SyncKey.serverConfigSeen, '');

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/config/server_limits.dart';
 import '../../../core/media/gallery_source.dart';
 import '../../../core/security/app_lock.dart';
 import '../../../l10n/app_localizations.dart';
@@ -11,8 +12,24 @@ import 'attachment_sheet.dart';
 
 typedef PickedImage = ({File file, GalleryItem? item});
 
-Future<PickedImage?> pickPhoto(BuildContext context) =>
-    pickImageWith(context, (_, file, item) async => (file: file, item: item));
+Future<PickedImage?> pickPhoto(BuildContext context) => pickImageWith(
+  context,
+  (context, file, item) async =>
+      await allowsImageUpload(context, file) ? (file: file, item: item) : null,
+);
+
+Future<bool> allowsImageUpload(BuildContext context, File file) async {
+  final limits = await ServerLimits.loadActive();
+  final violation = limits.checkImage(await file.length());
+  if (violation == null) return true;
+  if (context.mounted) {
+    showCustomNotification(
+      context,
+      violation.message(AppLocalizations.of(context)!),
+    );
+  }
+  return false;
+}
 
 Future<T?> pickImageWith<T>(
   BuildContext context,

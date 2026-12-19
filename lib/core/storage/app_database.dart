@@ -182,6 +182,7 @@ abstract class SyncKey {
   static const viewsCountEnabled = 'views_count_enabled';
   static const folderFiltersEnabled = 'folder_filters_enabled';
   static const privacyOverrides = 'privacy_overrides';
+  static const serverLimits = 'server_limits';
 }
 
 // #***! вся локальная база, профили чаты контакты сообщения

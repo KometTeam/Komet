@@ -5197,6 +5197,58 @@ class AppLocalizationsRu extends AppLocalizations {
   String get voiceRecordEncodeFailed => 'Не удалось закодировать запись';
 
   @override
+  String get voiceDraftPauseRecording => 'Приостановить запись';
+
+  @override
+  String get voiceDraftResumeRecording => 'Продолжить запись';
+
+  @override
+  String get voiceDraftDelete => 'Удалить запись';
+
+  @override
+  String get voiceDraftListen => 'Прослушать запись';
+
+  @override
+  String get voiceDraftStopListening => 'Остановить прослушивание';
+
+  @override
+  String get voiceDraftTrimStart => 'Начало записи';
+
+  @override
+  String get voiceDraftTrimEnd => 'Конец записи';
+
+  @override
+  String get recordingDurationTitle => 'Параметры запроса';
+
+  @override
+  String recordingDurationRecorded(String clock, int ms) {
+    return 'Записано $clock ($ms мс)';
+  }
+
+  @override
+  String get recordingDurationUnit => 'мс';
+
+  @override
+  String recordingDurationRange(int min, int max) {
+    return 'От $min до $max';
+  }
+
+  @override
+  String get recordingDurationAsRecorded => 'Как записано';
+
+  @override
+  String get recordingDurationMax => 'Максимум';
+
+  @override
+  String get recordingDurationCancel => 'Отмена';
+
+  @override
+  String get recordingDurationSend => 'Отправить';
+
+  @override
+  String get recordingFlagsTitle => 'Флаги сообщения';
+
+  @override
   String get spoofScreenFullWarningTitle => 'Могут быть последствия.';
 
   @override
@@ -7795,4 +7847,26 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get chatTonesReset => 'Сбросить';
+
+  @override
+  String get limitUploadDisabled => 'Отправка файлов отключена.';
+
+  @override
+  String get limitBlockedExtension =>
+      'Файлы такого расширения нельзя отправлять.';
+
+  @override
+  String limitFileTooLarge(String size) {
+    return 'Файл слишком большой. Максимум $size.';
+  }
+
+  @override
+  String limitImageTooLarge(String size) {
+    return 'Картинка слишком большая. Максимум $size.';
+  }
+
+  @override
+  String limitAudioLength(String duration) {
+    return 'Максимальная длина записи $duration.';
+  }
 }

@@ -26,18 +26,41 @@ class CallImageFrames {
 
   static const int maxSide = 640;
   static const int maxBytes = 48 * 1024 * 1024;
+  static const int maxFileBytes = 32 * 1024 * 1024;
+  static const int maxSourcePixels = 40 * 1000 * 1000;
+  static const int maxDecodedBytes = 256 * 1024 * 1024;
   static const int minFrameMs = 20;
   static const int defaultFrameMs = 100;
 
   static Future<CallImageFrames> load(String path) =>
       compute(_decodeFile, path);
 
-  static CallImageFrames decode(Uint8List bytes) {
-    final decoded = img.decodeImage(bytes);
+  static CallImageFrames decode(
+    Uint8List bytes, {
+    int decodedBudget = maxDecodedBytes,
+  }) {
+    if (bytes.length > maxFileBytes) {
+      throw const FormatException('image file too large');
+    }
+    final decoder = img.findDecoderForData(bytes);
+    final info = decoder?.startDecode(bytes);
+    if (decoder == null ||
+        info == null ||
+        info.width <= 0 ||
+        info.height <= 0) {
+      throw const FormatException('unsupported image');
+    }
+    final pixels = info.width * info.height;
+    if (pixels > maxSourcePixels) {
+      throw const FormatException('image too large');
+    }
+    final frameCount = math.max(1, info.numFrames);
+    final fitsWhole = pixels * 4 * frameCount <= decodedBudget;
+    final decoded = decoder.decode(bytes, frame: fitsWhole ? null : 0);
     if (decoded == null || decoded.width <= 0 || decoded.height <= 0) {
       throw const FormatException('unsupported image');
     }
-    final source = img.bakeOrientation(decoded);
+    final source = _upright(decoded);
     final scale = math.min(
       1.0,
       maxSide / math.max(source.width, source.height),
@@ -123,8 +146,19 @@ class CallImageFrames {
     return out;
   }
 
-  static CallImageFrames _decodeFile(String path) =>
-      decode(File(path).readAsBytesSync());
+  static CallImageFrames _decodeFile(String path) {
+    final file = File(path);
+    if (file.lengthSync() > maxFileBytes) {
+      throw const FormatException('image file too large');
+    }
+    return decode(file.readAsBytesSync());
+  }
+
+  static img.Image _upright(img.Image image) {
+    final ifd = image.exif.imageIfd;
+    if (!ifd.hasOrientation || ifd.orientation == 1) return image;
+    return img.bakeOrientation(image);
+  }
 
   static int _overBlack(int channel, int alpha) =>
       alpha == 255 ? channel : channel * alpha ~/ 255;

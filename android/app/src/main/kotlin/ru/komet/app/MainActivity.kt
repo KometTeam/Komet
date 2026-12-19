@@ -288,6 +288,24 @@ class MainActivity : AudioServiceFragmentActivity() {
                     ?: result.error("NOT_READY", "recorder not initialized", null)
                 "stop" -> noteRecorder?.stop(result)
                     ?: result.error("NOT_READY", "recorder not initialized", null)
+                "amplitude" -> result.success(noteRecorder?.amplitude() ?: 0)
+                "merge" -> {
+                    val inputs = call.argument<List<String>>("inputs").orEmpty()
+                    val output = call.argument<String>("output")
+                    if (inputs.isEmpty() || output == null) {
+                        result.error("BAD_ARGS", "inputs and output required", null)
+                    } else {
+                        val main = Handler(Looper.getMainLooper())
+                        Thread {
+                            try {
+                                Mp4Concat.concat(inputs, output)
+                                main.post { result.success(output) }
+                            } catch (e: Exception) {
+                                main.post { result.error("MERGE_FAILED", e.message, null) }
+                            }
+                        }.start()
+                    }
+                }
                 "dispose" -> {
                     noteRecorder?.dispose()
                     noteRecorder = null

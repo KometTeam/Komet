@@ -115,6 +115,7 @@ import '../../../main.dart'
         messagesModule,
         storiesModule;
 import '../../widgets/attachment/attachment_sheet.dart';
+import '../../widgets/attachment/photo_pick.dart';
 import '../../widgets/spectrum_background.dart';
 import '../../widgets/spectrum_tint.dart';
 import '../../widgets/update_dialog.dart';
@@ -135,6 +136,7 @@ import '../../widgets/verified_mark.dart';
 import '../../widgets/seasonal_snow.dart';
 import '../../widgets/app_scroll_behavior.dart';
 import '../../widgets/avatar_palette.dart';
+import '../../../core/config/server_limits.dart';
 
 const String _savedWelcomeKey = 'welcome.saved.dialog.message';
 
@@ -666,6 +668,22 @@ class _ChatListScreenState extends State<ChatListScreen>
       if (id != null) targets.add(id);
     }
     if (targets.isEmpty) return;
+
+    final limits = await ServerLimits.load(myId);
+    if (!mounted || _shareSending) return;
+    final violation = [
+      for (final photo in prepared.photos)
+        limits.checkImage(photo.source.size),
+      for (final document in prepared.documents)
+        limits.checkFile(document.source.name, document.source.size),
+    ].nonNulls.firstOrNull;
+    if (violation != null) {
+      showCustomNotification(
+        context,
+        violation.message(AppLocalizations.of(context)!),
+      );
+      return;
+    }
 
     setState(() => _shareSending = true);
     Haptics.send();
@@ -3672,6 +3690,16 @@ class _ChatListScreenState extends State<ChatListScreen>
     await showAttachmentSheet(
       context,
       title: AppLocalizations.of(context)!.chatListNewStory,
+      canSend: (photos) async {
+        final picked = photos.first;
+        if (picked.item.isVideo) return true;
+        final file =
+            picked.editedFile ??
+            picked.item.localFile ??
+            await picked.item.originFile();
+        if (file == null || !mounted) return true;
+        return allowsImageUpload(context, file);
+      },
       onSend: (photos, caption) async {
         if (photos.isEmpty) return;
         final picked = photos.first;

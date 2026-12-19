@@ -48,6 +48,7 @@ import 'account/privacy_module.dart';
 import 'account/profile_module.dart';
 import 'account/sessions_module.dart';
 import 'account/two_factor_module.dart';
+import '../../core/config/server_limits.dart';
 export 'account/account_models.dart';
 
 // #***! номер к виду который ждёт сервер
@@ -1295,6 +1296,7 @@ class AccountModule {
         serverConfig['views-count-enabled'] == true ? '1' : '0',
       );
       await _persistEntryBannerApps(accountId, serverConfig);
+      await ServerLimits.save(accountId, serverConfig);
       final moneyBotId = parseIntOrNull(
         serverConfig[MoneyTransferApp.configKey],
       );

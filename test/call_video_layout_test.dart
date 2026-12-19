@@ -292,6 +292,35 @@ void main() {
     expect(session.debugSlotParticipants, {4: 3});
   });
 
+  test('устаревшая раздача отбрасывается и для второго устройства', () async {
+    final session = _session();
+    await _join(session, _selfId, video: true);
+    await _join(session, 2, video: true);
+    await _join(session, 3, video: true);
+    await session.debugSfuSlotSources([_slot(2, 'u2:sCAMERA', 5)]);
+    session.debugLayoutStopped('u3:sCAMERA', 10);
+
+    await session.debugSfuSlotSources([_slot(2, 'u3:d1:sCAMERA', 9)]);
+    expect(session.debugSlotParticipants, {2: 2});
+
+    await session.debugSfuSlotSources([_slot(2, 'u3:d1:sCAMERA', 11)]);
+    expect(session.debugSlotParticipants, {2: 3});
+  });
+
+  test('пачка раздач применяется по очереди, побеждает последняя', () async {
+    final session = _session();
+    await _join(session, _selfId, video: true);
+    await _join(session, 2, video: true);
+    await _join(session, 3, video: true);
+
+    await Future.wait([
+      session.debugSfuSlotSources([_slot(0, 'u2:sCAMERA', 1)]),
+      session.debugSfuSlotSources([_slot(0, 'u3:sCAMERA', 2)]),
+      session.debugSfuSlotSources([_slot(1, 'u2:sCAMERA', 3)]),
+    ]);
+    expect(session.debugSlotParticipants, {0: 3, 1: 2});
+  });
+
   test('раздача слотов сервером без команды (-1) привязывает камеры', () async {
     final channel = SfuNotificationChannel();
     final session = _session();

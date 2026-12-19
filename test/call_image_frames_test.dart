@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:komet/core/calls/call_image_frames.dart';
@@ -31,6 +33,32 @@ void main() {
     expect(frames.width, 64);
     expect(frames.height, 48);
     expect(frames.frames.map((f) => f.durationMs), [70, 250]);
+  });
+
+  test('an animation too big to decode whole keeps only its first frame', () {
+    final gif = img.Image(width: 64, height: 48, numChannels: 3);
+    img.fill(gif, color: img.ColorRgb8(255, 0, 0));
+    for (var i = 1; i < 3; i++) {
+      final frame = img.Image(width: 64, height: 48, numChannels: 3);
+      img.fill(frame, color: img.ColorRgb8(0, 0, i * 80));
+      gif.addFrame(frame);
+    }
+    final bytes = img.encodeGif(gif);
+
+    expect(CallImageFrames.decode(bytes).frames, hasLength(3));
+    final limited = CallImageFrames.decode(
+      bytes,
+      decodedBudget: 64 * 48 * 4 * 2,
+    );
+    expect(limited.animated, isFalse);
+    expect(limited.width, 64);
+  });
+
+  test('a file over the size limit is refused before decoding', () {
+    expect(
+      () => CallImageFrames.decode(Uint8List(CallImageFrames.maxFileBytes + 1)),
+      throwsFormatException,
+    );
   });
 
   test('colours convert to limited-range BT.601', () {

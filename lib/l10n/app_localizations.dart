@@ -9386,6 +9386,102 @@ abstract class AppLocalizations {
   /// **'Couldn\'t encode the recording'**
   String get voiceRecordEncodeFailed;
 
+  /// No description provided for @voiceDraftPauseRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause recording'**
+  String get voiceDraftPauseRecording;
+
+  /// No description provided for @voiceDraftResumeRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue recording'**
+  String get voiceDraftResumeRecording;
+
+  /// No description provided for @voiceDraftDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete recording'**
+  String get voiceDraftDelete;
+
+  /// No description provided for @voiceDraftListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to the recording'**
+  String get voiceDraftListen;
+
+  /// No description provided for @voiceDraftStopListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop listening'**
+  String get voiceDraftStopListening;
+
+  /// No description provided for @voiceDraftTrimStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim start'**
+  String get voiceDraftTrimStart;
+
+  /// No description provided for @voiceDraftTrimEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim end'**
+  String get voiceDraftTrimEnd;
+
+  /// No description provided for @recordingDurationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request parameters'**
+  String get recordingDurationTitle;
+
+  /// No description provided for @recordingDurationRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded {clock} ({ms} ms)'**
+  String recordingDurationRecorded(String clock, int ms);
+
+  /// No description provided for @recordingDurationUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'ms'**
+  String get recordingDurationUnit;
+
+  /// No description provided for @recordingDurationRange.
+  ///
+  /// In en, this message translates to:
+  /// **'From {min} to {max}'**
+  String recordingDurationRange(int min, int max);
+
+  /// No description provided for @recordingDurationAsRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'As recorded'**
+  String get recordingDurationAsRecorded;
+
+  /// No description provided for @recordingDurationMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum'**
+  String get recordingDurationMax;
+
+  /// No description provided for @recordingDurationCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get recordingDurationCancel;
+
+  /// No description provided for @recordingDurationSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get recordingDurationSend;
+
+  /// No description provided for @recordingFlagsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Message flags'**
+  String get recordingFlagsTitle;
+
   /// No description provided for @spoofScreenFullWarningTitle.
   ///
   /// In en, this message translates to:
@@ -13759,6 +13855,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset'**
   String get chatTonesReset;
+
+  /// No description provided for @limitUploadDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending files is disabled.'**
+  String get limitUploadDisabled;
+
+  /// No description provided for @limitBlockedExtension.
+  ///
+  /// In en, this message translates to:
+  /// **'Files with this extension cannot be sent.'**
+  String get limitBlockedExtension;
+
+  /// No description provided for @limitFileTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'File is too large. Maximum {size}.'**
+  String limitFileTooLarge(String size);
+
+  /// No description provided for @limitImageTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Image is too large. Maximum {size}.'**
+  String limitImageTooLarge(String size);
+
+  /// No description provided for @limitAudioLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum recording length is {duration}.'**
+  String limitAudioLength(String duration);
 }
 
 class _AppLocalizationsDelegate

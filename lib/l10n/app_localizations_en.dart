@@ -5157,6 +5157,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceRecordEncodeFailed => 'Couldn\'t encode the recording';
 
   @override
+  String get voiceDraftPauseRecording => 'Pause recording';
+
+  @override
+  String get voiceDraftResumeRecording => 'Continue recording';
+
+  @override
+  String get voiceDraftDelete => 'Delete recording';
+
+  @override
+  String get voiceDraftListen => 'Listen to the recording';
+
+  @override
+  String get voiceDraftStopListening => 'Stop listening';
+
+  @override
+  String get voiceDraftTrimStart => 'Trim start';
+
+  @override
+  String get voiceDraftTrimEnd => 'Trim end';
+
+  @override
+  String get recordingDurationTitle => 'Request parameters';
+
+  @override
+  String recordingDurationRecorded(String clock, int ms) {
+    return 'Recorded $clock ($ms ms)';
+  }
+
+  @override
+  String get recordingDurationUnit => 'ms';
+
+  @override
+  String recordingDurationRange(int min, int max) {
+    return 'From $min to $max';
+  }
+
+  @override
+  String get recordingDurationAsRecorded => 'As recorded';
+
+  @override
+  String get recordingDurationMax => 'Maximum';
+
+  @override
+  String get recordingDurationCancel => 'Cancel';
+
+  @override
+  String get recordingDurationSend => 'Send';
+
+  @override
+  String get recordingFlagsTitle => 'Message flags';
+
+  @override
   String get spoofScreenFullWarningTitle => 'There may be consequences.';
 
   @override
@@ -7733,4 +7785,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatTonesReset => 'Reset';
+
+  @override
+  String get limitUploadDisabled => 'Sending files is disabled.';
+
+  @override
+  String get limitBlockedExtension =>
+      'Files with this extension cannot be sent.';
+
+  @override
+  String limitFileTooLarge(String size) {
+    return 'File is too large. Maximum $size.';
+  }
+
+  @override
+  String limitImageTooLarge(String size) {
+    return 'Image is too large. Maximum $size.';
+  }
+
+  @override
+  String limitAudioLength(String duration) {
+    return 'Maximum recording length is $duration.';
+  }
 }

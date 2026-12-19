@@ -649,15 +649,21 @@ class ChatsModule {
   static const int _inlineParticipantsEncodeLimit = 512;
   static const int _ownReadCommitAttempts = 3;
 
-  Future<CachedChat?> _chatForUpdate(int accountId, int chatId) async {
+  CachedChat? _memoryChat(int accountId, int chatId) {
     final known = _chatsById[chatId];
-    if (known != null &&
-        known.accountId == accountId &&
-        _readyAccounts.contains(accountId)) {
-      return known;
-    }
+    return known != null &&
+            known.accountId == accountId &&
+            _readyAccounts.contains(accountId)
+        ? known
+        : null;
+  }
+
+  Future<CachedChat?> _chatForUpdate(int accountId, int chatId) async {
+    final known = _memoryChat(accountId, chatId);
+    if (known != null) return known;
     final rows = await AppDatabase.loadChat(accountId, chatId);
-    return rows.isEmpty ? null : CachedChat.fromDbRow(rows.first);
+    final stored = rows.isEmpty ? null : CachedChat.fromDbRow(rows.first);
+    return _memoryChat(accountId, chatId) ?? stored;
   }
 
   Future<String> _encodeParticipantsOffThread(Map<int, int> participants) {
@@ -678,37 +684,61 @@ class ChatsModule {
     required int unread,
   }) async {
     for (var attempt = 1; ; attempt++) {
-      final current = await _chatForUpdate(accountId, chatId);
+      final current =
+          _memoryChat(accountId, chatId) ??
+          await _chatForUpdate(accountId, chatId);
       if (current == null) return false;
-      final inMemory = identical(_chatsById[chatId], current);
+      final base = _chatsById[chatId];
+      final inMemory = identical(base, current);
       final ownMark = current.participants[accountId] ?? 0;
       final advances = mark > ownMark;
       if (current.unreadCount == unread && !advances) return true;
       final participants = advances
           ? (Map<int, int>.of(current.participants)..[accountId] = mark)
           : current.participants;
-      final encoded = advances
-          ? await _encodeParticipantsOffThread(participants)
-          : null;
-      final moved = inMemory && !identical(_chatsById[chatId], current);
-      if (moved && attempt < _ownReadCommitAttempts) continue;
+      final String? encoded;
+      if (!advances) {
+        encoded = null;
+      } else if (attempt >= _ownReadCommitAttempts) {
+        encoded = encodeParticipants(participants);
+      } else {
+        encoded = await _encodeParticipantsOffThread(participants);
+        if (!identical(_chatsById[chatId], base)) continue;
+      }
       final values = <String, Object?>{
         if (current.unreadCount != unread) 'unread_count': unread,
         'participants': ?encoded,
       };
-      await AppDatabase.updateChatColumns([
-        (accountId: accountId, chatId: chatId, values: values),
-      ]);
-      if (inMemory && identical(_chatsById[chatId], current)) {
+      if (inMemory) {
         _applyChatToMemory(
           current.copyWith(unreadCount: unread, participants: participants),
           inList: _inListById[chatId] ?? ChatListState.visible,
         );
-      } else {
-        _applyChatChanges(chatId, values);
       }
+      await AppDatabase.updateChatColumns([
+        (accountId: accountId, chatId: chatId, values: values),
+      ]);
+      if (!inMemory) _applyOwnReadToMemory(accountId, chatId, mark, unread);
       return true;
     }
+  }
+
+  void _applyOwnReadToMemory(int accountId, int chatId, int mark, int unread) {
+    final current = _chatsById[chatId];
+    if (current == null || current.accountId != accountId) {
+      _bump();
+      return;
+    }
+    final ownMark = current.participants[accountId] ?? 0;
+    _applyChatToMemory(
+      current.copyWith(
+        unreadCount: unread,
+        participants: mark > ownMark
+            ? (Map<int, int>.of(current.participants)..[accountId] = mark)
+            : current.participants,
+      ),
+      inList: _inListById[chatId] ?? ChatListState.visible,
+    );
   }
 
   // #***! пометить непрочитанным руками

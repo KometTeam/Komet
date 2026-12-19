@@ -2075,6 +2075,42 @@
   "voiceRecordNoMicAccess": "No access to the microphone",
   "voiceRecordStartFailed": "Couldn't start recording",
   "voiceRecordEncodeFailed": "Couldn't encode the recording",
+  "voiceDraftPauseRecording": "Pause recording",
+  "voiceDraftResumeRecording": "Continue recording",
+  "voiceDraftDelete": "Delete recording",
+  "voiceDraftListen": "Listen to the recording",
+  "voiceDraftStopListening": "Stop listening",
+  "voiceDraftTrimStart": "Trim start",
+  "voiceDraftTrimEnd": "Trim end",
+  "recordingDurationTitle": "Request parameters",
+  "recordingDurationRecorded": "Recorded {clock} ({ms} ms)",
+  "@recordingDurationRecorded": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "recordingDurationUnit": "ms",
+  "recordingDurationRange": "From {min} to {max}",
+  "@recordingDurationRange": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "recordingDurationAsRecorded": "As recorded",
+  "recordingDurationMax": "Maximum",
+  "recordingDurationCancel": "Cancel",
+  "recordingDurationSend": "Send",
+  "recordingFlagsTitle": "Message flags",
   "spoofScreenFullWarningTitle": "There may be consequences.",
   "spoofScreenFullWarningSubtitle": "Only change this if you know what you're doing.",
   "callScreenShareFailed": "Screen sharing didn't start: {error}",
@@ -2974,5 +3010,31 @@
   "chatTonesReset": "Reset",
   "@chatTonesReset": {
     "description": "Tooltip of the button returning the default sound"
+  },
+  "limitUploadDisabled": "Sending files is disabled.",
+  "limitBlockedExtension": "Files with this extension cannot be sent.",
+  "limitFileTooLarge": "File is too large. Maximum {size}.",
+  "@limitFileTooLarge": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "limitImageTooLarge": "Image is too large. Maximum {size}.",
+  "@limitImageTooLarge": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "limitAudioLength": "Maximum recording length is {duration}.",
+  "@limitAudioLength": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
   }
 }

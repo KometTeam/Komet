@@ -678,6 +678,8 @@ NOTIFICATIONS_OFF = 0xE7F6
 NOTIFICATIONS_ACTIVE = 0xE7F7
 DOWNLOAD = 0xF090
 CLOSE = 0xE5CD
+PAUSE = 0xE034
+PLAY_ARROW = 0xE037
 
 POINTS = 56
 FPS = 60
@@ -1057,6 +1059,28 @@ SPECS = [
         name='ic_close_to_download',
         from_cp=CLOSE, to_cp=DOWNLOAD,
         rotation=[(0, -90), (12, -45), (DUR, 0)],
+        scale=[(0, 100), (10, 84), (DUR, 100)],
+    ),
+    dict(
+        name='ic_pause_to_play',
+        from_cp=PAUSE, to_cp=PLAY_ARROW,
+        fill=1.0,
+        scale=[(0, 100), (10, 86), (DUR, 100)],
+    ),
+    dict(
+        name='ic_play_to_pause',
+        from_cp=PLAY_ARROW, to_cp=PAUSE,
+        fill=1.0,
+        scale=[(0, 100), (10, 86), (DUR, 100)],
+    ),
+    dict(
+        name='ic_pause_to_mic',
+        from_cp=PAUSE, to_cp=MIC,
+        scale=[(0, 100), (10, 84), (DUR, 100)],
+    ),
+    dict(
+        name='ic_mic_to_pause',
+        from_cp=MIC, to_cp=PAUSE,
         scale=[(0, 100), (10, 84), (DUR, 100)],
     ),
 ]

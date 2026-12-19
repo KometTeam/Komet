@@ -108,6 +108,30 @@ class MediaCache {
     return getOrDownload(pinned, url);
   }
 
+  static Future<File?> adopt(String name, File source) async {
+    File? part;
+    try {
+      final length = await source.length();
+      if (length <= 0 || length > maxSingleFileBytes) return null;
+      final generation = _generation;
+      final target = await fileFor(name);
+      part = await source.copy('${target.path}.adopt.part');
+      final staged = part;
+      return await _mutate(() async {
+        if (generation != _generation) return null;
+        await staged.rename(target.path);
+        _markPresent(name, true);
+        CacheJanitor.instance.noteWrite(CacheStore.media, length);
+        return target;
+      });
+    } catch (e) {
+      logger.w('[cache] не принял $name: $e');
+      return null;
+    } finally {
+      if (part != null && await part.exists()) await part.delete();
+    }
+  }
+
   /// Путь к кэш-файлу с именем [name] (файл может ещё не существовать).
   static Future<File> fileFor(String name) async {
     final dir = await _cacheDir();

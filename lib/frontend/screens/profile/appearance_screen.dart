@@ -548,6 +548,7 @@ class _MessageGradientCardState extends State<_MessageGradientCard> {
 
   @override
   void dispose() {
+    _debounce.flush();
     _debounce.dispose();
     super.dispose();
   }
@@ -570,14 +571,12 @@ class _MessageGradientCardState extends State<_MessageGradientCard> {
 
   void _onColorChanged(_GradientStop stop, Color color) {
     _notifierOf(stop).value = color;
-    _debounce.run(() {
-      switch (stop) {
-        case _GradientStop.top:
-          AppMessageGradient.saveTop(AppMessageGradient.top.value);
-        case _GradientStop.bottom:
-          AppMessageGradient.saveBottom(AppMessageGradient.bottom.value);
-      }
-    });
+    _debounce.run(_persistColors);
+  }
+
+  void _persistColors() {
+    AppMessageGradient.saveTop(AppMessageGradient.top.value);
+    AppMessageGradient.saveBottom(AppMessageGradient.bottom.value);
   }
 
   void _onReset() {

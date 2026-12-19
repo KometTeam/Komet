@@ -44,6 +44,7 @@ import '../../../backend/modules/messages.dart';
 import '../../../backend/modules/contacts.dart';
 import '../../../models/animoji.dart';
 import '../../../backend/modules/complaints.dart';
+import '../../../core/config/server_limits.dart';
 import '../../../core/calls/call_controller.dart';
 import '../../../core/media/tlottie/tlottie.dart';
 import '../../../core/protocol/opcode_map.dart';
@@ -2754,12 +2755,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
-      if (_voiceRec.isRecording.value) {
-        unawaited(_voiceRec.stop(cancel: true));
-      }
-      if (_note.isRecording.value) {
-        unawaited(_note.stop(cancel: true));
-      }
+      unawaited(_voiceRec.suspend());
+      unawaited(_note.suspend());
     }
     if (state != AppLifecycleState.resumed) {
       _saveDraft();
@@ -4828,11 +4825,9 @@ class _ChatScreenState extends State<_ChatScreenBody>
   ) async {
     final file = await _pluginTempFile(bytes, filename);
     try {
-      await _mediaSend.sendPhotos(
-        [PickedPhoto(item: GalleryItem.fromFile(file))],
-        caption,
-        waitForUpload: true,
-      );
+      final photos = [PickedPhoto(item: GalleryItem.fromFile(file))];
+      _refusePluginUpload(await _mediaSend.photoViolation(photos));
+      await _mediaSend.sendPhotos(photos, caption, waitForUpload: true);
     } finally {
       if (await file.exists()) await file.delete();
     }
@@ -4844,6 +4839,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
         AppLocalizations.of(context)!.chatScreenPluginFilesEncryptUnsupported,
       );
     }
+    _refusePluginUpload(await _mediaSend.fileViolation(filename, bytes.length));
     final file = await _pluginTempFile(bytes, filename);
     try {
       await _mediaSend.uploadAsFile(
@@ -4854,6 +4850,11 @@ class _ChatScreenState extends State<_ChatScreenBody>
     } finally {
       if (await file.exists()) await file.delete();
     }
+  }
+
+  void _refusePluginUpload(UploadViolation? violation) {
+    if (violation == null || !mounted) return;
+    throw StateError(violation.message(AppLocalizations.of(context)!));
   }
 
   Future<File> _pluginTempFile(Uint8List bytes, String filename) async {
@@ -6143,6 +6144,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
       context,
       title: _chatName,
       initialCaption: draft,
+      canSend: _mediaSend.allowsPhotos,
       onSend: sendPhotos,
       videoNote: scheduledTime == null
           ? VideoNoteSend(
@@ -6341,6 +6343,32 @@ class _ChatScreenState extends State<_ChatScreenBody>
       if (media.isEmpty) return;
       documents.clear();
     }
+
+    final limits = await ServerLimits.load(_myId);
+    if (!mounted) return;
+    UploadViolation? violation;
+    bool refused(PastedAttachment it) {
+      final found = switch (it.kind) {
+        PastedAttachmentKind.image => limits.checkPhoto(
+          it.size,
+          encrypted: _encryptionEnabled,
+        ),
+        PastedAttachmentKind.video => null,
+        PastedAttachmentKind.file => limits.checkFile(it.name, it.size),
+      };
+      violation ??= found;
+      return found != null;
+    }
+
+    media.removeWhere(refused);
+    documents.removeWhere(refused);
+    if (violation case final found?) {
+      showCustomNotification(
+        context,
+        found.message(AppLocalizations.of(context)!),
+      );
+    }
+    if (media.isEmpty && documents.isEmpty) return;
 
     final draft = documents.isEmpty ? _composerCaptionDraft() : '';
     final caption = await showPastePreviewSheet(

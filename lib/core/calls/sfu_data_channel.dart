@@ -250,7 +250,7 @@ class SfuNotificationChannel {
           break;
         case _notifySlotSources:
           final sources = _readSlotSources(reader);
-          logger.d('[call][sfu] notify slots ${_hex(bytes)} -> $sources');
+          logger.d('[call][sfu] notify slots -> $sources');
           _emit(_slotSources, sources);
           break;
       }
@@ -299,10 +299,6 @@ class SfuNotificationChannel {
     }
     return sources;
   }
-
-  static String _hex(Uint8List bytes) => [
-    for (final b in bytes.take(256)) b.toRadixString(16).padLeft(2, '0'),
-  ].join();
 
   static bool? _flag(Object? raw) => switch (raw) {
     bool value => value,

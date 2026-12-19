@@ -60,7 +60,8 @@ class MessageGradientBackground extends SingleChildRenderObjectWidget {
       ..borderRadius = borderRadius
       ..textDirection = Directionality.maybeOf(context)
       ..scroll = _scrollOf(context)
-      ..frame = _frameOf(context);
+      ..frame = _frameOf(context)
+      ..watchPlacement();
   }
 
   static Listenable? _scrollOf(BuildContext context) =>
@@ -86,7 +87,6 @@ class RenderMessageGradient extends RenderProxyBox {
   final Paint _fill = Paint();
   double? _paintedTop;
   double? _paintedHeight;
-  bool _checkScheduled = false;
 
   MessageGradientColors _colors;
   MessageGradientColors get colors => _colors;
@@ -133,12 +133,26 @@ class RenderMessageGradient extends RenderProxyBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _scroll?.addListener(markNeedsPaint);
+    _GradientPlacementWatch.instance.attach(this);
   }
 
   @override
   void detach() {
     _scroll?.removeListener(markNeedsPaint);
+    _GradientPlacementWatch.instance.detach(this);
     super.detach();
+  }
+
+  void watchPlacement() {
+    if (attached) _GradientPlacementWatch.instance.watch(this);
+  }
+
+  bool get _moved {
+    if (!attached || !hasSize) return false;
+    final metrics = _frameMetrics();
+    if (metrics == null) return false;
+    final top = localToGlobal(Offset.zero, ancestor: metrics.ancestor).dy;
+    return top != _paintedTop || metrics.height != _paintedHeight;
   }
 
   ({RenderObject? ancestor, double height})? _frameMetrics() {
@@ -175,30 +189,80 @@ class RenderMessageGradient extends RenderProxyBox {
       _paintedHeight = metrics.height;
       _fill.shader = _shader(offset.dy - top, metrics.height);
       context.canvas.drawRRect(_resolvedRadius.toRRect(offset & size), _fill);
-      _scheduleCheck();
+      watchPlacement();
     }
     super.paint(context, offset);
   }
+}
 
-  void _scheduleCheck() {
-    if (_checkScheduled) return;
-    _checkScheduled = true;
+class _GradientPlacementWatch with WidgetsBindingObserver {
+  _GradientPlacementWatch._();
+
+  static final instance = _GradientPlacementWatch._();
+
+  static const int _settleFrames = 20;
+
+  final Set<RenderMessageGradient> _attached = {};
+  final Map<RenderMessageGradient, int> _calmFrames = {};
+  bool _scheduled = false;
+
+  void attach(RenderMessageGradient gradient) {
+    if (_attached.isEmpty) WidgetsBinding.instance.addObserver(this);
+    _attached.add(gradient);
+    watch(gradient);
+  }
+
+  void detach(RenderMessageGradient gradient) {
+    _calmFrames.remove(gradient);
+    if (_attached.remove(gradient) && _attached.isEmpty) {
+      WidgetsBinding.instance.removeObserver(this);
+    }
+  }
+
+  void watch(RenderMessageGradient gradient) {
+    _calmFrames[gradient] = 0;
+    _schedule();
+  }
+
+  @override
+  void didChangeMetrics() {
+    for (final gradient in _attached) {
+      watch(gradient);
+    }
+  }
+
+  void _schedule() {
+    if (_scheduled) return;
+    _scheduled = true;
     SchedulerBinding.instance.addPostFrameCallback(
-      _checkPlacement,
+      _check,
       debugLabel: 'MessageGradient.placement',
     );
   }
 
-  void _checkPlacement(Duration _) {
-    _checkScheduled = false;
-    if (!attached || !hasSize) return;
-    final metrics = _frameMetrics();
-    if (metrics == null) return;
-    final top = localToGlobal(Offset.zero, ancestor: metrics.ancestor).dy;
-    if (top != _paintedTop || metrics.height != _paintedHeight) {
-      markNeedsPaint();
-      return;
+  void _check(Duration _) {
+    _scheduled = false;
+    for (final gradient in _calmFrames.keys.toList()) {
+      if (!gradient.attached) {
+        _calmFrames.remove(gradient);
+        continue;
+      }
+      if (gradient._moved) {
+        _calmFrames.remove(gradient);
+        gradient.markNeedsPaint();
+        continue;
+      }
+      final calm = _calmFrames[gradient]! + 1;
+      if (calm >= _settleFrames) {
+        _calmFrames.remove(gradient);
+      } else {
+        _calmFrames[gradient] = calm;
+      }
     }
-    _scheduleCheck();
+    if (_calmFrames.isNotEmpty) _schedule();
   }
 }
+
+@visibleForTesting
+int get debugWatchedMessageGradients =>
+    _GradientPlacementWatch.instance._calmFrames.length;

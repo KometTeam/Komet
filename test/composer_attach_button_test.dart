@@ -35,12 +35,13 @@ void main() {
       contextOf: () => composerContext,
       isMounted: () => true,
       myId: () => 7,
-      onRecorded: (File file, int durationMs, List<double> amplitudes) async {},
+      onRecorded:
+          (File file, int durationMs, List<double> amplitudes, _) async {},
     );
     final note = VideoNoteController(
       contextOf: () => composerContext,
       isMounted: () => true,
-      onRecorded: (File file, int durationMs) async {},
+      onRecorded: (File file, int durationMs, _) async {},
       formatElapsed: (milliseconds) => '$milliseconds',
       bottomInset: () => 0,
     );

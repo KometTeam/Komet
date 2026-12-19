@@ -147,6 +147,14 @@ final class KometStreamHandler: NSObject, FlutterStreamHandler {
         self.withRecorder(result) { $0.setTorch(on: on, result: result) }
       case "stop":
         self.withRecorder(result) { $0.stop(result: result) }
+      case "amplitude":
+        result(NSNumber(value: self.videoNote?.takePeakPower() ?? -160))
+      case "merge":
+        let args = call.arguments as? [String: Any] ?? [:]
+        KometVideoNote.merge(
+          inputs: args["inputs"] as? [String] ?? [],
+          output: args["output"] as? String,
+          result: result)
       case "dispose":
         self.videoNote?.dispose()
         self.videoNote = nil

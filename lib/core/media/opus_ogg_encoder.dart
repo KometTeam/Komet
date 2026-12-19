@@ -2,6 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:opus_dart/opus_dart.dart';
 
 import '../utils/logger.dart';
@@ -45,6 +46,8 @@ class OpusOggEncoder {
         lib = DynamicLibrary.open('opus.dll');
       } else if (Platform.isAndroid) {
         lib = DynamicLibrary.open('libopus.so');
+      } else if (Platform.isLinux) {
+        lib = DynamicLibrary.open('libopus.so.0');
       } else {
         return false;
       }
@@ -58,18 +61,67 @@ class OpusOggEncoder {
   }
 
   // #***! весь путь, WAV в PCM в пакеты опуса в Ogg
-  /// Парсит WAV (16-bit PCM моно 48 кГц) и кодирует его в Ogg/Opus.
+  /// Склеивает WAV-куски записи (16-bit PCM моно 48 кГц), оставляет долю
+  /// [start]..[end] и кодирует её в Ogg/Opus в фоновом изоляте.
   /// Возвращает `null`, если кодек недоступен или WAV не распознан.
-  static Future<Uint8List?> wavToOggOpus(Uint8List wav) async {
-    if (!await ensureAvailable()) return null;
-    final pcm = _pcmFromWav(wav);
-    if (pcm == null || pcm.isEmpty) return null;
+  static Future<({Uint8List ogg, int samples})?> encodeWavFiles(
+    List<String> paths, {
+    double start = 0,
+    double end = 1,
+  }) => compute(_encodeWavFilesJob, (paths, start, end));
+
+  static Future<int?> writeTrimmedWav(
+    List<String> paths,
+    String target, {
+    required double start,
+    required double end,
+  }) => compute(_writeTrimmedWavJob, (paths, target, start, end));
+
+  static Future<({Uint8List ogg, int samples})?> _encodeWavFilesJob(
+    (List<String>, double, double) job,
+  ) async {
+    final (paths, start, end) = job;
+    final pcm = _readTrimmed(paths, start, end);
+    if (pcm == null || pcm.isEmpty || !await ensureAvailable()) return null;
     try {
-      return _encodePcm(pcm);
+      return (ogg: _encodePcm(pcm), samples: pcm.length);
     } catch (e) {
       logger.w('OpusOggEncoder: ошибка кодирования: $e');
       return null;
     }
+  }
+
+  static int? _writeTrimmedWavJob((List<String>, String, double, double) job) {
+    final (paths, target, start, end) = job;
+    final pcm = _readTrimmed(paths, start, end);
+    if (pcm == null) return null;
+    try {
+      File(target).writeAsBytesSync(wavFromPcm(pcm), flush: true);
+      return pcm.length;
+    } catch (e) {
+      logger.w('OpusOggEncoder: не записал обрезанный WAV: $e');
+      return null;
+    }
+  }
+
+  static Int16List? _readTrimmed(List<String> paths, double start, double end) {
+    if (paths.isEmpty) return null;
+    try {
+      final pcm = joinWavPcm([
+        for (final path in paths) File(path).readAsBytesSync(),
+      ]);
+      return pcm == null ? null : cutPcm(pcm, start, end);
+    } catch (e) {
+      logger.w('OpusOggEncoder: не прочитал куски записи: $e');
+      return null;
+    }
+  }
+
+  static Int16List cutPcm(Int16List pcm, double start, double end) {
+    if (start <= 0 && end >= 1) return pcm;
+    final from = (start * pcm.length).round().clamp(0, pcm.length);
+    final to = (end * pcm.length).round().clamp(from, pcm.length);
+    return Int16List.sublistView(pcm, from, to);
   }
 
   static Uint8List _encodePcm(Int16List pcm) {
@@ -197,6 +249,55 @@ class OpusOggEncoder {
 
   static Uint8List _ascii(String s) => Uint8List.fromList(s.codeUnits);
 
+  static const int samplesPerMs = _sampleRate ~/ 1000;
+
+  static Uint8List wavFromPcm(Int16List pcm) {
+    final bytes = pcm.length * 2;
+    final out = ByteData(44 + bytes)
+      ..setUint32(0, 0x46464952, Endian.little)
+      ..setUint32(4, 36 + bytes, Endian.little)
+      ..setUint32(8, 0x45564157, Endian.little)
+      ..setUint32(12, 0x20746d66, Endian.little)
+      ..setUint32(16, 16, Endian.little)
+      ..setUint16(20, 1, Endian.little)
+      ..setUint16(22, _channels, Endian.little)
+      ..setUint32(24, _sampleRate, Endian.little)
+      ..setUint32(28, _sampleRate * _channels * 2, Endian.little)
+      ..setUint16(32, _channels * 2, Endian.little)
+      ..setUint16(34, 16, Endian.little)
+      ..setUint32(36, 0x61746164, Endian.little)
+      ..setUint32(40, bytes, Endian.little);
+    if (Endian.host == Endian.little) {
+      out.buffer
+          .asUint8List(44, bytes)
+          .setAll(0, pcm.buffer.asUint8List(pcm.offsetInBytes, bytes));
+    } else {
+      for (var i = 0; i < pcm.length; i++) {
+        out.setInt16(44 + i * 2, pcm[i], Endian.little);
+      }
+    }
+    return out.buffer.asUint8List();
+  }
+
+  static Int16List? joinWavPcm(List<Uint8List> wavs) {
+    final parts = <Int16List>[];
+    var total = 0;
+    for (final wav in wavs) {
+      final pcm = _pcmFromWav(wav);
+      if (pcm == null) return null;
+      parts.add(pcm);
+      total += pcm.length;
+    }
+    if (parts.length == 1) return parts.single;
+    final joined = Int16List(total);
+    var at = 0;
+    for (final part in parts) {
+      joined.setAll(at, part);
+      at += part.length;
+    }
+    return joined;
+  }
+
   // #***! из WAV берём только PCM, остальные чанки мимо
   static Int16List? _pcmFromWav(Uint8List bytes) {
     if (bytes.length < 12) return null;
@@ -214,8 +315,12 @@ class OpusOggEncoder {
         final end = (body + size) <= bytes.length ? body + size : bytes.length;
         final n = (end - body) ~/ 2;
         final pcm = Int16List(n);
-        for (var i = 0; i < n; i++) {
-          pcm[i] = bd.getInt16(body + i * 2, Endian.little);
+        if (Endian.host == Endian.little) {
+          pcm.buffer.asUint8List().setRange(0, n * 2, bytes, body);
+        } else {
+          for (var i = 0; i < n; i++) {
+            pcm[i] = bd.getInt16(body + i * 2, Endian.little);
+          }
         }
         return pcm;
       }

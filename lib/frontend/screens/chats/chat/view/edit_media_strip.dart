@@ -63,7 +63,7 @@ class _EditMediaStripState extends State<EditMediaStrip> {
     }
     final edited = await openPhotoEditor(context, source);
     if (edited == null) return;
-    if (!mounted) {
+    if (!mounted || !await allowsImageUpload(context, edited) || !mounted) {
       edited.delete().then((_) {}, onError: (_) {});
       return;
     }

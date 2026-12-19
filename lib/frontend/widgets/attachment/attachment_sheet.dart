@@ -80,6 +80,8 @@ typedef PickedPhotosCallback =
 typedef PhotoPickCallback =
     Future<void> Function(BuildContext sheetContext, GalleryItem item);
 
+typedef PickedPhotosCheck = Future<bool> Function(List<PickedPhoto> photos);
+
 class VideoNoteSend {
   final Duration limit;
   final void Function(File video, int durationMs) send;
@@ -92,6 +94,7 @@ Future<void> showAttachmentSheet(
   String? title,
   PickedPhotosCallback? onSend,
   PickedPhotosCallback? onSendSeparately,
+  PickedPhotosCheck? canSend,
   VideoNoteSend? videoNote,
   VoidCallback? onPickFile,
   VoidCallback? onShareLocation,
@@ -120,6 +123,7 @@ Future<void> showAttachmentSheet(
       title: title,
       onSend: onSend,
       onSendSeparately: onSendSeparately,
+      canSend: canSend,
       videoNote: videoNote,
       onPickFile: onPickFile,
       onShareLocation: onShareLocation,
@@ -138,6 +142,7 @@ class AttachmentSheet extends StatefulWidget {
   final String? title;
   final PickedPhotosCallback? onSend;
   final PickedPhotosCallback? onSendSeparately;
+  final PickedPhotosCheck? canSend;
   final VideoNoteSend? videoNote;
   final VoidCallback? onPickFile;
   final VoidCallback? onShareLocation;
@@ -151,6 +156,7 @@ class AttachmentSheet extends StatefulWidget {
     this.title,
     this.onSend,
     this.onSendSeparately,
+    this.canSend,
     this.videoNote,
     this.onPickFile,
     this.onShareLocation,
@@ -182,6 +188,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
   final Map<String, VideoEditState> _videoEdits = {};
   bool _videoEditorReady = false;
   bool _exporting = false;
+  bool _checking = false;
   final Set<String> _tempFiles = {};
   final Set<String> _sentFiles = {};
   late final TextEditingController _captionCtrl = TextEditingController(
@@ -357,11 +364,14 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
             for (final (sort, label) in options)
               ListTile(
                 leading: Icon(
-                  sort.ascending ? Symbols.arrow_upward : Symbols.arrow_downward,
+                  sort.ascending
+                      ? Symbols.arrow_upward
+                      : Symbols.arrow_downward,
                 ),
                 title: Text(label),
                 selected:
-                    sort.field == _sort.field && sort.ascending == _sort.ascending,
+                    sort.field == _sort.field &&
+                    sort.ascending == _sort.ascending,
                 onTap: () => Navigator.of(sheetContext).pop(sort),
               ),
           ],
@@ -796,11 +806,22 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     return Rect.fromLTWH(0, (1 - share) / 2, 1, share);
   }
 
+  Future<bool> _passesCheck(List<PickedPhoto> picked) async {
+    final canSend = widget.canSend;
+    if (canSend == null) return true;
+    _checking = true;
+    try {
+      return await canSend(picked);
+    } finally {
+      _checking = false;
+    }
+  }
+
   Future<void> _sendSelection({
     GalleryItem? fallback,
     bool separately = false,
   }) async {
-    if (_exporting) return;
+    if (_exporting || _checking) return;
     var chosen = inSelectionOrder(_selected.value, _items);
     if (chosen.isEmpty && fallback != null) chosen = [fallback];
     if (chosen.isEmpty) return;
@@ -815,6 +836,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
           ),
         )
         .toList();
+    if (!await _passesCheck(picked) || !mounted) return;
     final callback = separately ? widget.onSendSeparately : widget.onSend;
     if (callback != null) {
       for (final photo in picked) {
@@ -1271,7 +1293,6 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     );
   }
 
-
   Widget _scrollableCenter(
     ScrollController scrollController,
     double bottomReserve,
@@ -1405,9 +1426,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
 
   Widget _buildPillNav() {
     final l10n = AppLocalizations.of(context)!;
-    final navItems = [
-      for (final section in _sections) _navItem(l10n, section),
-    ];
+    final navItems = [for (final section in _sections) _navItem(l10n, section)];
     return LayoutBuilder(
       key: const ValueKey('nav'),
       builder: (context, constraints) {

@@ -15,6 +15,8 @@ import 'package:komet/backend/modules/forward_sender.dart';
 import 'package:komet/frontend/screens/chats/chat/upload_status.dart';
 import 'package:komet/frontend/screens/chats/chat/video_note_controller.dart';
 import 'package:komet/frontend/screens/chats/chat/voice_record_controller.dart';
+import 'package:komet/frontend/screens/chats/chat/view/recording_options_sheet.dart';
+import 'package:komet/frontend/screens/chats/chat/view/voice_draft.dart';
 import 'package:komet/frontend/widgets/composer_morph_icon.dart';
 import 'package:komet/frontend/widgets/glossy_pill.dart';
 import 'package:komet/frontend/widgets/liquid_glass.dart';
@@ -439,6 +441,8 @@ class ComposerInputBar extends StatelessWidget {
                                               note.videoNoteMode,
                                               note.isRecording,
                                               note.locked,
+                                              note.paused,
+                                              voiceRec.paused,
                                             ]),
                                             builder: (context, _) {
                                               final videoMode =
@@ -451,6 +455,13 @@ class ComposerInputBar extends StatelessWidget {
                                               final locked = noteRecording
                                                   ? note.locked.value
                                                   : voiceLocked;
+                                              final draft = noteRecording
+                                                  ? note.paused.value
+                                                  : voiceRecording &&
+                                                        voiceRec.paused.value;
+                                              final recordTint = draft
+                                                  ? cs.primary
+                                                  : cs.error;
                                               final sendMode =
                                                   hasText ||
                                                   hasForward ||
@@ -460,7 +471,7 @@ class ComposerInputBar extends StatelessWidget {
                                                 color: _flat
                                                     ? Colors.transparent
                                                     : recording
-                                                    ? cs.error
+                                                    ? recordTint
                                                     : _frost
                                                     ? AppFrost.glassTint(cs)
                                                     : cs.surfaceContainerHighest,
@@ -483,6 +494,14 @@ class ComposerInputBar extends StatelessWidget {
                                                         !forceSend &&
                                                         !hasForward)
                                                     ? onScheduleMessage
+                                                    : recording && locked
+                                                    ? () =>
+                                                          sendRecordingWithOptions(
+                                                            context,
+                                                            noteRecording
+                                                                ? note
+                                                                : voiceRec,
+                                                          )
                                                     : null,
                                                 child: SizedBox(
                                                   width: _controlSize,
@@ -497,7 +516,9 @@ class ComposerInputBar extends StatelessWidget {
                                                           : ComposerAction.mic,
                                                       color: recording
                                                           ? (_flat
-                                                                ? cs.error
+                                                                ? recordTint
+                                                                : draft
+                                                                ? cs.onPrimary
                                                                 : cs.onError)
                                                           : sendMode
                                                           ? cs.primary
@@ -541,7 +562,10 @@ class ComposerInputBar extends StatelessWidget {
                                                           ? note.handleEnd()
                                                           : voiceRec.handleEnd()
                                                     : null,
-                                                child: visual,
+                                                child: VoicePauseAnchor(
+                                                  recorders: [voiceRec, note],
+                                                  child: visual,
+                                                ),
                                               );
                                             },
                                           ),
@@ -1039,6 +1063,31 @@ class ComposerInputBar extends StatelessWidget {
   }
 
   Widget _recordingIndicator(ColorScheme cs, bool video) {
+    final DraftRecorder recorder = video ? note : voiceRec;
+    return ValueListenableBuilder<bool>(
+      valueListenable: recorder.paused,
+      builder: (context, paused, _) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        child: paused
+            ? Padding(
+                key: const ValueKey('voice-draft'),
+                padding: EdgeInsets.symmetric(horizontal: _fieldSideInset - 4),
+                child: VoiceDraftStrip(
+                  recorder: recorder,
+                  height: _controlSize - 12,
+                ),
+              )
+            : KeyedSubtree(
+                key: const ValueKey('voice-live'),
+                child: _liveIndicator(cs, video),
+              ),
+      ),
+    );
+  }
+
+  Widget _liveIndicator(ColorScheme cs, bool video) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: _fieldSideInset),
       child: Row(
@@ -1116,11 +1165,13 @@ class ComposerInputBar extends StatelessWidget {
                   height: 26,
                   child: ValueListenableBuilder<int>(
                     valueListenable: voiceRec.waveRev,
-                    builder: (context, _, _) => CustomPaint(
-                      size: Size.infinite,
-                      painter: _LiveWavePainter(
-                        amps: voiceRec.amps,
-                        color: cs.primary.withValues(alpha: 0.85),
+                    builder: (context, _, _) => RepaintBoundary(
+                      child: CustomPaint(
+                        size: Size.infinite,
+                        painter: _LiveWavePainter(
+                          amps: voiceRec.amps,
+                          color: cs.primary.withValues(alpha: 0.85),
+                        ),
                       ),
                     ),
                   ),

@@ -284,6 +284,7 @@ class CallSession {
   final Map<String, int> _layoutStopSequence = {};
   Timer? _slotProbeTimer;
   bool _refreshingSlots = false;
+  Future<void> _trackLane = Future.value();
   bool _cameraOpening = false;
   static const Duration _slotProbeEvery = Duration(seconds: 1);
   static const int _slotIdleLimit = 3;
@@ -662,7 +663,7 @@ class CallSession {
     _accepted = false;
     _mediaConnected = false;
     _sfuSessionId = null;
-    await _clearParticipantStreams();
+    await _inTrackLane(_clearParticipantStreams);
 
     for (final track in _localStream?.getTracks() ?? <MediaStreamTrack>[]) {
       try {
@@ -1929,8 +1930,22 @@ class CallSession {
   @visibleForTesting
   Map<int, int> get debugSlotParticipants => Map.unmodifiable(_slotParticipant);
 
+  @visibleForTesting
+  void debugLayoutStopped(String layoutKey, int sequence) =>
+      _layoutStopSequence[layoutKey] = sequence;
+
+  Future<void> _inTrackLane(Future<void> Function() task) {
+    _trackLane = _trackLane.then((_) => task()).catchError((Object e) {
+      logger.w('[call] track binding failed: $e');
+    });
+    return _trackLane;
+  }
+
+  Future<void> _onSfuSlotSources(List<SfuSlotSource> sources) =>
+      _inTrackLane(() => _applySlotSources(sources));
+
   // #***! сервер сам говорит, чья камера теперь в слоте pat-N, это и есть привязка
-  Future<void> _onSfuSlotSources(List<SfuSlotSource> sources) async {
+  Future<void> _applySlotSources(List<SfuSlotSource> sources) async {
     if (_ended || sources.isEmpty) return;
     final slots = Map<int, int>.of(_slotParticipant);
     var accepted = false;
@@ -1957,10 +1972,20 @@ class CallSession {
   // #***! -1 значит, что сервер раздал слот сам, а не по нашей команде, такое устаревшим не бывает
   bool _isStale(SfuSlotSource source) {
     final key = source.trackKey;
-    final stopped = key == null ? null : _layoutStopSequence[key];
+    final layoutKey = key == null ? null : _layoutKeyOf(key);
+    final stopped = layoutKey == null ? null : _layoutStopSequence[layoutKey];
     return stopped != null &&
         source.sequenceNumber >= 0 &&
         source.sequenceNumber < stopped;
+  }
+
+  String? _layoutKeyOf(String trackKey) {
+    final id = _participantIdFrom(trackKey);
+    if (id == null) return null;
+    final media =
+        trackKey.split(':').where((seg) => seg.startsWith('s')).firstOrNull ??
+        'sCAMERA';
+    return 'u$id:$media';
   }
 
   int? _cameraOwnerOf(String trackKey) {
@@ -2037,7 +2062,7 @@ class CallSession {
   Future<void> _rebindSlotTracks(Set<int> affected) async {
     await _dropParticipantStreams(affected);
     if (_topology == 'SERVER') await _resetRemoteStream();
-    await _collectReceivers();
+    await _collectReceiversNow();
     _notifyInfo();
   }
 
@@ -2173,21 +2198,24 @@ class CallSession {
       if (grew) active.add(slot);
     });
 
-    final wanted = _layoutCameras.toSet();
-    final slots = Map<int, int>.of(_slotParticipant)
-      ..removeWhere(
-        (slot, id) =>
-            !wanted.contains(id) || (_slotIdle[slot] ?? 0) >= _slotIdleLimit,
-      );
-    final unbound = _layoutCameras
-        .where((id) => !slots.containsValue(id))
-        .toList(growable: false);
-    final free = (active.where((slot) => !slots.containsKey(slot)).toList()
-      ..sort());
-    for (var i = 0; i < unbound.length && i < free.length; i++) {
-      slots[free[i]] = unbound[i];
-    }
-    await _applySlots(slots);
+    await _inTrackLane(() async {
+      if (_pc != pc || _serverSlots || _ended) return;
+      final wanted = _layoutCameras.toSet();
+      final slots = Map<int, int>.of(_slotParticipant)
+        ..removeWhere(
+          (slot, id) =>
+              !wanted.contains(id) || (_slotIdle[slot] ?? 0) >= _slotIdleLimit,
+        );
+      final unbound = _layoutCameras
+          .where((id) => !slots.containsValue(id))
+          .toList(growable: false);
+      final free = (active.where((slot) => !slots.containsKey(slot)).toList()
+        ..sort());
+      for (var i = 0; i < unbound.length && i < free.length; i++) {
+        slots[free[i]] = unbound[i];
+      }
+      await _applySlots(slots);
+    });
   }
 
   Future<Map<int, int>> _videoSlotBytes(RTCPeerConnection pc) async {
@@ -2470,7 +2498,7 @@ class CallSession {
 
   // #***! переход в SFU, пересобираем соединение под сервер микшер
   Future<void> _setupSfu() async {
-    await _resetRemoteStream();
+    await _inTrackLane(_resetRemoteStream);
     if (_pc != null) {
       await _closeSfuChannels();
       await _pc!.close();
@@ -2516,7 +2544,7 @@ class CallSession {
     _screenSender = null;
     _remoteDescSet = false;
     _pendingCandidates.clear();
-    await _clearParticipantStreams();
+    await _inTrackLane(_clearParticipantStreams);
 
     for (final track in _localStream?.getTracks() ?? <MediaStreamTrack>[]) {
       try {
@@ -3003,7 +3031,7 @@ class CallSession {
       'streams=${event.streams.map((s) => s.id).toList()} '
       'local=${_localStream?.id}',
     );
-    await _bindParticipantTrack(event.track);
+    await _inTrackLane(() => _bindParticipantTrack(event.track));
     _scheduleCollectReceivers();
   }
 
@@ -3102,7 +3130,9 @@ class CallSession {
     }
   }
 
-  Future<void> _collectReceivers() async {
+  Future<void> _collectReceivers() => _inTrackLane(_collectReceiversNow);
+
+  Future<void> _collectReceiversNow() async {
     final pc = _pc;
     if (pc == null) return;
     try {
@@ -3922,7 +3952,7 @@ class CallSession {
         await _remoteStreamRef?.dispose();
       } catch (_) {}
     }
-    await _clearParticipantStreams();
+    await _inTrackLane(_clearParticipantStreams);
     await _signaling?.close();
     if (!_participantStreamUpdates.isClosed) {
       await _participantStreamUpdates.close();

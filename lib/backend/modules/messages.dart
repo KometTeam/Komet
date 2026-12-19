@@ -1553,6 +1553,8 @@ class MessagesModule {
     });
   }
 
+  static const Duration _delayedHorizon = Duration(days: 3650);
+
   // #***! отложенные сообщения
   Future<List<CachedMessage>> fetchDelayedMessages(
     int accountId,
@@ -1563,7 +1565,7 @@ class MessagesModule {
       'forward': 0,
       'backwardTime': 0,
       'getChat': false,
-      'from': 1,
+      'from': DateTime.now().add(_delayedHorizon).millisecondsSinceEpoch,
       'itemType': 'DELAYED',
       'getMessages': true,
       'forwardTime': 0,
@@ -2129,6 +2131,7 @@ class MessagesModule {
     String token, {
     required int duration,
     Uint8List? wave,
+    SendFlags flags = SendFlags.standard,
     bool notify = true,
     int? scheduledTime,
     int maxAttempts = 30,
@@ -2138,8 +2141,8 @@ class MessagesModule {
     int? replySourceChatId,
   }) async {
     final message = <String, dynamic>{
-      'isLive': false,
-      'detectShare': false,
+      'isLive': flags.isLive,
+      'detectShare': flags.detectShare,
       'elements': <dynamic>[],
       'cid': -_nextCid(),
       'attaches': [
@@ -2202,6 +2205,7 @@ class MessagesModule {
     required int duration,
     Uint8List? wave,
     String? thumbhash,
+    SendFlags flags = SendFlags.standard,
     bool notify = true,
     int maxAttempts = 30,
     Duration retryDelay = const Duration(seconds: 1),
@@ -2210,8 +2214,8 @@ class MessagesModule {
     int? replySourceChatId,
   }) async {
     final message = <String, dynamic>{
-      'isLive': false,
-      'detectShare': false,
+      'isLive': flags.isLive,
+      'detectShare': flags.detectShare,
       'elements': <dynamic>[],
       'cid': -_nextCid(),
       'attaches': [
@@ -2685,4 +2689,33 @@ CachedMessage confirmEcho(CachedMessage local, CachedMessage confirmed) {
     chatId: confirmed.chatId,
   );
   return confirmed.copyWith(sealedText: sealed, e2ee: local.e2ee);
+}
+
+@immutable
+class SendFlags {
+  const SendFlags({this.isLive = false, this.detectShare = false});
+
+  factory SendFlags.fromPayload(Map<String, dynamic>? payload) => SendFlags(
+    isLive: payload?['isLive'] == true,
+    detectShare: payload?['detectShare'] == true,
+  );
+
+  static const SendFlags standard = SendFlags();
+
+  final bool isLive;
+  final bool detectShare;
+
+  Map<String, dynamic> toPayload() => {
+    'isLive': isLive,
+    'detectShare': detectShare,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is SendFlags &&
+      other.isLive == isLive &&
+      other.detectShare == detectShare;
+
+  @override
+  int get hashCode => Object.hash(isLive, detectShare);
 }

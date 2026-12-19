@@ -535,6 +535,13 @@ class VideoNoteRecorder(
         }
     }
 
+    fun amplitude(): Int =
+        try {
+            if (recording) recorder?.maxAmplitude ?: 0 else 0
+        } catch (_: Exception) {
+            0
+        }
+
     fun stop(result: MethodChannel.Result) {
         if (!recording) {
             result.error("NOT_RECORDING", "no active recording", null); return

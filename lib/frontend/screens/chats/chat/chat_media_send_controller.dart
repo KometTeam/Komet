@@ -31,6 +31,7 @@ import '../../../../models/sticker.dart';
 import '../../../widgets/sending_clock_icon.dart';
 import 'chat_controller.dart';
 import 'upload_status.dart';
+import '../../../../core/config/server_limits.dart';
 
 typedef _AttachSender =
     Future<Map<String, dynamic>?> Function(
@@ -92,6 +93,7 @@ class ChatMediaSendController {
     Uint8List? sealedText,
     int e2ee = CachedMessage.e2eeNone,
     OutgoingReply? reply,
+    SendFlags flags = SendFlags.standard,
   }) {
     final now = DateTime.now().millisecondsSinceEpoch;
     final tempId = chatController.nextTempId();
@@ -107,7 +109,12 @@ class ChatMediaSendController {
       sealedText: sealedText,
       e2ee: e2ee,
     );
-    final msg = reply?.quotedIn(unquoted) ?? unquoted;
+    final flagged = flags == SendFlags.standard
+        ? unquoted
+        : unquoted.copyWith(
+            payload: {...unquoted.previewPayload, ...flags.toPayload()},
+          );
+    final msg = reply?.quotedIn(flagged) ?? flagged;
     setLastSentId(tempId);
     chatController.addMessage(msg);
     _previewInChatList(msg, 'sending');
@@ -165,15 +172,18 @@ class ChatMediaSendController {
       chatId: _chatId,
     );
     final caption = failed.text ?? '';
+    final flags = SendFlags.fromPayload(failed.payload);
     bool replaceFailed() => _discardForRetry(failed);
 
     switch (attachments.first) {
       case PhotoAttachment():
+        final photos = [
+          for (final photo in attachments.cast<PhotoAttachment>())
+            PickedPhoto(item: GalleryItem.fromFile(File(photo.localPath!))),
+        ];
+        if (!await allowsPhotos(photos)) return;
         await _sendPhotoAlbum(
-          [
-            for (final photo in attachments.cast<PhotoAttachment>())
-              PickedPhoto(item: GalleryItem.fromFile(File(photo.localPath!))),
-          ],
+          photos,
           caption,
           waitForUpload: false,
           reply: reply,
@@ -181,7 +191,7 @@ class ChatMediaSendController {
         );
       case VideoAttachment(videoType: 1, :final localPath?, :final duration):
         if (!replaceFailed()) return;
-        _sendVideoNoteFile(File(localPath), duration ?? 0, reply);
+        _sendVideoNoteFile(File(localPath), duration ?? 0, reply, flags: flags);
       case VideoAttachment(:final localPath?):
         await sendVideo(
           PickedPhoto(item: GalleryItem.fromFile(File(localPath))),
@@ -196,6 +206,7 @@ class ChatMediaSendController {
           duration ?? 0,
           Uint8List.fromList((waveform ?? '').codeUnits),
           reply,
+          flags: flags,
         );
       case FileAttachment(:final localPath?, :final name, :final size):
         final source = File(localPath);
@@ -204,6 +215,12 @@ class ChatMediaSendController {
           sourceSize = size ?? await source.length();
         } on FileSystemException {
           if (isMounted()) notify(_l10n.chatRetryFileMissing);
+          return;
+        }
+        if (!await _allowsFile(
+          name ?? source.uri.pathSegments.last,
+          sourceSize,
+        )) {
           return;
         }
         if (!replaceFailed()) return;
@@ -252,6 +269,42 @@ class ChatMediaSendController {
       default:
         break;
     }
+  }
+
+  Future<bool> _allowsFile(String filename, int size) async =>
+      _allows(await fileViolation(filename, size));
+
+  Future<bool> allowsPhotos(List<PickedPhoto> picked) async =>
+      _allows(await photoViolation(picked));
+
+  Future<UploadViolation?> fileViolation(String filename, int size) async =>
+      (await ServerLimits.load(_myId)).checkFile(filename, size);
+
+  Future<UploadViolation?> photoViolation(List<PickedPhoto> picked) async {
+    final limits = await ServerLimits.load(_myId);
+    for (final photo in picked) {
+      if (photo.item.isVideo) continue;
+      final file =
+          photo.editedFile ??
+          photo.item.localFile ??
+          await photo.item.originFile();
+      if (file == null) continue;
+      final int size;
+      try {
+        size = await file.length();
+      } on FileSystemException {
+        continue;
+      }
+      final violation = limits.checkPhoto(size, encrypted: encryptionEnabled());
+      if (violation != null) return violation;
+    }
+    return null;
+  }
+
+  bool _allows(UploadViolation? violation) {
+    if (violation == null) return true;
+    if (isMounted()) notify(violation.message(_l10n));
+    return false;
   }
 
   bool _discardForRetry(CachedMessage failed) {
@@ -431,18 +484,15 @@ class ChatMediaSendController {
   }
 
   Future<void> sendSticker(StickerItem sticker) async {
-    await sendAttachMessage(
-      [
-        StickerAttachment(
-          stickerId: sticker.id.toString(),
-          baseUrl: sticker.url,
-          lottieUrl: sticker.lottieUrl,
-          width: sticker.width,
-          height: sticker.height,
-        ),
-      ],
-      _stickerSender(sticker.id),
-    );
+    await sendAttachMessage([
+      StickerAttachment(
+        stickerId: sticker.id.toString(),
+        baseUrl: sticker.url,
+        lottieUrl: sticker.lottieUrl,
+        width: sticker.width,
+        height: sticker.height,
+      ),
+    ], _stickerSender(sticker.id));
   }
 
   _AttachSender _stickerSender(int stickerId) =>
@@ -479,18 +529,15 @@ class ChatMediaSendController {
     final fullName = (last != null && last.isNotEmpty)
         ? '${contact.firstName} $last'
         : contact.firstName;
-    await sendAttachMessage(
-      [
-        ContactAttachment(
-          contactId: contact.id,
-          firstName: contact.firstName,
-          lastName: last,
-          name: fullName,
-          photoUrl: contact.baseUrl,
-        ),
-      ],
-      _contactSender(contact.id),
-    );
+    await sendAttachMessage([
+      ContactAttachment(
+        contactId: contact.id,
+        firstName: contact.firstName,
+        lastName: last,
+        name: fullName,
+        photoUrl: contact.baseUrl,
+      ),
+    ], _contactSender(contact.id));
   }
 
   Future<Position?> _resolveCurrentPosition() async {
@@ -524,10 +571,9 @@ class ChatMediaSendController {
     if (position == null || !isMounted()) return;
     final lat = position.latitude;
     final lon = position.longitude;
-    await sendAttachMessage(
-      [LocationAttachment(latitude: lat, longitude: lon, zoom: 15)],
-      _locationSender(lat, lon, 15),
-    );
+    await sendAttachMessage([
+      LocationAttachment(latitude: lat, longitude: lon, zoom: 15),
+    ], _locationSender(lat, lon, 15));
   }
 
   Uint8List _buildWave(List<double> amps, {int bars = 80}) {
@@ -548,7 +594,12 @@ class ChatMediaSendController {
     return out;
   }
 
-  Future<void> sendVoice(File file, int durationMs, List<double> amps) async {
+  Future<void> sendVoice(
+    File file,
+    int durationMs,
+    List<double> amps, [
+    SendFlags flags = SendFlags.standard,
+  ]) async {
     if (encryptionEnabled()) {
       try {
         await file.delete();
@@ -562,15 +613,22 @@ class ChatMediaSendController {
       } catch (_) {}
       return;
     }
-    _sendVoiceFile(file, durationMs, _buildWave(amps), takeReply());
+    _sendVoiceFile(
+      file,
+      durationMs,
+      _buildWave(amps),
+      takeReply(),
+      flags: flags,
+    );
   }
 
   void _sendVoiceFile(
     File file,
     int durationMs,
     Uint8List wave,
-    OutgoingReply? reply,
-  ) {
+    OutgoingReply? reply, {
+    SendFlags flags = SendFlags.standard,
+  }) {
     final placeholder = addOptimisticMediaMessage(
       AudioAttachment(
         duration: durationMs,
@@ -578,6 +636,7 @@ class ChatMediaSendController {
         localPath: file.path,
       ),
       reply: reply,
+      flags: flags,
     );
 
     unawaited(
@@ -588,13 +647,18 @@ class ChatMediaSendController {
         file: file,
         durationMs: durationMs,
         wave: wave,
+        flags: flags,
         placeholder: placeholder,
         reply: reply,
       ),
     );
   }
 
-  Future<void> sendVideoNote(File file, int durationMs) async {
+  Future<void> sendVideoNote(
+    File file,
+    int durationMs, [
+    SendFlags flags = SendFlags.standard,
+  ]) async {
     if (encryptionEnabled()) {
       try {
         await file.delete();
@@ -608,13 +672,19 @@ class ChatMediaSendController {
       } catch (_) {}
       return;
     }
-    _sendVideoNoteFile(file, durationMs, takeReply());
+    _sendVideoNoteFile(file, durationMs, takeReply(), flags: flags);
   }
 
-  void _sendVideoNoteFile(File file, int durationMs, OutgoingReply? reply) {
+  void _sendVideoNoteFile(
+    File file,
+    int durationMs,
+    OutgoingReply? reply, {
+    SendFlags flags = SendFlags.standard,
+  }) {
     final placeholder = addOptimisticMediaMessage(
       VideoAttachment(duration: durationMs, videoType: 1, localPath: file.path),
       reply: reply,
+      flags: flags,
     );
 
     unawaited(
@@ -624,6 +694,7 @@ class ChatMediaSendController {
         tempId: placeholder.id,
         file: file,
         durationMs: durationMs,
+        flags: flags,
         placeholder: placeholder,
         reply: reply,
       ),
@@ -725,6 +796,7 @@ class ChatMediaSendController {
     VoidCallback? onConfirmed,
   }) async {
     if (_myId == 0) return;
+    if (!await allowsPhotos(picked)) return;
     if (!await confirmSend() || !isMounted()) return;
     onConfirmed?.call();
     var reply = takeReply();
@@ -931,6 +1003,7 @@ class ChatMediaSendController {
       notify(_l10n.chatMediaSendScheduledEncryptedPhotos);
       return;
     }
+    if (!await allowsPhotos(picked)) return;
     if (!await confirmSend() || !isMounted()) return;
     onConfirmed?.call();
     final videos = picked.where((ph) => ph.item.isVideo).toList();
@@ -1118,6 +1191,7 @@ class ChatMediaSendController {
     int e2ee = CachedMessage.e2eeNone,
   }) async {
     if (_myId == 0) return;
+    if (!await _allowsFile(filename, size)) return;
     if (!await confirmSend() || !isMounted()) return;
     await _uploadAsFile(
       source: source,
