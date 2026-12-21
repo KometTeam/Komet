@@ -301,7 +301,8 @@ class PushService {
   Future<void> unregister() async {
     if (!_initialized || _token == null) return;
     final account = _account;
-    if (account != null) {
+    // #***! web/QR-сессия ничего не регистрировала — и отзывать нечего
+    if (account != null && !(_api?.isWebSession ?? false)) {
       try {
         await account.unregisterPushToken(_token!);
       } catch (e) {
@@ -320,6 +321,14 @@ class PushService {
     final account = _account;
     final api = _api;
     if (account == null || api == null) return;
+    // #***! QR-аккаунт работает через web-транспорт: сервер там ждёт web-push,
+    // а не FCM. Регистрация FCM-токена только ловит WRONG_DEVICE_TOKEN и уходит
+    // в повторные попытки — для web/QR-сессии просто пропускаем, чтобы push-код
+    // никак не влиял на этот флоу.
+    if (api.isWebSession) {
+      logger.i('Push: web/QR-сессия — регистрация FCM-токена пропущена');
+      return;
+    }
     if (api.state != SessionState.online) return;
     final token = _token;
     if (token == null || token.isEmpty) return;
