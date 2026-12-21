@@ -184,6 +184,7 @@ class ChatController extends ChangeNotifier {
         a.text == b.text &&
         a.senderId == b.senderId &&
         a.deleted == b.deleted &&
+        a.pinOptions == b.pinOptions &&
         a.editHistory?.length == b.editHistory?.length;
   }
 

@@ -344,23 +344,11 @@ abstract class AppLocalizations {
   /// **'Search countries…'**
   String get selectCountrySearchHint;
 
-  /// No description provided for @codeConfirmationSmsSent.
-  ///
-  /// In en, this message translates to:
-  /// **'We sent an SMS with a verification code to your phone number.'**
-  String get codeConfirmationSmsSent;
-
   /// No description provided for @codeConfirmationCheckMaxChat.
   ///
   /// In en, this message translates to:
   /// **'Check the “Verification codes” chat in MAX.'**
   String get codeConfirmationCheckMaxChat;
-
-  /// No description provided for @loginSlowSmsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Signing in this way takes longer than usual. Please wait and don\'t leave.'**
-  String get loginSlowSmsHint;
 
   /// No description provided for @codeResendInSeconds.
   ///
@@ -1381,6 +1369,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pinned message'**
   String get pinnedMessageTitle;
+
+  /// No description provided for @pinnedMessageOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'of {total}'**
+  String pinnedMessageOfTotal(int total);
+
+  /// No description provided for @pinnedMessagesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned messages'**
+  String get pinnedMessagesTitle;
+
+  /// No description provided for @pinnedMessagesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No pinned messages'**
+  String get pinnedMessagesEmpty;
+
+  /// No description provided for @pinnedMessagesUnpinAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin all messages'**
+  String get pinnedMessagesUnpinAll;
+
+  /// No description provided for @pinnedMessagesBackToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to chat'**
+  String get pinnedMessagesBackToChat;
+
+  /// No description provided for @pinnedBarOpenList.
+  ///
+  /// In en, this message translates to:
+  /// **'Show pinned messages'**
+  String get pinnedBarOpenList;
+
+  /// No description provided for @pinnedBarUnpinAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin all'**
+  String get pinnedBarUnpinAll;
+
+  /// No description provided for @pinnedBarViewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get pinnedBarViewAll;
+
+  /// No description provided for @pinUnpinAllConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin all messages?'**
+  String get pinUnpinAllConfirmTitle;
+
+  /// No description provided for @pinUnpinAllKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep pinned'**
+  String get pinUnpinAllKeep;
+
+  /// No description provided for @pinUnpinnedAll.
+  ///
+  /// In en, this message translates to:
+  /// **'You unpinned all messages'**
+  String get pinUnpinnedAll;
+
+  /// No description provided for @pinUnpinnedSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Some messages are still pinned'**
+  String get pinUnpinnedSome;
+
+  /// No description provided for @pinForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for me'**
+  String get pinForMe;
+
+  /// No description provided for @pinForAllNotify.
+  ///
+  /// In en, this message translates to:
+  /// **'For everyone, with notification'**
+  String get pinForAllNotify;
+
+  /// No description provided for @pinWithNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'With notification'**
+  String get pinWithNotification;
+
+  /// No description provided for @pinWithoutNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Without notification'**
+  String get pinWithoutNotification;
+
+  /// No description provided for @pinMarkForAll.
+  ///
+  /// In en, this message translates to:
+  /// **'pinned for everyone'**
+  String get pinMarkForAll;
+
+  /// No description provided for @pinMarkForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'pinned for you'**
+  String get pinMarkForMe;
+
+  /// No description provided for @pinMarkForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'for you'**
+  String get pinMarkForYou;
+
+  /// No description provided for @pinLimitForAll.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You can pin only {count} message} other{You can pin only {count} messages}}'**
+  String pinLimitForAll(int count);
+
+  /// No description provided for @pinLimitForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You can pin only {count} message for yourself} other{You can pin only {count} messages for yourself}}'**
+  String pinLimitForMe(int count);
+
+  /// No description provided for @pinDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no access to this message'**
+  String get pinDenied;
+
+  /// No description provided for @pinInvalidOperation.
+  ///
+  /// In en, this message translates to:
+  /// **'This action is not allowed'**
+  String get pinInvalidOperation;
+
+  /// No description provided for @pinFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the pin'**
+  String get pinFailed;
 
   /// No description provided for @msgActionsEditHistory.
   ///
@@ -10094,12 +10226,6 @@ abstract class AppLocalizations {
   /// **'We sent a new code'**
   String get codeConfirmationNewCodeSent;
 
-  /// No description provided for @codeConfirmationSmsNoToken.
-  ///
-  /// In en, this message translates to:
-  /// **'SMS sign-in: the server didn\'t return a token'**
-  String get codeConfirmationSmsNoToken;
-
   /// No description provided for @codeConfirmationCodeExpired.
   ///
   /// In en, this message translates to:
@@ -10916,24 +11042,6 @@ abstract class AppLocalizations {
   /// **'The photo will be removed from your profile and avatar history.'**
   String get avatarPhotoDeleteBody;
 
-  /// No description provided for @loginScreenReconnectFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t reconnect: {error}'**
-  String loginScreenReconnectFailed(String error);
-
-  /// No description provided for @loginScreenSmsWarningTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'IF YOUR ACCOUNT HAS NO 2FA, ALL SESSIONS WILL BE RESET'**
-  String get loginScreenSmsWarningTitle;
-
-  /// No description provided for @loginScreenSmsWarningBody.
-  ///
-  /// In en, this message translates to:
-  /// **'This method is experimental, use it at your own risk.'**
-  String get loginScreenSmsWarningBody;
-
   /// No description provided for @loginScreenOfflineWait.
   ///
   /// In en, this message translates to:
@@ -10951,12 +11059,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connecting to the server, just a moment…'**
   String get loginScreenConnecting;
-
-  /// No description provided for @loginScreenAlwaysSendSms.
-  ///
-  /// In en, this message translates to:
-  /// **'Always send SMS (EXPERIMENTAL)'**
-  String get loginScreenAlwaysSendSms;
 
   /// No description provided for @editProfileNameEmpty.
   ///
@@ -13885,6 +13987,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Maximum recording length is {duration}.'**
   String limitAudioLength(String duration);
+
+  /// No description provided for @limitMessageLength.
+  ///
+  /// In en, this message translates to:
+  /// **'A message can have at most {count} characters.'**
+  String limitMessageLength(int count);
 }
 
 class _AppLocalizationsDelegate

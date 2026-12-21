@@ -94,6 +94,11 @@ class RichMessageController extends TextEditingController {
 
   RichMessageController({super.text});
 
+  int get hiddenLength => _animoji.fold(
+    0,
+    (sum, entity) => sum + entity.emoji.length - _animojiPlaceholder.length,
+  );
+
   void insertAnimoji(Animoji animoji) {
     final lottie = animoji.lottieUrl ?? animoji.lottiePlayUrl;
     if (lottie == null || lottie.isEmpty) return;

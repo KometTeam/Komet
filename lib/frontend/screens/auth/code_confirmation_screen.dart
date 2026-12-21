@@ -6,7 +6,6 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'call_out_confirmation_screen.dart';
 import 'login_needs_2fa_screen.dart';
 import 'session_stale_recovery.dart';
-import 'slow_login_hint.dart';
 import 'verified_login_flow.dart';
 import '../../../backend/modules/account.dart';
 import '../../../core/config/review_access.dart';
@@ -70,9 +69,6 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
       AppLocalizations.of(context)!.codeConfirmationConnectionDropped;
 
   @override
-  String get verifiedRawPhone => widget.rawPhone;
-
-  @override
   String get verifiedPhoneNumber => widget.phoneNumber;
 
   @override
@@ -89,7 +85,6 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
     if (!widget.reviewAccess) {
       _startTimer();
       _listenForSmsCode();
-      accountModule.prepareWebSmsSocket();
     }
 
     _shakeController = AnimationController(
@@ -430,9 +425,7 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        api.webHandshake
-                            ? l10n.codeConfirmationSmsSent
-                            : _codeArrivesByCall
+                        _codeArrivesByCall
                             ? l10n.codeConfirmationIncomingCall
                             : l10n.codeConfirmationCheckMaxChat,
                         style: TextStyle(
@@ -611,16 +604,13 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
-                            child: SlowLoginHint(
-                              active: _verifying && api.webHandshake,
-                              idle: Text(
-                                l10n.codeConfirmation2faWarning,
-                                style: TextStyle(
-                                  color: cs.error.withValues(alpha: 0.5),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w400,
-                                  height: 1.35,
-                                ),
+                            child: Text(
+                              l10n.codeConfirmation2faWarning,
+                              style: TextStyle(
+                                color: cs.error.withValues(alpha: 0.5),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w400,
+                                height: 1.35,
                               ),
                             ),
                           ),

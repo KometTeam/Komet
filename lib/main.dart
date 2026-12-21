@@ -54,6 +54,7 @@ import 'core/config/app_message_actions_style.dart';
 import 'core/config/app_microphone.dart';
 import 'core/config/app_swipe_back_desktop.dart';
 import 'core/config/app_pranks.dart';
+import 'core/config/server_limits.dart';
 import 'core/config/app_stories.dart';
 import 'core/config/app_commands.dart';
 import 'core/config/app_phonebook_names.dart';
@@ -81,6 +82,7 @@ import 'backend/modules/file_uploader.dart';
 import 'backend/modules/folders.dart';
 import 'backend/modules/messages.dart';
 import 'backend/modules/outbox.dart';
+import 'backend/modules/pins.dart';
 import 'backend/modules/polls.dart';
 import 'backend/modules/stickers.dart';
 import 'backend/modules/animoji.dart';
@@ -141,6 +143,7 @@ final chatAdminModule = ChatAdminModule(api);
 final commentsModule = CommentsModule(api);
 final sharedContentModule = SharedContentModule(api);
 final pollsModule = PollsModule(api, messagesModule);
+final pinsModule = PinsModule(api, messagesModule);
 final stickersModule = StickersModule(api);
 final animojiModule = AnimojiModule(api);
 final webAppModule = WebAppModule(api);
@@ -253,6 +256,7 @@ void main(List<String> args) async {
   if (activeAccountId != null) {
     await ContactsModule.primeCacheFromDb(activeAccountId);
     await ChatScrollMemory.prime(activeAccountId);
+    await ServerLimits.load(activeAccountId);
   }
   attachInfoCacheApi(api);
   chats.attachGlobalPushHandlers(api);

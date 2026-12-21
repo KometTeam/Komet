@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:komet/core/config/app_fonts.dart';
 import 'package:komet/core/config/app_shape.dart';
+import 'package:komet/frontend/widgets/message_length_formatter.dart';
 import 'package:komet/core/media/clipboard/pasted_attachment.dart';
 import 'package:komet/core/utils/format.dart';
 import 'package:komet/frontend/widgets/sheet_helpers.dart';
@@ -103,6 +104,7 @@ class _PastePreviewSheetState extends State<_PastePreviewSheet> {
                 autofocus: true,
                 minLines: 1,
                 maxLines: 4,
+                inputFormatters: const [MessageLengthFormatter()],
                 textCapitalization: TextCapitalization.sentences,
                 style: TextStyle(color: cs.onSurface, fontSize: 15),
                 decoration: InputDecoration(

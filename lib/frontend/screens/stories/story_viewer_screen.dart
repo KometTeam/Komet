@@ -28,6 +28,7 @@ import '../../widgets/max_link_nav.dart';
 import '../../widgets/route_probe.dart';
 import '../../widgets/sheet_helpers.dart';
 import '../chats/profile_action_sheets.dart';
+import '../../widgets/message_length_formatter.dart';
 import '../../widgets/small_spinner.dart';
 import 'story_owner_info.dart';
 import '../../../core/config/app_frost.dart';
@@ -1807,6 +1808,7 @@ class _StoryReplyBarState extends State<_StoryReplyBar> {
                 controller: _text,
                 focusNode: _focus,
                 readOnly: _sending,
+                inputFormatters: const [MessageLengthFormatter()],
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
                 style: const TextStyle(color: Colors.white, fontSize: 15),

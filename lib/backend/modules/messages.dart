@@ -16,6 +16,7 @@ import '../../core/storage/app_database.dart';
 import '../../core/storage/message_ranges.dart';
 import '../../core/storage/token_storage.dart';
 import '../../core/utils/logger.dart';
+import '../../core/utils/parse.dart';
 import '../../core/utils/text_format.dart';
 import '../../models/attachment.dart';
 import '../../models/poll.dart';
@@ -631,6 +632,27 @@ class CachedMessage {
     typingMs: typingMs ?? this.typingMs,
   );
 
+  static const int pinnedForAll = 8;
+  static const int pinnedForMe = 16;
+  static const int _pinMask = pinnedForAll | pinnedForMe;
+
+  int get _options => parseIntOrNull(payload?['options']) ?? 0;
+
+  int get pinOptions => _options & _pinMask;
+
+  bool get isPinned => pinOptions != 0;
+
+  bool get isPinnedForMe => pinOptions & pinnedForMe != 0;
+
+  CachedMessage withPinOptions(int options) => options == pinOptions
+      ? this
+      : copyWith(
+          payload: {
+            ...previewPayload,
+            'options': (_options & ~_pinMask) | (options & _pinMask),
+          },
+        );
+
   int? get clientId {
     final cid = payload?['cid'];
     return cid is int ? cid : null;
@@ -1115,6 +1137,23 @@ class MessagesModule {
       offset: offset,
     );
     return CachedMessage.fromDbRowsAsync(rows);
+  }
+
+  Future<List<CachedMessage>> readServerMessages(
+    int accountId,
+    int chatId,
+    Iterable<Map> raw,
+  ) async {
+    final parsed = [
+      for (final item in raw)
+        ?_parseMessage(item.cast<dynamic, dynamic>(), accountId, chatId),
+    ];
+    if (parsed.isEmpty) return parsed;
+    return E2eeService.instance.inspectHistory(
+      accountId,
+      chatId,
+      await _mergeLocalFields(accountId, chatId, parsed),
+    );
   }
 
   CachedMessage? _parseMessage(

@@ -219,6 +219,12 @@ abstract class Opcode {
   static const int votersListByAnswer = 305; // Список голосовавших
   static const int getPollUpdates = 306; // Обновления опроса
 
+  // ── Pinned messages ────────────────────────────────────────────────
+  static const int pinnedMessagesStates = 240; // Состояние закрепов чатов
+  static const int pinnedMessagesGet = 241; // Закреплённые сообщения чата
+  static const int pinnedMessagesUpdate = 242; // Закрепить / открепить
+  static const int notifPinnedMessages = 243; // Закрепы изменились (push)
+
   // ── Folders ────────────────────────────────────────────────────────
   static const int foldersGet = 272; // Получение папок
   static const int foldersGetById = 273; // Папка по ID
@@ -415,6 +421,10 @@ abstract class Opcode {
     sendVote: 'SEND_VOTE',
     votersListByAnswer: 'VOTERS_LIST_BY_ANSWER',
     getPollUpdates: 'GET_POLL_UPDATES',
+    pinnedMessagesStates: 'PINNED_MESSAGES_STATES',
+    pinnedMessagesGet: 'PINNED_MESSAGES_GET',
+    pinnedMessagesUpdate: 'PINNED_MESSAGES_UPDATE',
+    notifPinnedMessages: 'NOTIF_PINNED_MESSAGES',
     foldersGet: 'FOLDERS_GET',
     foldersGetById: 'FOLDERS_GET_BY_ID',
     foldersUpdate: 'FOLDERS_UPDATE',

@@ -9,6 +9,7 @@ import 'package:komet/core/storage/chat_wallpaper_store.dart'
 import 'package:komet/frontend/screens/chats/chat/command_panel_controller.dart';
 import 'package:komet/frontend/screens/chats/chat/chat_search_controller.dart';
 import 'package:komet/frontend/screens/chats/chat/mention_panel_controller.dart';
+import 'package:komet/frontend/screens/chats/chat/pinned_bar_controller.dart';
 import 'package:komet/frontend/screens/chats/chat/video_note_controller.dart';
 import 'package:komet/frontend/screens/chats/chat/message_search_result.dart';
 import 'package:komet/frontend/widgets/chat_wallpaper_view.dart';
@@ -22,6 +23,7 @@ import 'measure_size.dart';
 import 'mention_panel_view.dart';
 import 'message_list_decorations.dart';
 import 'pinned_banner_pill.dart';
+import 'pinned_message_bar.dart';
 import 'search_view.dart';
 import '../../../../../core/config/ios_release.dart';
 
@@ -32,8 +34,8 @@ class ChatBodyLayout extends StatelessWidget {
   final ChatChromeStyle effectiveChrome;
   final bool liquidChrome;
   final BackdropKey? pillBackdrop;
-  final VoidCallback onJumpToPinnedMessage;
-  final VoidCallback? onUnpinCurrentMessage;
+  final PinnedBarController pinnedBar;
+  final PinnedBarActions pinnedActions;
   final VoidCallback? onJoinCall;
   final bool composerFrosted;
   final ValueListenable<double> composerHeight;
@@ -63,8 +65,8 @@ class ChatBodyLayout extends StatelessWidget {
     required this.effectiveChrome,
     required this.liquidChrome,
     required this.pillBackdrop,
-    required this.onJumpToPinnedMessage,
-    required this.onUnpinCurrentMessage,
+    required this.pinnedBar,
+    required this.pinnedActions,
     required this.onJoinCall,
     required this.composerFrosted,
     required this.composerHeight,
@@ -87,18 +89,14 @@ class ChatBodyLayout extends StatelessWidget {
     required this.wallpaper,
   });
 
-  Widget? _pinnedBanner({required bool floating, BorderRadius? borderRadius}) {
-    return buildPinnedMessageBanner(
-      chat: chat,
-      floating: floating,
-      borderRadius: borderRadius,
-      frosted: effectiveChrome == ChatChromeStyle.transparent,
-      liquidChrome: liquidChrome,
-      backdropKey: pillBackdrop,
-      onTap: onJumpToPinnedMessage,
-      onUnpinRequested: onUnpinCurrentMessage,
-    );
-  }
+  PinnedBarView get _pinnedBarView => PinnedBarView(
+    controller: pinnedBar,
+    remembered: PinnedBarEntry.remembered(chat),
+    actions: pinnedActions,
+    frosted: effectiveChrome == ChatChromeStyle.transparent,
+    liquidChrome: liquidChrome,
+    backdropKey: pillBackdrop,
+  );
 
   Widget? _callBanner({required bool floating}) {
     final call = chat?.activeCall;
@@ -158,12 +156,11 @@ class ChatBodyLayout extends StatelessWidget {
 
     if (!underlap) {
       final callBanner = _callBanner(floating: false);
-      final banner = _pinnedBanner(floating: false);
       final frosted = composerFrosted;
       return Column(
         children: [
           ?callBanner,
-          ?banner,
+          _pinnedBarView,
           Expanded(
             child: Stack(
               fit: StackFit.expand,
@@ -267,14 +264,7 @@ class ChatBodyLayout extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 6),
                       child: callBanner,
                     ),
-                  buildPinnedAndPill(
-                    chat: chat,
-                    frosted: effectiveChrome == ChatChromeStyle.transparent,
-                    liquidChrome: liquidChrome,
-                    backdropKey: pillBackdrop,
-                    onTap: onJumpToPinnedMessage,
-                    onUnpinRequested: onUnpinCurrentMessage,
-                  ),
+                  _pinnedBarView.withPlayback(),
                 ],
               ),
             ),

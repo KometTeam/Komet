@@ -10,6 +10,7 @@ import '../../../../backend/modules/messages.dart';
 import '../../../../backend/modules/outbox.dart';
 import '../../../../backend/modules/outgoing_reply.dart';
 import '../../../../backend/modules/sent_message.dart';
+import '../../../../core/config/server_limits.dart';
 import '../../../../core/config/app_commands.dart';
 import '../../../../core/crypto/message_decryption_cache.dart';
 import '../../../../core/plugins/plugin_outgoing_text.dart';
@@ -376,6 +377,12 @@ class ChatTextSendController {
       messageController.clear();
       hasText.value = false;
       unawaited(executeCommand(command, args));
+      return;
+    }
+
+    if (!ServerLimits.of(accountId).fitsText(text)) {
+      Haptics.error();
+      notify(l10nOf().chatScreenMessageTooLong);
       return;
     }
 

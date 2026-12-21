@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:komet/backend/modules/contacts.dart';
+import 'package:komet/backend/modules/messages.dart' show SendFlags;
 import 'package:komet/core/config/app_frost.dart';
 import 'package:komet/core/config/app_nav_pill_style.dart';
 import 'package:komet/core/config/app_video_note_quality.dart';
@@ -19,6 +20,7 @@ import 'package:komet/core/media/gallery_source.dart';
 import 'package:komet/core/media/video_transcoder.dart';
 import 'package:komet/core/utils/format.dart';
 import 'package:komet/core/utils/logger.dart';
+import 'package:komet/frontend/screens/chats/chat/view/recording_options_sheet.dart';
 import 'package:komet/frontend/widgets/attachment/contact_picker_page.dart';
 import 'package:komet/frontend/widgets/attachment/media_preview_screen.dart';
 import 'package:komet/frontend/widgets/attachment/photo_editor.dart';
@@ -32,6 +34,7 @@ import 'package:komet/frontend/widgets/sheet_helpers.dart';
 import 'package:komet/frontend/widgets/sliding_pill_nav.dart';
 import 'package:komet/l10n/app_localizations.dart';
 
+import '../message_length_formatter.dart';
 import '../small_spinner.dart';
 import '../../../core/security/app_lock.dart';
 
@@ -84,7 +87,7 @@ typedef PickedPhotosCheck = Future<bool> Function(List<PickedPhoto> photos);
 
 class VideoNoteSend {
   final Duration limit;
-  final void Function(File video, int durationMs) send;
+  final void Function(File video, int durationMs, SendFlags flags) send;
 
   const VideoNoteSend({required this.limit, required this.send});
 }
@@ -150,6 +153,8 @@ class AttachmentSheet extends StatefulWidget {
   final ValueChanged<CachedContact>? onSendContact;
   final PhotoPickCallback? onPickPhoto;
   final String initialCaption;
+  @visibleForTesting
+  final GallerySource? gallerySource;
 
   const AttachmentSheet({
     super.key,
@@ -164,6 +169,7 @@ class AttachmentSheet extends StatefulWidget {
     this.onSendContact,
     this.onPickPhoto,
     this.initialCaption = '',
+    this.gallerySource,
   });
 
   @override
@@ -179,7 +185,8 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
   static GalleryAlbum? _cachedAlbum;
   static GallerySort _cachedSort = GallerySort.newestFirst;
 
-  final GallerySource _source = GallerySource.create();
+  late final GallerySource _source =
+      widget.gallerySource ?? GallerySource.create();
   GalleryAlbum? _album;
   GallerySort _sort = _cachedSort;
   final ValueNotifier<Set<String>> _selected = ValueNotifier(<String>{});
@@ -735,7 +742,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     return duration == null || duration <= note.limit;
   }
 
-  Future<void> _sendAsVideoNote() async {
+  Future<void> _sendAsVideoNote({bool withOptions = false}) async {
     final note = widget.videoNote;
     final item = _videoNoteCandidate;
     if (note == null || item == null || _exporting) return;
@@ -765,6 +772,14 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
       );
       return;
     }
+    RecordingSendOptions? options;
+    if (withOptions) {
+      options = await showRecordingOptionsSheet(
+        context,
+        recordedMs: info.durationMs,
+      );
+      if (options == null || !mounted) return;
+    }
     final output = await VideoTranscoder.outputFile('note');
     if (output == null || !mounted) return;
     final spec = VideoExportSpec(
@@ -773,6 +788,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
       outWidth: _noteSide(info),
       outHeight: _noteSide(info),
       crop: _centerSquare(info),
+      maxFps: AppVideoNoteFps.defaultValue,
     );
     final (done, cancelled) = await _withExportProgress(
       (progress) => VideoTranscoder.export(
@@ -788,7 +804,11 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
       return;
     }
     Navigator.of(context).pop();
-    note.send(output, info.durationMs);
+    note.send(
+      output,
+      options?.durationMs ?? info.durationMs,
+      options?.flags ?? SendFlags.standard,
+    );
   }
 
   static int _noteSide(VideoInfo info) {
@@ -1336,6 +1356,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
             label: AppLocalizations.of(context)!.attachSheetSendAsVideoNote,
             enabled: _fitsVideoNote(note),
             onTap: () => unawaited(_sendAsVideoNote()),
+            onLongPress: () => unawaited(_sendAsVideoNote(withOptions: true)),
           ),
       ],
     );
@@ -1502,6 +1523,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
                 controller: _captionCtrl,
                 minLines: 1,
                 maxLines: 5,
+                inputFormatters: const [MessageLengthFormatter()],
                 style: TextStyle(color: cs.onSurface, fontSize: 15),
                 cursorColor: cs.primary,
                 textCapitalization: TextCapitalization.sentences,

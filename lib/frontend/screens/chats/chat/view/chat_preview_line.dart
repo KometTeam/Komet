@@ -171,7 +171,11 @@ class ChatPreviewLine extends StatelessWidget {
           spacing: 2,
           children: [
             for (final thumb in preview.thumbs)
-              _PreviewThumb(thumb: thumb, size: size),
+              _PreviewThumb(
+                thumb: thumb,
+                size: size,
+                round: preview.kind == ChatPreviewKind.videoNote,
+              ),
           ],
         ),
       );
@@ -192,15 +196,20 @@ class ChatPreviewLine extends StatelessWidget {
 class _PreviewThumb extends StatelessWidget {
   final ChatPreviewThumb thumb;
   final double size;
+  final bool round;
 
-  const _PreviewThumb({required this.thumb, required this.size});
+  const _PreviewThumb({
+    required this.thumb,
+    required this.size,
+    required this.round,
+  });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final provider = _provider();
     return ClipRRect(
-      borderRadius: BorderRadius.circular(3),
+      borderRadius: BorderRadius.circular(round ? size / 2 : 3),
       child: SizedBox(
         width: size,
         height: size,

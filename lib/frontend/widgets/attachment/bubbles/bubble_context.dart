@@ -255,6 +255,8 @@ class BubbleContext {
     final typingMs = message.typingMs;
     final views = this.views;
     return [
+      if (message.isPinned)
+        PinMark(forMe: message.isPinnedForMe, color: color, fontSize: fontSize),
       if (likelyForwarded) LikelyForwardedMark(color: color),
       if (typingMs != null) TypingTimeMark(typingMs: typingMs, color: color),
       if (views != null)

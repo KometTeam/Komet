@@ -140,16 +140,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get selectCountrySearchHint => 'Поиск страны…';
 
   @override
-  String get codeConfirmationSmsSent =>
-      'Мы отправили SMS с кодом подтверждения на ваш номер телефона.';
-
-  @override
   String get codeConfirmationCheckMaxChat =>
       'Проверьте чат «Коды подтверждения» в МАХ.';
-
-  @override
-  String get loginSlowSmsHint =>
-      'Вход с этим способом дольше обычного. Подождите немного, не выходите.';
 
   @override
   String codeResendInSeconds(int seconds) {
@@ -683,6 +675,100 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get pinnedMessageTitle => 'Закреплённое сообщение';
+
+  @override
+  String pinnedMessageOfTotal(int total) {
+    return 'из $total';
+  }
+
+  @override
+  String get pinnedMessagesTitle => 'Закреплённые сообщения';
+
+  @override
+  String get pinnedMessagesEmpty => 'Нет закреплённых сообщений';
+
+  @override
+  String get pinnedMessagesUnpinAll => 'Открепить все сообщения';
+
+  @override
+  String get pinnedMessagesBackToChat => 'Вернуться назад';
+
+  @override
+  String get pinnedBarOpenList => 'Показать закреплённые сообщения';
+
+  @override
+  String get pinnedBarUnpinAll => 'Открепить все';
+
+  @override
+  String get pinnedBarViewAll => 'Посмотреть все';
+
+  @override
+  String get pinUnpinAllConfirmTitle => 'Открепить все сообщения?';
+
+  @override
+  String get pinUnpinAllKeep => 'Не откреплять';
+
+  @override
+  String get pinUnpinnedAll => 'Вы открепили все сообщения';
+
+  @override
+  String get pinUnpinnedSome => 'Часть сообщений осталась закреплённой';
+
+  @override
+  String get pinForMe => 'Только для себя';
+
+  @override
+  String get pinForAllNotify => 'Для всех с уведомлением';
+
+  @override
+  String get pinWithNotification => 'С уведомлением';
+
+  @override
+  String get pinWithoutNotification => 'Без уведомления';
+
+  @override
+  String get pinMarkForAll => 'закреплено для всех';
+
+  @override
+  String get pinMarkForMe => 'закреплено для вас';
+
+  @override
+  String get pinMarkForYou => 'для вас';
+
+  @override
+  String pinLimitForAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Закрепить можно только $count сообщения',
+      many: 'Закрепить можно только $count сообщений',
+      few: 'Закрепить можно только $count сообщения',
+      one: 'Закрепить можно только $count сообщение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pinLimitForMe(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Закрепить для себя можно только $count сообщения',
+      many: 'Закрепить для себя можно только $count сообщений',
+      few: 'Закрепить для себя можно только $count сообщения',
+      one: 'Закрепить для себя можно только $count сообщение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pinDenied => 'У вас нет доступа к этому сообщению';
+
+  @override
+  String get pinInvalidOperation => 'Недопустимое действие';
+
+  @override
+  String get pinFailed => 'Не удалось изменить закрепление';
 
   @override
   String get msgActionsEditHistory => 'История изменений';
@@ -5604,9 +5690,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get codeConfirmationNewCodeSent => 'Выслали новый код';
 
   @override
-  String get codeConfirmationSmsNoToken => 'SMS-вход: сервер не вернул токен';
-
-  @override
   String get codeConfirmationCodeExpired => 'Код устарел — выслали новый';
 
   @override
@@ -6106,19 +6189,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Фотография пропадёт из профиля и из истории аватарок.';
 
   @override
-  String loginScreenReconnectFailed(String error) {
-    return 'Не удалось переподключиться: $error';
-  }
-
-  @override
-  String get loginScreenSmsWarningTitle =>
-      'ЕСЛИ НА ВАШЕМ АККАУНТЕ НЕТ 2FA ВСЕ СЕССИИ БУДУТ СБРОШЕНЫ';
-
-  @override
-  String get loginScreenSmsWarningBody =>
-      'Способ экспериментальный, его использование на ваш страх и риск.';
-
-  @override
   String get loginScreenOfflineWait =>
       'Нет соединения с сервером. Подождите подключения.';
 
@@ -6128,9 +6198,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get loginScreenConnecting => 'Подключаемся к серверу, секунду…';
-
-  @override
-  String get loginScreenAlwaysSendSms => 'Всегда слать СМС (ЭКСПЕРИМЕНТАЛЬНО)';
 
   @override
   String get editProfileNameEmpty => 'Имя не может быть пустым';
@@ -7868,5 +7935,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String limitAudioLength(String duration) {
     return 'Максимальная длина записи $duration.';
+  }
+
+  @override
+  String limitMessageLength(int count) {
+    return 'В сообщении может быть не больше $count символов.';
   }
 }

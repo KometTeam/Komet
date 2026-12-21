@@ -54,4 +54,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(enabledTaps, 1);
   });
+
+  testWidgets('a long press closes the menu and runs its own action', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => showChatMenu(
+                  context: context,
+                  anchorRect: const Rect.fromLTWH(100, 100, 40, 40),
+                  compact: true,
+                  items: [
+                    for (final enabled in [true, false])
+                      ChatMenuItem(
+                        icon: Symbols.motion_photos_on,
+                        label: 'Synthetic $enabled',
+                        enabled: enabled,
+                        onTap: () => calls.add('tap $enabled'),
+                        onLongPress: () => calls.add('long $enabled'),
+                      ),
+                  ],
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Synthetic false'));
+    await tester.pumpAndSettle();
+    expect(calls, isEmpty);
+    expect(find.text('Synthetic false'), findsOneWidget);
+
+    await tester.longPress(find.text('Synthetic true'));
+    await tester.pumpAndSettle();
+    expect(calls, ['long true']);
+    expect(find.text('Synthetic true'), findsNothing);
+  });
 }

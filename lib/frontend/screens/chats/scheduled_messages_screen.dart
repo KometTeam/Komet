@@ -18,6 +18,7 @@ import '../../widgets/confirm_dialog.dart';
 import '../../widgets/custom_notification.dart';
 import '../../widgets/schedule_time_picker.dart';
 import '../../widgets/sheet_helpers.dart';
+import '../../widgets/message_length_formatter.dart';
 import '../../widgets/small_spinner.dart';
 import '../../widgets/reload_on_reconnect.dart';
 import '../../../core/config/app_fonts.dart';
@@ -137,6 +138,7 @@ class _ScheduledMessagesScreenState extends State<ScheduledMessagesScreen>
                 autofocus: true,
                 minLines: 1,
                 maxLines: 5,
+                inputFormatters: const [MessageLengthFormatter()],
                 style: TextStyle(color: cs.onSurface),
                 decoration: InputDecoration(
                   hintText: l10n.scheduledMessageTextHint,

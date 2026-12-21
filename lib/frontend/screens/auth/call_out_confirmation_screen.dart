@@ -53,9 +53,6 @@ class _CallOutConfirmationScreenState extends State<CallOutConfirmationScreen>
       AppLocalizations.of(context)!.codeConfirmationConnectionDropped;
 
   @override
-  String get verifiedRawPhone => widget.rawPhone;
-
-  @override
   String get verifiedPhoneNumber => widget.phoneNumber;
 
   @override

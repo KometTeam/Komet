@@ -2509,6 +2509,32 @@ class ChatsModule {
     }
   }
 
+  Future<void> rememberPinnedMessage(
+    int accountId,
+    int chatId,
+    CachedMessage? message,
+  ) {
+    final preview = message == null
+        ? (text: null, isPreview: false)
+        : pinnedMessagePreview(message.previewPayload);
+    final id = message == null ? null : int.tryParse(message.id);
+    return _updateChat(
+      accountId,
+      chatId,
+      (chat) =>
+          chat.pinnedMsgId == id &&
+              chat.pinnedMsgText == preview.text &&
+              chat.pinnedMsgIsPreview == preview.isPreview
+          ? null
+          : chat.copyWith(
+              pinnedMsgId: id,
+              pinnedMsgText: preview.text,
+              pinnedMsgTime: message?.time,
+              pinnedMsgIsPreview: preview.isPreview,
+            ),
+    );
+  }
+
   // #***! переключение закрепа по текущему состоянию
   Future<String?> togglePin(
     Api api, {

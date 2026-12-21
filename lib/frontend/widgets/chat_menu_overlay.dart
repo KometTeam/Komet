@@ -10,6 +10,7 @@ class ChatMenuItem {
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final bool showChevron;
   final bool dividerAfter;
   final bool destructive;
@@ -19,6 +20,7 @@ class ChatMenuItem {
     required this.icon,
     required this.label,
     this.onTap,
+    this.onLongPress,
     this.showChevron = false,
     this.dividerAfter = false,
     this.destructive = false,
@@ -157,9 +159,9 @@ class _ChatMenuLayerState extends State<_ChatMenuLayer>
   @override
   VoidCallback get onOverlayDismiss => widget.onDismiss;
 
-  void _onItemTap(ChatMenuItem item) {
+  void _closeAndRun(VoidCallback? action) {
     Haptics.tap();
-    closeOverlay().then((_) => item.onTap?.call());
+    closeOverlay().then((_) => action?.call());
   }
 
   @override
@@ -226,7 +228,10 @@ class _ChatMenuLayerState extends State<_ChatMenuLayer>
                   _ChatMenuRow(
                     item: item,
                     compact: widget.compact,
-                    onTap: () => _onItemTap(item),
+                    onTap: () => _closeAndRun(item.onTap),
+                    onLongPress: item.onLongPress == null
+                        ? null
+                        : () => _closeAndRun(item.onLongPress),
                   ),
                   if (item.dividerAfter)
                     Divider(
@@ -256,11 +261,13 @@ class _ChatMenuLayerState extends State<_ChatMenuLayer>
 class _ChatMenuRow extends StatelessWidget {
   final ChatMenuItem item;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final bool compact;
 
   const _ChatMenuRow({
     required this.item,
     required this.onTap,
+    this.onLongPress,
     this.compact = false,
   });
 
@@ -271,6 +278,7 @@ class _ChatMenuRow extends StatelessWidget {
     final fg = item.enabled ? tint : tint.withValues(alpha: 0.38);
     return InkWell(
       onTap: item.enabled ? onTap : null,
+      onLongPress: item.enabled ? onLongPress : null,
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 14 : 18,

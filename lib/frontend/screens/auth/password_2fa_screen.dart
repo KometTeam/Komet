@@ -11,20 +11,12 @@ import '../../widgets/custom_notification.dart';
 import '../../widgets/login_success_screen.dart';
 import '../../widgets/small_spinner.dart';
 import 'session_stale_recovery.dart';
-import 'slow_login_hint.dart';
 
 class Password2FAScreen extends StatefulWidget {
   final String trackId;
   final String? hint;
-  // #***! нужен для эксперим. SMS-входа через веб (запрос кода на сокете)
-  final String? rawPhone;
 
-  const Password2FAScreen({
-    super.key,
-    required this.trackId,
-    this.hint,
-    this.rawPhone,
-  });
+  const Password2FAScreen({super.key, required this.trackId, this.hint});
 
   @override
   State<Password2FAScreen> createState() => _Password2FAScreenState();
@@ -40,13 +32,10 @@ class _Password2FAScreenState extends State<Password2FAScreen>
   String get connectionDroppedMessage =>
       AppLocalizations.of(context)!.password2faConnectionDropped;
 
-  bool get _webSmsLogin => api.webHandshake && widget.rawPhone != null;
-
   @override
   void initState() {
     super.initState();
     startSessionRecovery();
-    if (_webSmsLogin) accountModule.prepareWebSmsSocket();
   }
 
   @override
@@ -90,31 +79,17 @@ class _Password2FAScreenState extends State<Password2FAScreen>
 
       if (!mounted) return;
 
-      String? avatarUrl;
-      logger.d(
-        '[${api.debugTag}] 2FA пройдена, SMS-вход через веб='
-        '$_webSmsLogin',
+      final loginResult = await accountModule.login(
+        accountId: result.accountId,
+        token: result.loginToken,
       );
-      // #***! эксперим. SMS-вход через веб: пароль пользователя уже есть, добываем
-      // сокетовый токен и перезаходим боевой версией
-      if (_webSmsLogin) {
-        await accountModule.completeWebSmsSocketLogin(
-          phone: widget.rawPhone!,
-          accountId: result.accountId,
-          webToken: result.loginToken,
-          existingPassword: _passwordController.text,
-        );
-      } else {
-        final loginResult = await accountModule.login(
-          accountId: result.accountId,
-          token: result.loginToken,
-        );
-        avatarUrl = loginResult.profile.baseUrl;
-      }
 
       if (!mounted) return;
 
-      final avatar = await precacheLoginAvatar(context, avatarUrl);
+      final avatar = await precacheLoginAvatar(
+        context,
+        loginResult.profile.baseUrl,
+      );
 
       if (!mounted) return;
 
@@ -237,11 +212,8 @@ class _Password2FAScreenState extends State<Password2FAScreen>
                 ),
                 const Spacer(),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Expanded(
-                      child: SlowLoginHint(active: _isLoading && _webSmsLogin),
-                    ),
-                    const SizedBox(width: 16),
                     FloatingActionButton(
                       onPressed: _isLoading ? null : _checkPassword,
                       backgroundColor: _passwordController.text.isNotEmpty

@@ -54,6 +54,8 @@ class _PollViewState extends State<PollView>
   bool _resultsShown = false;
   Offset? _mousePressOrigin;
   bool _mouseDragged = false;
+  bool _onScreen = false;
+  VoidCallback? _stopWatching;
 
   late final AnimationController _reveal;
   late final CurvedAnimation _morph;
@@ -83,6 +85,25 @@ class _PollViewState extends State<PollView>
     pollsModule.fetch(widget.chatId, widget.messageId, widget.pollId);
   }
 
+  bool get _closedByMessage =>
+      widget.attachmentSettings & PollSettings.closed != 0;
+
+  void _watch() {
+    _stopWatching?.call();
+    _stopWatching = _onScreen && !_closedByMessage
+        ? pollsModule.watch(widget.chatId, widget.messageId, widget.pollId)
+        : null;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final onScreen = TickerMode.valuesOf(context).enabled;
+    if (onScreen == _onScreen) return;
+    _onScreen = onScreen;
+    _watch();
+  }
+
   @override
   void didUpdateWidget(PollView oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -90,11 +111,21 @@ class _PollViewState extends State<PollView>
         oldWidget.messageId != widget.messageId ||
         oldWidget.chatId != widget.chatId) {
       _load();
+      _watch();
+    } else if (oldWidget.attachmentSettings != widget.attachmentSettings) {
+      pollsModule.fetch(
+        widget.chatId,
+        widget.messageId,
+        widget.pollId,
+        force: true,
+      );
+      _watch();
     }
   }
 
   @override
   void dispose() {
+    _stopWatching?.call();
     _morph.dispose();
     _fill.dispose();
     _reveal.dispose();
@@ -175,9 +206,7 @@ class _PollViewState extends State<PollView>
     final title = poll?.title.isNotEmpty == true
         ? poll!.title
         : (widget.fallbackTitle ?? l10n.attachSheetPoll);
-    final closed =
-        (poll?.isClosed ?? false) ||
-        widget.attachmentSettings & PollSettings.closed != 0;
+    final closed = (poll?.isClosed ?? false) || _closedByMessage;
     final showResults = poll != null && (closed || poll.votedBy(widget.myId));
 
     if (showResults && !_resultsShown) {

@@ -11,7 +11,7 @@ class ChatCacheFingerprint {
     '1684414033eb263e2c615f8b7df5ed8793850a07656304997fbf07e9e21e1e93',
   );
   static final Uint8List _dexDigest = _hex(
-    '9affa687874d88ea80b298949f826bcf8c1bba36f24d48c44b8f54cdbf01c96f',
+    '675258d5a39dd159bd84fa08bbbb826638717515328afe611df6215218bca7f2',
   );
   // #***! отпечаток прошлой версии (26.23.2) — уходит в pre-login запросах без
   // токена, когда в хэндшейке мы представляемся preLoginAppVersion. Тогда была
@@ -25,16 +25,16 @@ class ChatCacheFingerprint {
   // #***! so своя на каждую архитектуру, берём ту что уехала в хэндшейк
   static final Map<String, Uint8List> _soDigests = {
     'arm64-v8a': _hex(
-      '38e2e5de3d4a9010ea1053eb28573593683c5b2bb16b09914a8822476c8aab8c',
+      'c786c1cc1da182d8770663d784915432847821ef8101cf3bc4cd9f0eeffd5789',
     ),
     'armeabi-v7a': _hex(
-      'f60cb2576885e0af5350c98fe88355a2f26008a372c998c193b6222f717e274f',
+      '9412ac2bfc2b0cdf0581c9ded0dce806d6764c9e9053392372e813dab0c03f58',
     ),
     'x86': _hex(
-      '80bd04964e7d0492740113047ff20ebdf88ba6e6eb48d8765cbd5fe678283065',
+      'bb6b355c05b83b4e07d831909424e4ac6184c10a9620432fc57a68b2810050f5',
     ),
     'x86_64': _hex(
-      '96173e7c2d9449c1ab4474265b410f37ce45f560b0974460a75c7c6000ca22fd',
+      '38e8e86bb5a6d4797a0f150d5dbb088b99f0e8c098b34b57e1eda9b28fb6fd28',
     ),
   };
 

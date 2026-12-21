@@ -13,6 +13,7 @@ import 'package:komet/frontend/widgets/encryption_lock_badge.dart';
 import 'package:komet/frontend/widgets/glossy_pill.dart';
 import 'package:komet/frontend/widgets/online_dot.dart';
 import 'package:komet/frontend/widgets/profile_hero.dart';
+import 'package:komet/frontend/widgets/rolling_switcher.dart';
 import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:komet/main.dart' show storiesModule;
 import 'package:komet/models/story.dart';
@@ -564,74 +565,21 @@ class ChatHeaderRow extends StatelessWidget {
               border: Border.all(color: cs.surface, width: 1.5),
             ),
             alignment: Alignment.center,
-            child: _RollingCount(
-              count: count > 99 ? 99 : count,
-              style: TextStyle(
-                color: cs.onPrimary,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                height: 1.0,
+            child: RollingSwitcher(
+              value: count > 99 ? 99 : count,
+              child: Text(
+                '${count > 99 ? 99 : count}',
+                style: TextStyle(
+                  color: cs.onPrimary,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  height: 1.0,
+                ),
               ),
             ),
           ),
         );
       },
-    );
-  }
-}
-
-class _RollingCount extends StatefulWidget {
-  final int count;
-  final TextStyle style;
-
-  const _RollingCount({required this.count, required this.style});
-
-  @override
-  State<_RollingCount> createState() => _RollingCountState();
-}
-
-class _RollingCountState extends State<_RollingCount> {
-  late int _count = widget.count;
-  bool _increasing = true;
-
-  @override
-  void didUpdateWidget(_RollingCount old) {
-    super.didUpdateWidget(old);
-    if (widget.count != _count) {
-      _increasing = widget.count > _count;
-      _count = widget.count;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 260),
-      switchInCurve: Curves.easeOut,
-      switchOutCurve: Curves.easeIn,
-      transitionBuilder: (child, anim) {
-        final incoming = (child.key as ValueKey<int>).value == _count;
-        final Offset begin;
-        if (incoming) {
-          begin = _increasing ? const Offset(0, -1) : const Offset(0, 1);
-        } else {
-          begin = _increasing ? const Offset(0, 1) : const Offset(0, -1);
-        }
-        return ClipRect(
-          child: FadeTransition(
-            opacity: anim,
-            child: SlideTransition(
-              position: Tween(begin: begin, end: Offset.zero).animate(anim),
-              child: child,
-            ),
-          ),
-        );
-      },
-      child: Text(
-        '${widget.count}',
-        key: ValueKey<int>(widget.count),
-        style: widget.style,
-      ),
     );
   }
 }

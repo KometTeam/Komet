@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show listEquals;
+
 abstract final class PollSettings {
   static const int anonymous = 0x1;
   static const int multiple = 0x2;
@@ -10,6 +12,15 @@ class PollVote {
   final int? timestamp;
 
   const PollVote({required this.userId, this.timestamp});
+
+  @override
+  bool operator ==(Object other) =>
+      other is PollVote &&
+      other.userId == userId &&
+      other.timestamp == timestamp;
+
+  @override
+  int get hashCode => Object.hash(userId, timestamp);
 }
 
 // #***! вариант ответа плюс результаты
@@ -31,6 +42,26 @@ class PollAnswer {
   });
 
   List<int> get votes => [for (final v in voters) v.userId];
+
+  @override
+  bool operator ==(Object other) =>
+      other is PollAnswer &&
+      other.answerId == answerId &&
+      other.text == text &&
+      other.voteCount == voteCount &&
+      other.rate == rate &&
+      other.mine == mine &&
+      listEquals(other.voters, voters);
+
+  @override
+  int get hashCode => Object.hash(
+    answerId,
+    text,
+    voteCount,
+    rate,
+    mine,
+    Object.hashAll(voters),
+  );
 }
 
 // #***! опрос, результаты приходят отдельно и обновляются пушами
@@ -52,6 +83,28 @@ class Poll {
     this.answers = const [],
     this.voterPreviewIds = const [],
   });
+
+  @override
+  bool operator ==(Object other) =>
+      other is Poll &&
+      other.pollId == pollId &&
+      other.title == title &&
+      other.settings == settings &&
+      other.version == version &&
+      other.total == total &&
+      listEquals(other.answers, answers) &&
+      listEquals(other.voterPreviewIds, voterPreviewIds);
+
+  @override
+  int get hashCode => Object.hash(
+    pollId,
+    title,
+    settings,
+    version,
+    total,
+    Object.hashAll(answers),
+    Object.hashAll(voterPreviewIds),
+  );
 
   bool get isAnonymous => settings & PollSettings.anonymous != 0;
 

@@ -88,6 +88,43 @@ class TypingTimeMark extends StatelessWidget {
   }
 }
 
+class PinMark extends StatelessWidget {
+  final bool forMe;
+  final Color color;
+  final double fontSize;
+
+  const PinMark({
+    super.key,
+    required this.forMe,
+    required this.color,
+    this.fontSize = 11,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Semantics(
+      label: forMe ? l10n.pinMarkForMe : l10n.pinMarkForAll,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 2,
+          children: [
+            Icon(Symbols.push_pin, size: fontSize + 1, fill: 1, color: color),
+            if (forMe)
+              Text(
+                '${l10n.pinMarkForYou} ·',
+                style: TextStyle(color: color, fontSize: fontSize),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class ViewsMark extends StatelessWidget {
   final ValueListenable<int?> views;
   final Color color;

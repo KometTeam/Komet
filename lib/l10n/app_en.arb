@@ -42,9 +42,7 @@
   "languageServerSubtitle": "When on, built-in folder names, server error messages and some other built-in elements come in the language you chose. By default they are not translated.",
   "selectCountryTitle": "Select country",
   "selectCountrySearchHint": "Search countries…",
-  "codeConfirmationSmsSent": "We sent an SMS with a verification code to your phone number.",
   "codeConfirmationCheckMaxChat": "Check the “Verification codes” chat in MAX.",
-  "loginSlowSmsHint": "Signing in this way takes longer than usual. Please wait and don't leave.",
   "codeResendInSeconds": "Resend in {seconds} s.",
   "@codeResendInSeconds": {
     "placeholders": {
@@ -236,6 +234,33 @@
   "msgActionsPinSticker": "Pin sticker",
   "msgActionsUnpinSticker": "Unpin sticker",
   "pinnedMessageTitle": "Pinned message",
+  "pinnedMessageOfTotal": "of {total}",
+  "@pinnedMessageOfTotal": {"placeholders": {"total": {"type": "int"}}},
+  "pinnedMessagesTitle": "Pinned messages",
+  "pinnedMessagesEmpty": "No pinned messages",
+  "pinnedMessagesUnpinAll": "Unpin all messages",
+  "pinnedMessagesBackToChat": "Back to chat",
+  "pinnedBarOpenList": "Show pinned messages",
+  "pinnedBarUnpinAll": "Unpin all",
+  "pinnedBarViewAll": "View all",
+  "pinUnpinAllConfirmTitle": "Unpin all messages?",
+  "pinUnpinAllKeep": "Keep pinned",
+  "pinUnpinnedAll": "You unpinned all messages",
+  "pinUnpinnedSome": "Some messages are still pinned",
+  "pinForMe": "Only for me",
+  "pinForAllNotify": "For everyone, with notification",
+  "pinWithNotification": "With notification",
+  "pinWithoutNotification": "Without notification",
+  "pinMarkForAll": "pinned for everyone",
+  "pinMarkForMe": "pinned for you",
+  "pinMarkForYou": "for you",
+  "pinLimitForAll": "{count, plural, =1{You can pin only {count} message} other{You can pin only {count} messages}}",
+  "@pinLimitForAll": {"placeholders": {"count": {"type": "int"}}},
+  "pinLimitForMe": "{count, plural, =1{You can pin only {count} message for yourself} other{You can pin only {count} messages for yourself}}",
+  "@pinLimitForMe": {"placeholders": {"count": {"type": "int"}}},
+  "pinDenied": "You have no access to this message",
+  "pinInvalidOperation": "This action is not allowed",
+  "pinFailed": "Could not change the pin",
   "msgActionsEditHistory": "Edit history",
   "msgActionsInfo": "Info",
   "msgActionsReadBy": "Read by",
@@ -2228,7 +2253,6 @@
   "codeConfirmationRefreshFailed": "Couldn't refresh the code: {error}",
   "@codeConfirmationRefreshFailed": {"placeholders": {"error": {"type": "String"}}},
   "codeConfirmationNewCodeSent": "We sent a new code",
-  "codeConfirmationSmsNoToken": "SMS sign-in: the server didn't return a token",
   "codeConfirmationCodeExpired": "The code expired — we sent a new one",
   "codeConfirmationIncomingCall": "We're calling your number. Enter the last 6 digits of the incoming number. If there's no call, check SMS and the “Verification codes” chat in MAX.",
   "callOutDescription": "Call the number below from this number to confirm sign-in. Wait for the robot to answer and follow its prompts.",
@@ -2385,14 +2409,9 @@
   "avatarPhotoLoadFailed": "Couldn't load the photo",
   "avatarPhotoDeleteTitle": "Delete photo?",
   "avatarPhotoDeleteBody": "The photo will be removed from your profile and avatar history.",
-  "loginScreenReconnectFailed": "Couldn't reconnect: {error}",
-  "@loginScreenReconnectFailed": {"placeholders": {"error": {"type": "String"}}},
-  "loginScreenSmsWarningTitle": "IF YOUR ACCOUNT HAS NO 2FA, ALL SESSIONS WILL BE RESET",
-  "loginScreenSmsWarningBody": "This method is experimental, use it at your own risk.",
   "loginScreenOfflineWait": "No connection to the server. Please wait until it connects.",
   "loginScreenOfflineRetry": "No connection to the server. Please try again.",
   "loginScreenConnecting": "Connecting to the server, just a moment…",
-  "loginScreenAlwaysSendSms": "Always send SMS (EXPERIMENTAL)",
   "editProfileNameEmpty": "Name can't be empty",
   "editProfileSaved": "Profile saved",
   "editProfileAvatarUploadFailed": "Couldn't upload the avatar",
@@ -3034,6 +3053,14 @@
     "placeholders": {
       "duration": {
         "type": "String"
+      }
+    }
+  },
+  "limitMessageLength": "A message can have at most {count} characters.",
+  "@limitMessageLength": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   }

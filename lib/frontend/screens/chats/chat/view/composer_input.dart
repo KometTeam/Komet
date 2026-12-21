@@ -23,6 +23,7 @@ import 'package:komet/frontend/widgets/liquid_glass.dart';
 import 'package:komet/frontend/widgets/sender_badge.dart';
 import 'package:komet/frontend/widgets/selection_toolbar.dart';
 import 'package:komet/frontend/widgets/lottie_slash_icon.dart';
+import 'package:komet/frontend/widgets/message_length_formatter.dart';
 import 'package:komet/frontend/widgets/paste_media_scope.dart';
 import 'package:komet/frontend/widgets/reply_preview.dart';
 import 'package:komet/frontend/widgets/rich_message_controller.dart';
@@ -288,6 +289,11 @@ class ComposerInputBar extends StatelessWidget {
                                               fontSize: 16,
                                             ),
                                             maxLines: null,
+                                            inputFormatters: [
+                                              MessageLengthFormatter(
+                                                controller: messageController,
+                                              ),
+                                            ],
                                             keyboardType:
                                                 TextInputType.multiline,
                                             textCapitalization:

@@ -139,16 +139,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectCountrySearchHint => 'Search countries…';
 
   @override
-  String get codeConfirmationSmsSent =>
-      'We sent an SMS with a verification code to your phone number.';
-
-  @override
   String get codeConfirmationCheckMaxChat =>
       'Check the “Verification codes” chat in MAX.';
-
-  @override
-  String get loginSlowSmsHint =>
-      'Signing in this way takes longer than usual. Please wait and don\'t leave.';
 
   @override
   String codeResendInSeconds(int seconds) {
@@ -680,6 +672,96 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pinnedMessageTitle => 'Pinned message';
+
+  @override
+  String pinnedMessageOfTotal(int total) {
+    return 'of $total';
+  }
+
+  @override
+  String get pinnedMessagesTitle => 'Pinned messages';
+
+  @override
+  String get pinnedMessagesEmpty => 'No pinned messages';
+
+  @override
+  String get pinnedMessagesUnpinAll => 'Unpin all messages';
+
+  @override
+  String get pinnedMessagesBackToChat => 'Back to chat';
+
+  @override
+  String get pinnedBarOpenList => 'Show pinned messages';
+
+  @override
+  String get pinnedBarUnpinAll => 'Unpin all';
+
+  @override
+  String get pinnedBarViewAll => 'View all';
+
+  @override
+  String get pinUnpinAllConfirmTitle => 'Unpin all messages?';
+
+  @override
+  String get pinUnpinAllKeep => 'Keep pinned';
+
+  @override
+  String get pinUnpinnedAll => 'You unpinned all messages';
+
+  @override
+  String get pinUnpinnedSome => 'Some messages are still pinned';
+
+  @override
+  String get pinForMe => 'Only for me';
+
+  @override
+  String get pinForAllNotify => 'For everyone, with notification';
+
+  @override
+  String get pinWithNotification => 'With notification';
+
+  @override
+  String get pinWithoutNotification => 'Without notification';
+
+  @override
+  String get pinMarkForAll => 'pinned for everyone';
+
+  @override
+  String get pinMarkForMe => 'pinned for you';
+
+  @override
+  String get pinMarkForYou => 'for you';
+
+  @override
+  String pinLimitForAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can pin only $count messages',
+      one: 'You can pin only $count message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pinLimitForMe(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can pin only $count messages for yourself',
+      one: 'You can pin only $count message for yourself',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pinDenied => 'You have no access to this message';
+
+  @override
+  String get pinInvalidOperation => 'This action is not allowed';
+
+  @override
+  String get pinFailed => 'Could not change the pin';
 
   @override
   String get msgActionsEditHistory => 'Edit history';
@@ -5561,10 +5643,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeConfirmationNewCodeSent => 'We sent a new code';
 
   @override
-  String get codeConfirmationSmsNoToken =>
-      'SMS sign-in: the server didn\'t return a token';
-
-  @override
   String get codeConfirmationCodeExpired =>
       'The code expired — we sent a new one';
 
@@ -6053,19 +6131,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The photo will be removed from your profile and avatar history.';
 
   @override
-  String loginScreenReconnectFailed(String error) {
-    return 'Couldn\'t reconnect: $error';
-  }
-
-  @override
-  String get loginScreenSmsWarningTitle =>
-      'IF YOUR ACCOUNT HAS NO 2FA, ALL SESSIONS WILL BE RESET';
-
-  @override
-  String get loginScreenSmsWarningBody =>
-      'This method is experimental, use it at your own risk.';
-
-  @override
   String get loginScreenOfflineWait =>
       'No connection to the server. Please wait until it connects.';
 
@@ -6076,9 +6141,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get loginScreenConnecting =>
       'Connecting to the server, just a moment…';
-
-  @override
-  String get loginScreenAlwaysSendSms => 'Always send SMS (EXPERIMENTAL)';
 
   @override
   String get editProfileNameEmpty => 'Name can\'t be empty';
@@ -7806,5 +7868,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String limitAudioLength(String duration) {
     return 'Maximum recording length is $duration.';
+  }
+
+  @override
+  String limitMessageLength(int count) {
+    return 'A message can have at most $count characters.';
   }
 }

@@ -12,6 +12,7 @@ import 'package:komet/l10n/app_localizations.dart';
 
 import 'editor_common.dart';
 import 'preview_chrome.dart';
+import '../message_length_formatter.dart';
 import '../small_spinner.dart';
 
 class MediaPreviewScreen extends StatefulWidget {
@@ -321,6 +322,7 @@ class _MediaPreviewScreenState extends State<MediaPreviewScreen> {
               controller: _caption,
               minLines: 1,
               maxLines: 5,
+              inputFormatters: const [MessageLengthFormatter()],
               style: const TextStyle(color: Colors.white, fontSize: 15),
               cursorColor: Colors.white,
               decoration: InputDecoration(

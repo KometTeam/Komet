@@ -32,6 +32,8 @@ class VoiceMessageBubble extends StatefulWidget {
   final int time;
   final bool showMeta;
   final bool likelyForwarded;
+  final bool pinned;
+  final bool pinnedForMe;
   final ColorScheme cs;
   final String? waveData;
   final int chatId;
@@ -57,6 +59,8 @@ class VoiceMessageBubble extends StatefulWidget {
     required this.time,
     this.showMeta = true,
     this.likelyForwarded = false,
+    this.pinned = false,
+    this.pinnedForMe = false,
     required this.cs,
     this.waveData,
     required this.chatId,
@@ -192,6 +196,8 @@ class _VoiceMessageBubbleState extends State<VoiceMessageBubble> {
   List<Widget> _buildMeta() {
     final dim = widget.textColor.withValues(alpha: 0.6);
     return [
+      if (widget.pinned)
+        PinMark(forMe: widget.pinnedForMe, color: dim, fontSize: 10),
       if (widget.likelyForwarded) LikelyForwardedMark(color: dim),
       if (widget.views case final views?)
         ViewsMark(views: views, color: dim, fontSize: 10),

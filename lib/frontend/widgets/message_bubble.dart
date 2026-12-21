@@ -2879,6 +2879,8 @@ class MessageBubble extends StatelessWidget {
       time: message.time,
       showMeta: !ctx.metaInFooter,
       likelyForwarded: ctx.likelyForwarded,
+      pinned: message.isPinned,
+      pinnedForMe: message.isPinnedForMe,
       cs: ctx.cs,
       waveData: audio?.waveform,
       chatId: message.chatId,

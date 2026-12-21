@@ -79,6 +79,47 @@ Future<(int, int, double, bool)> _describe(String path) async {
   return (width, height, duration, hasAudio);
 }
 
+Future<(double, String, String)> _videoFormat(String path) async {
+  final out = await Process.run('ffprobe', [
+    '-v',
+    'error',
+    '-select_streams',
+    'v:0',
+    '-show_entries',
+    'stream=avg_frame_rate,pix_fmt,color_range',
+    '-of',
+    'default=noprint_wrappers=1',
+    path,
+  ]);
+  final fields = <String, String>{
+    for (final line in '${out.stdout}'.split('\n'))
+      if (line.contains('='))
+        line.split('=').first.trim(): line.split('=').last.trim(),
+  };
+  final rate = fields['avg_frame_rate']!.split('/').map(double.parse).toList();
+  return (rate[0] / rate[1], fields['pix_fmt']!, fields['color_range']!);
+}
+
+Future<void> _makeVideo(String path, {required int fps}) async {
+  final make = await Process.run('ffmpeg', [
+    '-y',
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=size=640x480:rate=$fps:duration=2',
+    '-vf',
+    'scale=out_range=pc,format=yuv420p',
+    '-color_range',
+    'pc',
+    '-c:v',
+    'libx264',
+    path,
+  ]);
+  expect(make.exitCode, 0, reason: '${make.stderr}');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -264,6 +305,47 @@ void main() {
       expect(hasAudio, isFalse);
       expect(duration, closeTo(2.0, 0.35));
     }, timeout: const Timeout(Duration(minutes: 3)));
+
+    for (final (sourceFps, expectedFps) in [(60, 30.0), (24, 24.0)]) {
+      test('кружок из $sourceFps к/с выходит в $expectedFps к/с', () async {
+        if (!await _hasFfmpeg()) {
+          markTestSkipped('ffmpeg недоступен');
+          return;
+        }
+        final input = '${tmp.path}/source.mp4';
+        await _makeVideo(input, fps: sourceFps);
+        final (madeFps, _, madeRange) = await _videoFormat(input);
+        expect(madeFps, closeTo(sourceFps, 0.01));
+        expect(madeRange, 'pc');
+
+        for (final matrix in [
+          null,
+          glColorMatrix(ColorAdjust(contrast: 0.3)),
+        ]) {
+          final output = '${tmp.path}/note_${matrix == null}.mp4';
+          final ok = await VideoTranscoder.export(
+            VideoExportSpec(
+              input: input,
+              output: output,
+              outWidth: 240,
+              outHeight: 240,
+              crop: const Rect.fromLTWH(0.125, 0, 0.75, 1),
+              rgbMatrix: matrix,
+              maxFps: 30,
+            ),
+          );
+          expect(ok, isTrue);
+
+          final (fps, pixelFormat, range) = await _videoFormat(output);
+          expect(fps, closeTo(expectedFps, 0.01));
+          expect(pixelFormat, 'yuv420p');
+          expect(range, isNot('pc'));
+          final (width, height, duration, _) = await _describe(output);
+          expect((width, height), (240, 240));
+          expect(duration, closeTo(2.0, 0.1));
+        }
+      }, timeout: const Timeout(Duration(minutes: 3)));
+    }
 
     test('поворачивает и отражает кадр', () async {
       if (!await _hasFfmpeg()) {

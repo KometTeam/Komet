@@ -14,6 +14,7 @@ import 'package:komet/backend/modules/channel_stats.dart';
 import 'package:komet/backend/modules/channel_suggestions.dart';
 import 'package:komet/backend/modules/chat_preview.dart';
 import 'package:komet/backend/modules/chats.dart';
+import 'package:komet/backend/modules/pins.dart';
 import 'package:komet/backend/modules/comments.dart';
 import 'package:komet/backend/modules/upload_service.dart';
 import 'package:komet/backend/modules/webapp.dart';
@@ -71,6 +72,7 @@ import '../../../core/cache/message_session_cache.dart';
 import '../../../core/utils/haptics.dart';
 import '../../../core/utils/emoji_keyword_index.dart';
 import '../../../models/admin_rights.dart';
+import '../../../models/chat_pins.dart';
 import '../../../models/chat_reaction_settings.dart';
 import '../../../core/utils/logger.dart';
 import '../../../core/utils/route_settle.dart';
@@ -78,10 +80,12 @@ import '../../../core/config/app_cache_extent.dart';
 import '../../../core/config/app_swipe_back_desktop.dart';
 import 'chat/chat_prank_controller.dart';
 import 'chat/chat_controller.dart';
+import 'chat/pinned_bar_controller.dart';
 import 'chat/message_flight.dart';
 import 'chat/read_marker_gate.dart';
 import 'chat/chat_scroll_navigator.dart';
 import 'chat/view/anchored_message_list.dart';
+import 'chat/view/pinned_message_bar.dart';
 import 'chat/voice_record_controller.dart';
 import 'chat/video_note_controller.dart';
 import 'chat/command_panel_controller.dart';
@@ -122,6 +126,7 @@ import '../../../models/attachment.dart';
 import '../../../models/contact_info.dart';
 import '../../commands/commands.dart';
 import '../../widgets/confirm_dialog.dart';
+import '../../widgets/message_length_formatter.dart';
 import '../../widgets/rich_message_controller.dart';
 import '../../../core/utils/text_format.dart';
 import '../../widgets/call_link_handler.dart';
@@ -146,6 +151,7 @@ import '../../widgets/reload_on_reconnect.dart';
 import '../../widgets/schedule_time_picker.dart';
 import '../../widgets/chat_wallpaper_sheet.dart';
 import '../../widgets/chat_wallpaper_view.dart' show WallpaperImages;
+import 'pinned_messages_screen.dart';
 import 'scheduled_messages_screen.dart';
 import 'chat_encryption_screen.dart';
 import 'e2ee_screen.dart';
@@ -630,6 +636,16 @@ class _ChatScreenState extends State<_ChatScreenBody>
   _ChatMessageList? _messageListWidget;
   final Set<String> _deletingIds = {};
   PendingUndo? _pendingUnpin;
+  String? _pendingUnpinId;
+
+  late final PinnedBarController _pinnedBar = PinnedBarController(
+    onNeedOlder: _loadOlderPins,
+  );
+  ValueListenable<ChatPins?>? _pins;
+  final Map<String, ({CachedMessage source, CachedMessage marked})> _pinMarked =
+      {};
+  bool _pinnedBarSyncScheduled = false;
+  bool _pinnedBarReleased = false;
 
   static const double _avgMessageHeight = 72.0;
   static const double _historyPrefetchExtent = _avgMessageHeight * 8;
@@ -804,6 +820,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
     _scrollController.addListener(_maybeLoadMoreHistory);
     _scrollController.addListener(_recordScrollPixels);
     _scrollController.addListener(_scheduleReadMarker);
+    _scrollController.addListener(_followPinnedBar);
     if (!_screen.preview) MediaPlayback.instance.enterChat(_screen.chatId);
     AppVisualStyle.current.addListener(_onVisualStyleChanged);
     AppChatChrome.current.addListener(_onVisualStyleChanged);
@@ -978,6 +995,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
       initialMessageIdOf: () => _screen.initialMessageId,
       initialMessageTimeOf: () => _screen.initialMessageTime,
       onNavigated: _maybeLoadMoreHistory,
+      onJump: _pinnedBar.release,
     );
     _scrollController.addListener(_scrollNav.updateScrollDownVisible);
 
@@ -992,6 +1010,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
   void reloadAfterReconnect() {
     if (!_historyKickedOff) return;
     unawaited(_loadHistory());
+    unawaited(_loadPins());
     unawaited(_loadParticipantsCount());
   }
 
@@ -1057,6 +1076,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
     _primedChat = true;
     _myId = accountId;
     chat = cached.chat;
+    if (!_screen.preview) _watchPins();
     if (_screen.chatType == 'CHANNEL') _previewChat = !cached.inList;
     if (_screen.chatType == 'DIALOG') {
       final peerId = _screen.chatId ^ accountId;
@@ -1091,6 +1111,10 @@ class _ChatScreenState extends State<_ChatScreenBody>
       ].whereType<String>().where((s) => s.isNotEmpty).join(' ');
       if (myName.isNotEmpty) ContactCache.put(p.id, myName);
       ContactCache.putAvatar(p.id, p.baseUrl);
+    }
+    if (_myId != 0) {
+      unawaited(ServerLimits.load(_myId));
+      unawaited(_loadPins());
     }
     if (_commentsMode) return;
     _restoreDraft();
@@ -1270,6 +1294,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
       _shimmerController.repeat();
     });
     unawaited(_loadHistory().then((_) => _sendPendingBotStart()));
+    unawaited(_loadPins());
   }
 
   bool get _isRouteCurrent {
@@ -2043,15 +2068,248 @@ class _ChatScreenState extends State<_ChatScreenBody>
   bool get _everyoneCanPin =>
       !_isChannel && (chat?.options.contains('ALL_CAN_PIN_MESSAGE') ?? false);
 
-  bool get _canPin =>
-      _screen.chatType != 'DIALOG' &&
-      (_everyoneCanPin || _hasRight(AdminRight.pinMessages));
+  bool get _canPin => _screen.chatType == 'DIALOG'
+      ? _multipin && !_peerIsBot
+      : _everyoneCanPin || _hasRight(AdminRight.pinMessages);
+
+  String get _pinnedChatType => chat?.type ?? _screen.chatType;
+
+  bool get _multipin => !_commentsMode && pinsModule.supports(_pinnedChat);
+
+  PinnedChatRef get _pinnedChat =>
+      (accountId: _myId, chatId: _screen.chatId, chatType: _pinnedChatType);
+
+  void _watchPins() {
+    if (_pins != null || _myId == 0 || !_multipin) return;
+    final pins = pinsModule.watch(_pinnedChat)..addListener(_onPinsChanged);
+    _pins = pins;
+    _pinnedBar.pins = pins.value;
+    _schedulePinnedBarSync();
+  }
+
+  Future<void> _loadPins() async {
+    if (_commentsMode || _screen.preview || _myId == 0) return;
+    await ServerLimits.load(_myId);
+    if (!mounted) return;
+    _watchPins();
+    if (_pins == null || !_historyKickedOff) return;
+    await pinsModule.refresh(_pinnedChat);
+  }
+
+  void _loadOlderPins() => unawaited(pinsModule.loadOlder(_pinnedChat));
+
+  void _onPinsChanged() {
+    if (!mounted) return;
+    _pinnedBar.pins = _pins?.value;
+    _bumpMessages();
+    _schedulePinnedBarSync();
+  }
+
+  void _followPinnedBar() {
+    if (!_pinnedBar.followsScroll || !_scrollController.hasClients) return;
+    if (_scrollController.position.userScrollDirection !=
+        ScrollDirection.idle) {
+      _pinnedBarReleased = true;
+    }
+    _schedulePinnedBarSync();
+  }
+
+  void _schedulePinnedBarSync() {
+    if (_pinnedBarSyncScheduled || !_pinnedBar.followsScroll) return;
+    _pinnedBarSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pinnedBarSyncScheduled = false;
+      final byUser = _pinnedBarReleased;
+      _pinnedBarReleased = false;
+      if (!mounted) return;
+      final point = _scrollNav.captureScrollPoint();
+      if (point != null) _pinnedBar.follow(point.time, byUser: byUser);
+    });
+  }
+
+  CachedMessage _withPinMark(CachedMessage message) {
+    final pins = _pins?.value;
+    if (pins == null) return message;
+    final options = pins.pinOptionsOf(message);
+    if (options == message.pinOptions) return message;
+    final known = _pinMarked[message.id];
+    if (known != null &&
+        identical(known.source, message) &&
+        known.marked.pinOptions == options) {
+      return known.marked;
+    }
+    final marked = message.withPinOptions(options);
+    _pinMarked[message.id] = (source: message, marked: marked);
+    return marked;
+  }
+
+  bool _isPinned(CachedMessage message) => _multipin
+      ? message.isPinned
+      : chat?.pinnedMsgId == int.tryParse(message.id);
+
+  List<MessageActionItem> _pinChoices(CachedMessage message) {
+    if (!_multipin || _screen.chatId == 0) return const [];
+    final l10n = AppLocalizations.of(context)!;
+    MessageActionItem choice(
+      IconData icon,
+      String label, {
+      required bool forMe,
+      required bool notify,
+    }) => MessageActionItem(
+      icon,
+      label,
+      () => unawaited(_pinMessage(message, forMe: forMe, notify: notify)),
+    );
+    if (_isPersonDialog) {
+      return [
+        choice(Symbols.person, l10n.pinForMe, forMe: true, notify: false),
+        choice(Symbols.group, l10n.pinForAllNotify, forMe: false, notify: true),
+      ];
+    }
+    return [
+      choice(
+        Symbols.notifications,
+        l10n.pinWithNotification,
+        forMe: false,
+        notify: true,
+      ),
+      choice(
+        Symbols.notifications_off,
+        l10n.pinWithoutNotification,
+        forMe: false,
+        notify: false,
+      ),
+    ];
+  }
+
+  Future<void> _pinMessage(
+    CachedMessage message, {
+    required bool forMe,
+    required bool notify,
+  }) async {
+    if (_pendingUnpinId == message.id) _pendingUnpin?.undo();
+    final failure = await pinsModule.pin(
+      _pinnedChat,
+      message,
+      forMe: forMe,
+      notify: notify,
+    );
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    showCustomNotification(
+      context,
+      failure?.message(l10n) ?? l10n.chatScreenMessagePinned,
+    );
+  }
+
+  void _unpinMessage(CachedMessage message) {
+    final ref = _pinnedChat;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final l10n = AppLocalizations.of(context)!;
+    late final PendingUndo pending;
+    void settle() {
+      pinsModule.reveal(ref, message.id);
+      if (!identical(_pendingUnpin, pending)) return;
+      _pendingUnpin = null;
+      _pendingUnpinId = null;
+    }
+
+    pinsModule.conceal(ref, message.id);
+    pending = showUndoNotification(
+      context,
+      l10n.undoMessageUnpinned,
+      onUndo: settle,
+      onCommit: () async {
+        final failure = await pinsModule.unpin(ref, message);
+        settle();
+        if (failure != null && overlay.mounted) {
+          showCustomNotificationOnOverlay(overlay, failure.message(l10n));
+        }
+      },
+    );
+    _pendingUnpin = pending;
+    _pendingUnpinId = message.id;
+  }
+
+  Future<bool> _unpinAllMessages() async {
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showConfirmDialog(
+      context,
+      message: l10n.pinUnpinAllConfirmTitle,
+      confirmLabel: l10n.pinnedBarUnpinAll,
+      cancelLabel: l10n.pinUnpinAllKeep,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return false;
+    if (_pendingUnpinId != null) _pendingUnpin?.undo();
+    final failure = await pinsModule.unpinAll(_pinnedChat);
+    if (!mounted) return false;
+    final left = _pins?.value?.isEmpty == false;
+    showCustomNotification(
+      context,
+      failure?.message(l10n) ??
+          (left ? l10n.pinUnpinnedSome : l10n.pinUnpinnedAll),
+    );
+    return failure == null && !left;
+  }
+
+  Future<void> _openPinnedMessages() async {
+    final pins = _pins;
+    if (pins == null) return;
+    final target = await pushSwipeable<CachedMessage>(
+      context,
+      (_) => PinnedMessagesScreen(
+        pins: pins,
+        myId: _myId,
+        chatType: _pinnedChatType,
+        chatId: _screen.chatId,
+        chatName: _chatName,
+        chatImageUrl: _chatImageUrl,
+        wallpaper: _wallpaper,
+        canUnpin: _canPin,
+        allowCopy: !(chat?.copyDisabled ?? false),
+        onNeedOlder: _loadOlderPins,
+        onUnpin: _unpinMessage,
+        onUnpinAll: _unpinAllMessages,
+        onForward: (chat?.forwardDisabled ?? false)
+            ? null
+            : (message) => unawaited(_forwardMessages([message])),
+        onCopyLink: _isChannel || _isGroupChat
+            ? (message) => unawaited(_copyMessageLink(message))
+            : null,
+      ),
+    );
+    if (target == null || !mounted) return;
+    unawaited(_scrollNav.goTo(target.id, time: target.time));
+  }
+
+  late final PinnedBarActions _pinnedBarActions = PinnedBarActions(
+    onTap: (entry) {
+      unawaited(_scrollNav.goTo(entry.id, time: entry.time));
+      _pinnedBar.stepBackFrom(entry.id);
+    },
+    canUnpin: (entry) => _canPin && (entry.message != null || !_multipin),
+    onUnpin: (entry) {
+      final message = entry.message;
+      message == null ? _unpinCurrentMessage() : _unpinMessage(message);
+    },
+    onUnpinAll: () => unawaited(_unpinAllMessages()),
+    onOpenList: () => unawaited(_openPinnedMessages()),
+  );
 
   bool get _commentsEnabled => chat?.commentsEnabled ?? false;
 
   Future<void> _togglePinMessage(CachedMessage message) async {
     final messageId = int.tryParse(message.id);
     if (messageId == null) return;
+    if (_multipin) {
+      if (message.isPinned) {
+        _unpinMessage(message);
+      } else {
+        await _pinMessage(message, forMe: false, notify: false);
+      }
+      return;
+    }
     if (chat?.pinnedMsgId == messageId) {
       _unpinCurrentMessage();
       return;
@@ -2141,14 +2399,6 @@ class _ChatScreenState extends State<_ChatScreenBody>
         pinnedMsgIsPreview: isPreview,
       );
     });
-  }
-
-  void _jumpToPinnedMessage() {
-    final pinnedId = chat?.pinnedMsgId;
-    if (pinnedId == null) return;
-    unawaited(
-      _scrollNav.goTo(pinnedId.toString(), time: chat?.pinnedMsgTime ?? 0),
-    );
   }
 
   bool _badgeRefreshing = false;
@@ -2824,6 +3074,9 @@ class _ChatScreenState extends State<_ChatScreenBody>
     _scrollController.removeListener(_maybeLoadMoreHistory);
     _scrollController.removeListener(_recordScrollPixels);
     _scrollController.removeListener(_scheduleReadMarker);
+    _scrollController.removeListener(_followPinnedBar);
+    _pins?.removeListener(_onPinsChanged);
+    _pinnedBar.dispose();
     _scrollController.removeListener(_scrollNav.updateScrollDownVisible);
     _readMarker.dispose();
     AppVisualStyle.current.removeListener(_onVisualStyleChanged);
@@ -3669,6 +3922,16 @@ class _ChatScreenState extends State<_ChatScreenBody>
     if (message.forwardedAttachment != null) return false;
     final status = message.status;
     if (status == 'sending' || status == 'error') return false;
+    return ServerLimits.of(_myId).canEditSentAt(message.time);
+  }
+
+  bool _refuseTooLong(String text) {
+    if (ServerLimits.of(_myId).fitsText(text)) return false;
+    Haptics.error();
+    showCustomNotification(
+      context,
+      AppLocalizations.of(context)!.chatScreenMessageTooLong,
+    );
     return true;
   }
 
@@ -3733,6 +3996,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
       return;
     }
 
+    if (_refuseTooLong(newText)) return;
     final wireText = await _encryptOutgoing(newText);
     if (wireText == null || !mounted) return;
     final editEncrypted = wireText != newText;
@@ -3871,6 +4135,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
           return;
         }
         pending.drop(chatId, ids);
+        pinsModule.forget(accountId, chatId, ids);
         try {
           for (final id in ids) {
             await AppDatabase.deleteMessage(accountId, chatId, id);
@@ -4948,6 +5213,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
   Future<void> _scheduleMessage() async {
     final text = _messageController.text.trim();
     if (text.isEmpty || _myId == 0) return;
+    if (_refuseTooLong(text)) return;
 
     final when = await _pickScheduleTime();
     if (when == null || !mounted) return;
@@ -5483,10 +5749,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
                         effectiveChrome: _effectiveChrome,
                         liquidChrome: _liquidChrome,
                         pillBackdrop: _pillBackdrop,
-                        onJumpToPinnedMessage: _jumpToPinnedMessage,
-                        onUnpinCurrentMessage: _canPin
-                            ? _unpinCurrentMessage
-                            : null,
+                        pinnedBar: _pinnedBar,
+                        pinnedActions: _pinnedBarActions,
                         onJoinCall: _commentsMode ? null : _joinChatCall,
                         composerFrosted: _composerFrosted,
                         composerHeight: _composerHeight,
@@ -5697,8 +5961,10 @@ class _ChatScreenState extends State<_ChatScreenBody>
       final glossy = AppVisualStyle.current.value.glossyChrome;
       return glossy ? 2 : 4;
     }
-    final hasBanner =
-        chat?.hasPinnedMessage == true || _showsCallBanner;
+    final hasPinnedBar = _pinnedBar.loaded
+        ? _pinnedBar.entry != null
+        : chat?.hasPinnedMessage == true;
+    final hasBanner = hasPinnedBar || _showsCallBanner;
     if (hasBanner && pinnedHeight > 0) {
       return _pinnedBannerTop() + pinnedHeight + 2;
     }
@@ -5784,7 +6050,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
                         }
 
                         final msgItem = item as _MessageItem;
-                        final message = msgItem.message;
+                        final message = _withPinMark(msgItem.message);
                         final msgIndex = msgItem.index;
                         final flight = _flightFor(message.id);
                         final isMe = message.senderId == _myId;
@@ -5935,6 +6201,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
                           onPin: _canPinMessage(message)
                               ? () => _togglePinMessage(message)
                               : null,
+                          pinChoices: _pinChoices(message),
                           onCopyLink: _canLinkMessage(message)
                               ? () => _copyMessageLink(message)
                               : null,
@@ -5946,8 +6213,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
                           onSaveAs: _savableFile(message) == null
                               ? null
                               : () => _saveFileAs(message),
-                          isPinned: () =>
-                              chat?.pinnedMsgId == int.tryParse(message.id),
+                          isPinned: () => _isPinned(message),
                           loadReadBy: _canShowReadBy(message)
                               ? () => _loadReadBy(message)
                               : null,
@@ -6226,6 +6492,13 @@ class _ChatScreenState extends State<_ChatScreenBody>
   }
 
   void _insertAnimoji(Animoji animoji) {
+    final max = ServerLimits.of(_myId).maxTextLength;
+    final length =
+        _messageController.text.length + _messageController.hiddenLength;
+    if (max != null && length + animoji.emoji.length > max) {
+      MessageLengthFormatter.showLimit(_messageFocusNode.context, max);
+      return;
+    }
     _messageController.insertAnimoji(animoji);
     unawaited(animojiModule.noteUsed(animoji));
     Haptics.selection();

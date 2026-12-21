@@ -8,6 +8,7 @@ import '../../../backend/modules/chats.dart';
 import '../../../backend/modules/contacts.dart';
 import '../../../backend/modules/messages.dart' show ContactCache;
 import '../../../core/cache/info_cache.dart';
+import '../../../core/config/server_limits.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/storage/search_history_store.dart';
 import '../../../core/contacts/contact_labels.dart';
@@ -193,6 +194,21 @@ class _SearchScreenState extends State<SearchScreen> {
     _debounce.run(_runSearch);
   }
 
+  Future<List<Map<String, dynamic>>> _findLocalChats(
+    int accountId,
+    String query,
+  ) async {
+    final savedTitle = AppLocalizations.of(context)!.searchScreenSavedMessages;
+    final limits = await ServerLimits.load(accountId);
+    final found = await AppDatabase.searchChatsByTitle(accountId, query);
+    if (!limits.matchesSavedMessages(query, title: savedTitle)) return found;
+    final saved = await AppDatabase.loadChatsByIds(accountId, const [0]);
+    return [
+      saved.firstOrNull ?? const {'id': 0, 'type': 'DIALOG'},
+      ...found.where((row) => row['id'] != 0),
+    ];
+  }
+
   Future<void> _runSearch() async {
     final query = _controller.text.trim();
     if (query.isEmpty) return;
@@ -207,7 +223,7 @@ class _SearchScreenState extends State<SearchScreen> {
           : AppDatabase.searchContacts(accountId, query),
       accountId == null
           ? Future.value(const <Map<String, dynamic>>[])
-          : AppDatabase.searchChatsByTitle(accountId, query),
+          : _findLocalChats(accountId, query),
       chats.searchMessages(api, query),
       chats.searchPublic(api, query),
       phoneQuery == null

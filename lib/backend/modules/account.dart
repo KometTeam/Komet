@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -28,7 +27,6 @@ import '../../core/utils/parse.dart';
 import '../../core/storage/profile_deletion_store.dart';
 import '../../core/storage/spoofing_service.dart';
 import '../../core/storage/token_storage.dart';
-import '../../core/storage/temporary_password_recovery.dart';
 import '../../core/plugins/plugin_storage.dart';
 import '../../core/share/native_share_account_channel.dart';
 import '../../core/utils/device_locale.dart';
@@ -78,9 +76,6 @@ class AccountModule {
   final _loginStatusController = StreamController<LoginStatus>.broadcast();
   final _noticeController = StreamController<AccountNotice>.broadcast();
   bool _loggedIn = false;
-  ({Api api, Future<void> connecting})? _smsSocket;
-  Timer? _smsSocketIdle;
-  static const Duration _smsSocketIdleTimeout = Duration(minutes: 3);
 
   // #***! тяжёлое в подмодулях, тут только оркестрация
   AccountModule(this._api) {
@@ -513,337 +508,6 @@ class AccountModule {
     return login(token: token, accountPhone: accountPhone);
   }
 
-  // #***! Экспериментальный SMS-вход через веб. Веб-клиент MAX всегда шлёт код по
-  // SMS, но выдаёт веб-токен. Хитрость: остаёмся залогинены как веб (сессия A —
-  // текущий _api), параллельно поднимаем настоящий сокет (сессия B) и просим на
-  // нём код — сервер, видя активную веб-сессию, присылает код сообщением в неё.
-  // Ловим код, входим на сокете кодом+паролем, получаем сокетовый токен и
-  // перезаходим боевой версией. Веб-сессию за собой убираем.
-  //
-  // Вызывается когда включён "Всегда слать СМС" и первичный веб-вход уже отдал
-  // [webToken] (после verifyCode/checkPassword). [existingPassword] != null, если
-  // у аккаунта уже была 2FA и пользователь ввёл пароль сам.
-  Future<void> completeWebSmsSocketLogin({
-    required String phone,
-    required int accountId,
-    required String webToken,
-    String? existingPassword,
-  }) async {
-    logger.d(
-      '[${_api.debugTag}] SMS-вход: старт, phone=${_maskPhone(phone)} '
-      'accountId=$accountId веб-токен ${_describeSecret(webToken)} '
-      'пароль пользователя=${existingPassword != null}',
-    );
-    // #***! шаг 1: логинимся на веб-сессии (её НЕ закрываем — в неё придёт код)
-    await _bareLogin(webToken);
-    logger.d('[${_api.debugTag}] SMS-вход: шаг 1 — веб-сессия залогинена');
-
-    // #***! шаг 2: пароль. Есть 2FA — помним введённый; нет — ставим свой рандом.
-    // Наш временный пароль ОБЯЗАН быть снят к концу — иначе аккаунт без 2FA
-    // останется с паролем, который знаем только мы. Всё, что после установки,
-    // обёрнуто в try с откатом.
-    final bool weSetPassword = existingPassword == null;
-    final String password = existingPassword ?? _generateStrongPassword();
-    final recovery = weSetPassword
-        ? await TemporaryPasswordRecovery.save(accountId, password)
-        : null;
-    var passwordCleared = !weSetPassword;
-
-    try {
-      if (weSetPassword) {
-        final trackId = await create2faTrack();
-        await set2faPassword(trackId, password);
-        await confirm2fa(
-          trackId: trackId,
-          password: password,
-          hint: null,
-          withEmail: false,
-        );
-        logger.i('SMS-вход: поставлен временный пароль на аккаунт');
-      }
-      logger.d(
-        '[${_api.debugTag}] SMS-вход: шаг 2 — пароль '
-        '${weSetPassword ? 'временный' : 'пользователя'}',
-      );
-
-      String? socketToken;
-      int? socketAccountId;
-
-      // #***! шаг 3: настоящий сокет 26.23.2 — отдельной сессией B
-      final smsSocket = _takeSmsSocket();
-      final apiB = smsSocket.api;
-      final accountB = AccountModule(apiB);
-      StreamSubscription<Packet>? codeSub;
-      try {
-        await smsSocket.connecting;
-        if (apiB.state != SessionState.online) {
-          await apiB.reconnectToEndpoint();
-        }
-        logger.d(
-          '[${apiB.debugTag}] SMS-вход: шаг 3 — сокет-сессия B '
-          'состояние=${apiB.state.name}',
-        );
-        if (apiB.state != SessionState.online) {
-          throw StateError('SMS-вход: не удалось поднять сокет-сессию');
-        }
-
-        // #***! шаг 4: слушаем входящий код на веб-сессии ДО запроса на сокете
-        final codeCompleter = Completer<String>();
-        codeSub = _api.pushStream
-            .where((p) => p.opcode == Opcode.notifMessage)
-            .listen((p) {
-              final code = _extractLoginCode(p.payload);
-              logger.d(
-                '[${_api.debugTag}] SMS-вход: шаг 4 — пуш '
-                '${Opcode.name(p.opcode)} на веб-сессии, '
-                'код ${code == null ? 'не найден' : 'найден'}',
-              );
-              if (code != null && !codeCompleter.isCompleted) {
-                codeCompleter.complete(code);
-              }
-            });
-
-        // #***! шаг 5: запрос кода на сокете — сервер шлёт его сообщением в веб
-        final req = await accountB.requestCode(phone);
-        logger.d(
-          '[${apiB.debugTag}] SMS-вход: шаг 5 — код запрошен на сокете, '
-          'жду сообщение в веб-сессии',
-        );
-
-        // #***! шаг 6: ждём код из сообщения (opcode 128) на веб-сессии
-        final code = await codeCompleter.future.timeout(
-          const Duration(seconds: 90),
-          onTimeout: () =>
-              throw TimeoutException('SMS-вход: код так и не пришёл'),
-        );
-        logger.i('SMS-вход: код получен из веб-сессии');
-
-        // #***! шаг 7: код + пароль на сокете → сокетовый токен
-        final verify = await accountB.verifyCode(code, req.token);
-        logger.d(
-          '[${apiB.debugTag}] SMS-вход: шаг 7 — код принят, '
-          'нужен пароль=${verify.requiresPassword}',
-        );
-        if (verify.requiresPassword) {
-          final trackId = verify.challengeTrackId;
-          if (trackId == null) {
-            throw StateError('SMS-вход: нет trackId для ввода пароля');
-          }
-          final tf = await accountB.checkPassword(
-            password: password,
-            trackId: trackId,
-          );
-          socketToken = tf.loginToken;
-          socketAccountId = tf.accountId;
-        } else {
-          socketToken = verify.loginToken;
-          socketAccountId = verify.accountId ?? accountId;
-        }
-      } finally {
-        await codeSub?.cancel();
-        try {
-          await apiB.disconnect();
-        } catch (_) {}
-        try {
-          apiB.dispose();
-        } catch (_) {}
-      }
-
-      final resolvedToken = socketToken;
-      logger.d(
-        '[${_api.debugTag}] SMS-вход: сокетовый токен '
-        '${_describeSecret(resolvedToken)} accountId=$socketAccountId',
-      );
-      if (resolvedToken == null) {
-        throw StateError('SMS-вход: сокетовый токен не получен');
-      }
-      // #***! socketAccountId тут гарантированно не null (обе ветви его задают)
-      final resolvedAccountId = socketAccountId;
-
-      // #***! шаг 8: наш временный пароль снимаем на веб-сессии
-      if (weSetPassword) {
-        passwordCleared = await _removeTempPassword(password);
-        logger.d(
-          '[${_api.debugTag}] SMS-вход: шаг 8 — временный пароль '
-          '${passwordCleared ? 'снят' : 'НЕ снят'} на веб-сессии',
-        );
-      }
-
-      // #***! шаг 9: серверный выход из веб-сессии и разрыв
-      try {
-        await _api.sendRequestOrThrow(Opcode.logout, <dynamic, dynamic>{});
-      } catch (e) {
-        logger.w('SMS-вход: серверный выход из веб-сессии не удался: $e');
-      }
-      _loggedIn = false;
-      await _api.disconnect();
-      logger.d('[${_api.debugTag}] SMS-вход: шаг 9 — веб-сессия закрыта');
-
-      // #***! шаг 10: боевой сокет 26.31.0 + сокетовый токен — финальный вход.
-      // Автологин-колбэк сам выполнит login по активному аккаунту.
-      await TokenStorage.saveToken(resolvedToken, resolvedAccountId);
-      await TokenStorage.setActiveAccount(resolvedAccountId);
-      await SpoofingService.commitPendingSpoof(resolvedAccountId);
-      await _api.connect(authenticated: true, web: false);
-      logger.d(
-        '[${_api.debugTag}] SMS-вход: шаг 10 — боевой сокет '
-        'состояние=${_api.state.name} автологин=$_loggedIn',
-      );
-      if (_api.state != SessionState.online) {
-        throw StateError('SMS-вход: не удалось поднять боевой сокет');
-      }
-      if (!_loggedIn) {
-        await login(accountId: resolvedAccountId, token: resolvedToken);
-      }
-
-      // #***! не сняли на веб-сессии — снимаем на боевой
-      if (!passwordCleared) {
-        passwordCleared = await _removeTempPassword(password);
-      }
-      if (!passwordCleared) {
-        logger.e(
-          'SMS-вход: временный пароль не снят; сохранено защищённое восстановление',
-        );
-      }
-    } catch (e, st) {
-      logger.d(
-        '[${_api.debugTag}] SMS-вход: сбой $e '
-        '(веб-сессия=${_api.state.name})\n$st',
-      );
-      // #***! любой сбой после установки пароля — откатываем, пока веб-сессия
-      if (weSetPassword && !passwordCleared) {
-        if (_api.state == SessionState.online) {
-          passwordCleared = await _removeTempPassword(password);
-        }
-        if (!passwordCleared) {
-          logger.e(
-            'SMS-вход: временный пароль не снят; сохранено защищённое восстановление',
-          );
-        }
-      }
-      rethrow;
-    } finally {
-      if (passwordCleared && recovery != null) {
-        await recovery.clearAfterRollback();
-      }
-    }
-  }
-
-  void prepareWebSmsSocket() {
-    if (!_api.webHandshake) return;
-    _smsSocketIdle?.cancel();
-    _smsSocketIdle = Timer(_smsSocketIdleTimeout, _releaseSmsSocket);
-    if (_smsSocket != null) return;
-    final prepared = _openSmsSocket();
-    _smsSocket = prepared;
-    logger.d(
-      '[${prepared.api.debugTag}] SMS-вход: сокет B поднимается заранее',
-    );
-  }
-
-  ({Api api, Future<void> connecting}) _takeSmsSocket() {
-    _smsSocketIdle?.cancel();
-    _smsSocketIdle = null;
-    final prepared = _smsSocket;
-    _smsSocket = null;
-    return prepared ?? _openSmsSocket();
-  }
-
-  static ({Api api, Future<void> connecting}) _openSmsSocket() {
-    final socket = Api();
-    return (
-      api: socket,
-      connecting: socket.connect(authenticated: false, web: false),
-    );
-  }
-
-  void _releaseSmsSocket() {
-    _smsSocketIdle?.cancel();
-    _smsSocketIdle = null;
-    final prepared = _smsSocket;
-    _smsSocket = null;
-    if (prepared == null) return;
-    logger.d(
-      '[${prepared.api.debugTag}] SMS-вход: заготовленный сокет B закрыт',
-    );
-    unawaited(_closeSmsSocket(prepared.api));
-  }
-
-  static Future<void> _closeSmsSocket(Api socket) async {
-    try {
-      await socket.disconnect();
-    } catch (_) {}
-    try {
-      await socket.dispose();
-    } catch (_) {}
-  }
-
-  // #***! снятие временного пароля: панель 2FA → проверка пароля → удаление
-  Future<bool> _removeTempPassword(String password) async {
-    try {
-      final trackId = await enter2faPanel();
-      await check2faPassword(trackId, password);
-      await remove2fa(trackId);
-      return true;
-    } catch (e) {
-      logger.w('SMS-вход: снять временный пароль не удалось: ${e.runtimeType}');
-      return false;
-    }
-  }
-
-  // #***! логин без полной обработки: веб-сессии нужно лишь быть залогиненной,
-  // чтобы принять код и снять/поставить пароль; чаты/пуши тут не поднимаем
-  Future<void> _bareLogin(String token) async {
-    _ensureOnline();
-    final packet = await _api.sendRequest(
-      Opcode.login,
-      buildLoginPayload(token, interactive: false),
-    );
-    throwIfPacketError(packet);
-  }
-
-  static String _generateStrongPassword() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-    final rng = Random.secure();
-    return List.generate(16, (_) => chars[rng.nextInt(chars.length)]).join();
-  }
-
-  // #***! код входа приходит сообщением от MAX: чистый код в payload кнопки
-  // INLINE_KEYBOARD, дубль — в тексте "Код: 123456"
-  static String? _extractLoginCode(dynamic payload) {
-    if (payload is! Map) return null;
-    final msg = payload['message'];
-    if (msg is! Map) return null;
-    final text = msg['text'];
-    final looksLikeLogin =
-        text is String &&
-        RegExp(r'код|code|войти|профил', caseSensitive: false).hasMatch(text);
-    if (!looksLikeLogin) return null;
-
-    final attaches = msg['attaches'];
-    if (attaches is List) {
-      for (final a in attaches.whereType<Map>()) {
-        if (a['_type'] != 'INLINE_KEYBOARD') continue;
-        final kb = a['keyboard'];
-        if (kb is! Map) continue;
-        final buttons = kb['buttons'];
-        if (buttons is! List) continue;
-        for (final row in buttons.whereType<List>()) {
-          for (final btn in row.whereType<Map>()) {
-            final p = btn['payload'];
-            if (p is String && RegExp(r'^\d{4,8}$').hasMatch(p)) return p;
-          }
-        }
-      }
-    }
-    final m = RegExp(
-      r'(?:код|code)\D{0,4}(\d{4,8})',
-      caseSensitive: false,
-    ).firstMatch(text);
-    if (m != null) return m.group(1);
-    return null;
-  }
-
   // #***! переключение аккаунта, реконнект с другим спуфом
   Future<ProfileData> switchAccount(int accountId) async {
     final profile = await AppDatabase.loadProfile(accountId);
@@ -1090,9 +754,8 @@ class AccountModule {
 
     final callsSeed = _api.callsSeed;
     final deviceId = _api.deviceId;
-    // #***! без отпечатка сборки сервер не отдаст кэш чатов; у веба нативных
-    // либ нет, поэтому в веб-режиме отпечаток не шлём вовсе
-    if (!_api.webHandshake && callsSeed != null && deviceId != null) {
+    // #***! без отпечатка сборки сервер не отдаст кэш чатов
+    if (callsSeed != null && deviceId != null) {
       payload['chatCacheFingerprint'] = ChatCacheFingerprint.compute(
         callsSeed,
         deviceId,
@@ -1308,6 +971,7 @@ class AccountModule {
         );
       }
     }
+    await ServerLimits.load(accountId);
     final info = LoginInfo.fromPayload(data);
 
     await AppDatabase.saveLoginInfo(accountId, jsonEncode(info));
@@ -1343,9 +1007,7 @@ class AccountModule {
 
     final callsSeed = _api.callsSeed;
     final deviceId = _api.deviceId;
-    // #***! веб mode не шлёт — вместе с веб-рукопожатием это и заставляет
-    // сервер отдать код по SMS, а не пушем
-    if (!_api.webHandshake && callsSeed != null && deviceId != null) {
+    if (callsSeed != null && deviceId != null) {
       payload['mode'] = ChatCacheFingerprint.compute(
         callsSeed,
         deviceId,

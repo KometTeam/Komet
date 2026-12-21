@@ -11,15 +11,12 @@ import 'package:komet/backend/modules/message_info.dart';
 import 'package:komet/backend/modules/messages.dart' show CachedMessage;
 import 'package:komet/core/config/app_show_extra_info.dart';
 import 'package:komet/core/config/app_fonts.dart';
-import 'package:komet/core/config/app_frost.dart';
 import 'package:komet/core/config/app_message_actions_style.dart';
 import 'package:komet/core/crypto/message_decryption_cache.dart';
 import 'package:komet/core/utils/haptics.dart';
 import 'package:komet/core/utils/text_format.dart';
-import 'package:komet/frontend/widgets/animated_text_swap.dart';
 import 'package:komet/frontend/widgets/attachment/bubbles/meta_marks.dart'
     show messageMetaNotes;
-import 'package:komet/frontend/widgets/liquid_glass.dart';
 import 'package:komet/frontend/widgets/message_actions_overlay.dart'
     show
         MessageActionItem,
@@ -36,6 +33,7 @@ import 'package:komet/frontend/widgets/custom_notification.dart';
 import 'package:komet/frontend/widgets/format_selection_toolbar.dart';
 import 'package:komet/frontend/widgets/selectable_message_text.dart';
 import 'package:komet/frontend/widgets/selection_check_circle.dart';
+import 'package:komet/frontend/widgets/message_length_formatter.dart';
 import 'package:komet/frontend/widgets/small_spinner.dart';
 import 'package:komet/frontend/widgets/sticker_pin.dart';
 import 'package:komet/l10n/app_localizations.dart';
@@ -50,191 +48,6 @@ import '../../../../widgets/app_scroll_behavior.dart';
 
 bool isFailedOutgoingMessage(CachedMessage message, int myId) =>
     message.senderId == myId && message.status == 'error';
-
-class PinnedMessageBanner extends StatelessWidget {
-  final String? text;
-  final bool isPreview;
-  final VoidCallback onTap;
-  final VoidCallback? onUnpin;
-  final bool floating;
-  final bool frosted;
-  final bool liquid;
-  final BorderRadius? borderRadius;
-  final BackdropKey? backdropKey;
-
-  const PinnedMessageBanner({
-    super.key,
-    required this.text,
-    required this.isPreview,
-    required this.onTap,
-    this.onUnpin,
-    this.floating = false,
-    this.borderRadius,
-    this.frosted = false,
-    this.liquid = false,
-    this.backdropKey,
-  });
-
-  BorderRadius get _radius => borderRadius ?? BorderRadius.circular(16);
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final content = Material(
-      color: frosted ? AppFrost.glassTint(cs) : cs.surfaceContainerHigh,
-      borderRadius: floating ? _radius : null,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              Container(
-                width: 3,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: cs.primary,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      AppLocalizations.of(context)!.pinnedMessageTitle,
-                      style: TextStyle(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    PinnedMessageText(
-                      text: text,
-                      isPreview: isPreview,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-              if (onUnpin != null) ...[
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: Icon(Symbols.close, color: cs.onSurfaceVariant),
-                  iconSize: 20,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onUnpin,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-
-    final bottomBorder = Border(bottom: AppFrost.hairline(cs));
-
-    if (frosted) {
-      return GlassSurface(
-        liquid: liquid,
-        borderRadius: floating ? BorderRadius.circular(16) : BorderRadius.zero,
-        frostTint: Colors.transparent,
-        border: floating ? null : bottomBorder,
-        backdropKey: backdropKey,
-        child: content,
-      );
-    }
-
-    if (!floating) {
-      return DecoratedBox(
-        decoration: BoxDecoration(border: bottomBorder),
-        child: content,
-      );
-    }
-    return content;
-  }
-}
-
-class PinnedMessageText extends StatefulWidget {
-  final String? text;
-  final bool isPreview;
-  final Color color;
-
-  const PinnedMessageText({
-    super.key,
-    required this.text,
-    required this.isPreview,
-    required this.color,
-  });
-
-  @override
-  State<PinnedMessageText> createState() => _PinnedMessageTextState();
-}
-
-class _PinnedMessageTextState extends State<PinnedMessageText> {
-  late String? _primaryText;
-  late bool _primaryIsPreview;
-  late String? _secondaryText;
-  late bool _secondaryIsPreview;
-  bool _showSecondary = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _primaryText = widget.text;
-    _primaryIsPreview = widget.isPreview;
-    _secondaryText = widget.text;
-    _secondaryIsPreview = widget.isPreview;
-  }
-
-  @override
-  void didUpdateWidget(covariant PinnedMessageText oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.text == oldWidget.text &&
-        widget.isPreview == oldWidget.isPreview) {
-      return;
-    }
-    if (_showSecondary) {
-      _primaryText = widget.text;
-      _primaryIsPreview = widget.isPreview;
-    } else {
-      _secondaryText = widget.text;
-      _secondaryIsPreview = widget.isPreview;
-    }
-    _showSecondary = !_showSecondary;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRect(
-      child: AnimatedTextSwap(
-        showAlternate: _showSecondary,
-        alternate: _buildText(context, _secondaryText, _secondaryIsPreview),
-        child: _buildText(context, _primaryText, _primaryIsPreview),
-      ),
-    );
-  }
-
-  Widget _buildText(BuildContext context, String? text, bool isPreview) {
-    final label = text == null || text.isEmpty
-        ? AppLocalizations.of(context)!.msgActionsNoText
-        : text;
-    return Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: widget.color,
-        fontSize: 14,
-        fontStyle: isPreview ? FontStyle.italic : null,
-      ),
-    );
-  }
-}
 
 class MessageRowHitArea extends SingleChildRenderObjectWidget {
   final String messageId;
@@ -296,6 +109,8 @@ class SelectableMessageRow extends StatefulWidget {
   final bool allowCopy;
   final VoidCallback? onMarkUnread;
   final VoidCallback? onPin;
+  final List<MessageActionItem> pinChoices;
+  final VoidCallback? onShowInChat;
   final VoidCallback? onCopyLink;
   final VoidCallback? onSave;
   final VoidCallback? onSaveAs;
@@ -339,6 +154,8 @@ class SelectableMessageRow extends StatefulWidget {
     this.allowCopy = true,
     this.onMarkUnread,
     this.onPin,
+    this.pinChoices = const [],
+    this.onShowInChat,
     this.onCopyLink,
     this.onSave,
     this.onSaveAs,
@@ -458,6 +275,8 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       allowCopy: !failed && widget.allowCopy,
       onMarkUnread: failed ? null : widget.onMarkUnread,
       onPin: failed ? null : widget.onPin,
+      pinChoices: widget.pinChoices,
+      onShowInChat: widget.onShowInChat,
       onCopyLink: failed ? null : widget.onCopyLink,
       onSave: failed ? null : widget.onSave,
       onSaveAs: failed ? null : widget.onSaveAs,
@@ -589,6 +408,8 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       allowCopy: !failed && widget.allowCopy,
       onMarkUnread: failed ? null : widget.onMarkUnread,
       onPin: failed ? null : widget.onPin,
+      pinChoices: widget.pinChoices,
+      onShowInChat: widget.onShowInChat,
       onCopyLink: failed ? null : widget.onCopyLink,
       onSave: failed ? null : widget.onSave,
       onSaveAs: failed ? null : widget.onSaveAs,
@@ -1198,6 +1019,7 @@ class _EditMessageSheetState extends State<EditMessageSheet> {
             autofocus: true,
             minLines: 1,
             maxLines: 6,
+            inputFormatters: [MessageLengthFormatter(controller: _controller)],
             textCapitalization: TextCapitalization.sentences,
             style: TextStyle(color: cs.onSurface),
             contextMenuBuilder: (_, state) => FormatSelectionToolbar(

@@ -81,9 +81,8 @@ notification counted instead of logged, screen-share packets as header + payload
 nothing else listens to (`producerCommand`, server-opened ones) included. The call token (`vcp` of
 `NOTIF_CALL_START`, join links) ends up in this log too.
 
-Packets are logged by `WireDebugLog` from `Api._onWireLog`, tagged `api<N>/<pre|auth|web>`, so
-the two parallel sessions of the experimental "always SMS" login stay apart. Extra login
-diagnostics are plain `logger.d` calls — release filters them out unless a flag is set. Long
+Packets are logged by `WireDebugLog` from `Api._onWireLog`, tagged `api<N>/<pre|auth>`, so
+parallel sessions stay apart. Extra login diagnostics are plain `logger.d` calls — release filters them out unless a flag is set. Long
 lines are split into ≤900-char chunks so logcat does not truncate them.
 
 Arguments reach `main()` only on desktop: `flutter run -d linux --dart-entrypoint-args=--debug`

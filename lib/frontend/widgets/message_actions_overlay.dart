@@ -138,6 +138,8 @@ void showMessageActions({
   VoidCallback? onForward,
   VoidCallback? onMarkUnread,
   VoidCallback? onPin,
+  List<MessageActionItem> pinChoices = const [],
+  VoidCallback? onShowInChat,
   VoidCallback? onCopyLink,
   VoidCallback? onSave,
   VoidCallback? onSaveAs,
@@ -195,6 +197,8 @@ void showMessageActions({
       onForward: onForward,
       onMarkUnread: onMarkUnread,
       onPin: onPin,
+      pinChoices: pinChoices,
+      onShowInChat: onShowInChat,
       onCopyLink: onCopyLink,
       onSave: onSave,
       onSaveAs: onSaveAs,
@@ -251,6 +255,8 @@ class _MessageActionsLayer extends StatefulWidget {
   final VoidCallback? onForward;
   final VoidCallback? onMarkUnread;
   final VoidCallback? onPin;
+  final List<MessageActionItem> pinChoices;
+  final VoidCallback? onShowInChat;
   final VoidCallback? onCopyLink;
   final VoidCallback? onSave;
   final VoidCallback? onSaveAs;
@@ -294,6 +300,8 @@ class _MessageActionsLayer extends StatefulWidget {
     this.onForward,
     this.onMarkUnread,
     this.onPin,
+    this.pinChoices = const [],
+    this.onShowInChat,
     this.onCopyLink,
     this.onSave,
     this.onSaveAs,
@@ -345,6 +353,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   bool _showReport = false;
   bool _showReadBy = false;
   bool _showInfo = false;
+  bool _showPinChoices = false;
   bool _reportLoading = false;
   bool _reportSending = false;
   bool _readByLoading = false;
@@ -352,7 +361,11 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   List<MessageReader>? _readers;
 
   bool get _panelOpen =>
-      _showHistory || _showReport || _showReadBy || _showInfo;
+      _showHistory ||
+      _showReport ||
+      _showReadBy ||
+      _showInfo ||
+      _showPinChoices;
 
   @override
   void initState() {
@@ -596,6 +609,8 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
         copyText.isNotEmpty &&
         copySelection == null;
     return <_Action>[
+      if (widget.onShowInChat != null)
+        _Action(Symbols.chat, l10n.sharedGoToMessage, _showInChat),
       if (widget.onRetry != null)
         _Action(Symbols.refresh, l10n.msgActionsRetry, _retry),
       if (widget.onReply != null)
@@ -620,7 +635,9 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
         _Action(
           widget.isPinned ? Symbols.keep_off : Symbols.push_pin,
           widget.isPinned ? l10n.msgActionsUnpin : l10n.msgActionsPin,
-          _pin,
+          widget.isPinned || widget.pinChoices.isEmpty
+              ? _pin
+              : _showPinChoicesView,
         ),
       if (widget.onPinSticker != null)
         _Action(
@@ -669,6 +686,11 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   void _showHistoryView() {
     if (!mounted) return;
     setState(() => _showHistory = true);
+  }
+
+  void _showPinChoicesView() {
+    if (!mounted) return;
+    setState(() => _showPinChoices = true);
   }
 
   void _showInfoView() {
@@ -726,6 +748,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
       _showReport = false;
       _showReadBy = false;
       _showInfo = false;
+      _showPinChoices = false;
     });
   }
 
@@ -845,6 +868,12 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
     onPin?.call();
   }
 
+  Future<void> _showInChat() async {
+    final onShowInChat = widget.onShowInChat;
+    await _close();
+    onShowInChat?.call();
+  }
+
   Future<void> _pinSticker() async {
     final onPinSticker = widget.onPinSticker;
     await _close();
@@ -949,7 +978,9 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
                         else if (_showInfo)
                           _buildInfoMenu()
                         else if (_showReadBy)
-                          _buildReadByMenu(),
+                          _buildReadByMenu()
+                        else if (_showPinChoices)
+                          _buildPinMenu(),
                       ],
                     ),
                   ),
@@ -1609,6 +1640,44 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
           ),
         ),
       );
+
+  Widget _buildPinMenu() {
+    final cs = Theme.of(context).colorScheme;
+    return _buildAnchoredPanel(
+      title: AppLocalizations.of(context)!.msgActionsPin,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (index, choice) in widget.pinChoices.indexed) ...[
+            if (index > 0) _historyDivider(cs),
+            _pinChoiceRow(cs, choice),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _pinChoiceRow(ColorScheme cs, MessageActionItem choice) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: () => _runExtraAction(choice.onTap),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        child: Row(
+          spacing: 12,
+          children: [
+            Icon(choice.icon, color: cs.onSurface, size: 20),
+            Expanded(
+              child: Text(
+                choice.label,
+                style: TextStyle(color: cs.onSurface, fontSize: 14),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _historyDivider(ColorScheme cs) =>
       Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.25));

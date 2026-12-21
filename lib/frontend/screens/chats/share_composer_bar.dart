@@ -11,6 +11,7 @@ import '../../../main.dart';
 import '../../../models/animoji.dart';
 import '../../../models/shared_payload.dart';
 import '../../widgets/emoji_panel.dart';
+import '../../widgets/message_length_formatter.dart';
 import '../../widgets/rich_message_controller.dart';
 import '../../widgets/small_spinner.dart';
 import '../../widgets/springy_tap.dart';
@@ -238,6 +239,9 @@ class _ShareComposerBarState extends State<ShareComposerBar> {
                   focusNode: _focus,
                   minLines: 1,
                   maxLines: null,
+                  inputFormatters: [
+                    MessageLengthFormatter(controller: _controller),
+                  ],
                   textCapitalization: TextCapitalization.sentences,
                   keyboardType: TextInputType.multiline,
                   style: TextStyle(color: cs.onSurface, fontSize: 16),
