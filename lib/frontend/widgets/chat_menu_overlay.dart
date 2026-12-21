@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../core/utils/haptics.dart';
 import 'animated_overlay_popup.dart';
+import 'close_on_back.dart';
 
 class ChatMenuItem {
   final IconData icon;
@@ -37,20 +38,25 @@ void showChatMenu({
   bool compact = false,
 }) {
   final overlay = Overlay.of(context, rootOverlay: true);
+  final layerKey = GlobalKey<_ChatMenuLayerState>();
+  final backEntry = CloseOnBack(() => layerKey.currentState?.closeOverlay());
   late OverlayEntry entry;
   entry = OverlayEntry(
     builder: (ctx) => _ChatMenuLayer(
+      key: layerKey,
       anchorRect: anchorRect,
       items: items,
       header: header,
       footer: footer,
       compact: compact,
       onDismiss: () {
+        backEntry.detach();
         if (entry.mounted) entry.remove();
       },
     ),
   );
   overlay.insert(entry);
+  backEntry.attach(context);
   Haptics.medium();
 }
 
@@ -77,6 +83,7 @@ class _ChatMenuLayer extends StatefulWidget {
   final VoidCallback onDismiss;
 
   const _ChatMenuLayer({
+    super.key,
     required this.anchorRect,
     required this.items,
     required this.onDismiss,

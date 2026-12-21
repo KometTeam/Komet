@@ -608,6 +608,23 @@ class StoriesModule {
     return null;
   }
 
+  Future<StoryViewersPage> loadViewers(
+    int storyId, {
+    StoryViewersFilter filter = StoryViewersFilter.all,
+    int marker = 0,
+  }) async {
+    if (_api.state != SessionState.online) {
+      throw const PacketError('Нет соединения с сервером');
+    }
+    final packet = await _api.sendRequest(Opcode.storiesGetDetailedStats, {
+      'storyId': storyId,
+      'marker': marker,
+      'filter': filter.index,
+    });
+    throwIfPacketError(packet);
+    return StoryViewersPage.fromMap(packet.payload);
+  }
+
   Future<bool> setAuthorHidden(int ownerId, bool hidden) async {
     try {
       final packet = await _api.sendRequest(Opcode.contactUpdate, {

@@ -20,7 +20,8 @@ import '../../../core/media/video_preloader.dart';
 import '../../../core/utils/media_saver.dart';
 import '../../../core/media/video_request_headers.dart';
 import '../../../core/utils/media_cache.dart';
-import '../../../main.dart' show api, appRouteObserver, storiesModule;
+import '../../../main.dart'
+    show api, appRouteObserver, messagesModule, storiesModule;
 import '../../../models/story.dart';
 import '../../widgets/custom_notification.dart';
 import '../../widgets/komet_avatar.dart';
@@ -31,6 +32,7 @@ import '../chats/profile_action_sheets.dart';
 import '../../widgets/message_length_formatter.dart';
 import '../../widgets/small_spinner.dart';
 import 'story_owner_info.dart';
+import 'story_viewers_popover.dart';
 import '../../../core/config/app_frost.dart';
 import '../../../core/config/app_fonts.dart';
 import '../../../l10n/app_localizations.dart';
@@ -622,6 +624,44 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     didPopNext();
   }
 
+  Future<void> _openViewers(
+    Story story, {
+    required Rect anchor,
+    required StoryViewersFilter filter,
+    required int expectedCount,
+    required String emptyText,
+  }) async {
+    Haptics.tap();
+    _pauseUntilUncovered();
+    final userId = await showStoryViewers(
+      context,
+      anchor: anchor,
+      expectedCount: expectedCount,
+      emptyText: emptyText,
+      load: (marker) => _loadViewers(story.id, filter, marker),
+    );
+    if (!mounted) return;
+    if (userId != null) {
+      final opened = await openContactById(context, userId);
+      if (!mounted || (opened && _route?.isCurrent == false)) return;
+    }
+    didPopNext();
+  }
+
+  Future<StoryViewersPage> _loadViewers(
+    int storyId,
+    StoryViewersFilter filter,
+    int marker,
+  ) async {
+    final page = await storiesModule.loadViewers(
+      storyId,
+      filter: filter,
+      marker: marker,
+    );
+    await messagesModule.ensureContactNames(page.viewers.map((v) => v.userId));
+    return page;
+  }
+
   // #***! меню своей истории, пока открыто — история на паузе
   Future<void> _openStoryMenu() async {
     final story = _currentStory;
@@ -893,15 +933,37 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     if (_isOwnStory(story)) {
       final views = story.viewsCount;
       if (views == null) return const SizedBox.shrink();
+      final l10n = AppLocalizations.of(context)!;
       return Row(
         children: [
-          const SizedBox(width: 16),
-          const Icon(Symbols.visibility, color: Colors.white70, size: 20),
           const SizedBox(width: 6),
-          Text(
-            '$views',
-            style: const TextStyle(color: Colors.white70, fontSize: 14),
+          _StoryCounter(
+            key: const ValueKey('story-views'),
+            icon: Symbols.visibility,
+            count: views,
+            tooltip: l10n.storyViewersTooltip,
+            onTap: (anchor) => _openViewers(
+              story,
+              anchor: anchor,
+              filter: StoryViewersFilter.all,
+              expectedCount: views,
+              emptyText: l10n.storyViewersEmpty,
+            ),
           ),
+          if (story.allowsReactions)
+            _StoryCounter(
+              key: const ValueKey('story-reactions'),
+              icon: Symbols.favorite,
+              count: story.reactionsCount ?? 0,
+              tooltip: l10n.storyReactionsTooltip,
+              onTap: (anchor) => _openViewers(
+                story,
+                anchor: anchor,
+                filter: StoryViewersFilter.reacted,
+                expectedCount: story.reactionsCount ?? 0,
+                emptyText: l10n.storyReactionsEmpty,
+              ),
+            ),
         ],
       );
     }
@@ -1711,6 +1773,55 @@ class _StoryFrame extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _StoryCounter extends StatelessWidget {
+  final IconData icon;
+  final int count;
+  final String tooltip;
+  final ValueChanged<Rect> onTap;
+
+  const _StoryCounter({
+    super.key,
+    required this.icon,
+    required this.count,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  void _handleTap(BuildContext context) {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    onTap(box.localToGlobal(Offset.zero) & box.size);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => _handleTap(context),
+          borderRadius: BorderRadius.circular(22),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: Colors.white70, size: 20),
+                const SizedBox(width: 6),
+                Text(
+                  '$count',
+                  style: const TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -430,7 +430,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen>
     for (final photo in photos)
       _ViewerMedia(
         id: 'avatar:${photo.id ?? photo.url}',
-        attachment: PhotoAttachment(baseUrl: photo.url),
+        attachment: PhotoAttachment(baseUrl: photo.fullUrl),
         messageId: '',
         senderId: widget.avatars!.gallery.contactId,
         time: 0,

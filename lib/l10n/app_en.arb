@@ -2940,6 +2940,11 @@
   "storyMenuShow": "Show author's stories",
   "storyShownNotice": "The author's stories are visible again",
   "storyShowFailed": "Couldn't show the stories",
+  "storyViewersTooltip": "Who viewed the story",
+  "storyViewersEmpty": "No views yet",
+  "storyViewersFailed": "Couldn't load the list",
+  "storyReactionsTooltip": "Who reacted to the story",
+  "storyReactionsEmpty": "No reactions yet",
   "mentionSelfLabel": "you",
   "@mentionSelfLabel": {
     "description": "Shown next to your own name in the mention suggestions"

@@ -9,6 +9,7 @@ class AvatarGallery {
   final int contactId;
   final String name;
   final String currentUrl;
+  final String? currentRawUrl;
   final int? mainPhotoId;
   final String? initialUrl;
   final int? initialPhotoId;
@@ -18,6 +19,7 @@ class AvatarGallery {
     required this.contactId,
     required this.name,
     required this.currentUrl,
+    this.currentRawUrl,
     this.mainPhotoId,
     this.initialUrl,
     this.initialPhotoId,
@@ -103,6 +105,7 @@ class AvatarFeed {
       urls: _urls,
       ids: _ids,
       baseUrl: gallery.currentUrl,
+      baseRawUrl: gallery.currentRawUrl,
       mainPhotoId: gallery.mainPhotoId,
     );
     final extra = _photos.length - _urls.length;

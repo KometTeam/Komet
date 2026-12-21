@@ -7844,6 +7844,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get storyShowFailed => 'Не удалось вернуть истории';
 
   @override
+  String get storyViewersTooltip => 'Кто посмотрел историю';
+
+  @override
+  String get storyViewersEmpty => 'Пока никто не посмотрел';
+
+  @override
+  String get storyViewersFailed => 'Не удалось загрузить список';
+
+  @override
+  String get storyReactionsTooltip => 'Кто поставил реакцию';
+
+  @override
+  String get storyReactionsEmpty => 'Пока никто не поставил реакцию';
+
+  @override
   String get mentionSelfLabel => 'это вы';
 
   @override

@@ -165,7 +165,6 @@ void showMessageActions({
       MessageActionsInteraction.dragAndRelease,
 }) {
   final overlay = Overlay.of(context, rootOverlay: true);
-  final route = ModalRoute.of(context);
   final layerKey = GlobalKey<_MessageActionsLayerState>();
   final backEntry = CloseOnBack(() => layerKey.currentState?._close());
   late OverlayEntry entry;
@@ -214,15 +213,14 @@ void showMessageActions({
       quickReactions: quickReactions,
       loadReactionEmojis: loadReactionEmojis,
       onDismiss: () {
-        route?.unregisterPopEntry(backEntry);
-        backEntry.canPopNotifier.dispose();
+        backEntry.detach();
         if (entry.mounted) entry.remove();
         onDispose();
       },
     ),
   );
   overlay.insert(entry);
-  route?.registerPopEntry(backEntry);
+  backEntry.attach(context);
 }
 
 class _MessageActionsLayer extends StatefulWidget {

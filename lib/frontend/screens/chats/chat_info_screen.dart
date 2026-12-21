@@ -441,6 +441,13 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
         '';
   }
 
+  String? get _peerRawImageUrl {
+    final peer = _dialogPeerId;
+    if (peer == null) return null;
+    return (_contactData ?? ContactInfoFetch.peek(peer))?.rawAvatarUrl ??
+        _localContact?.baseRawUrl;
+  }
+
   Future<void> _loadBlockedState(int peerId) async {
     final blocked = await ContactsModule.isBlocked(api, peerId);
     if (!mounted || blocked == _blocked) return;
@@ -890,6 +897,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
         contactId: _otherId ?? widget.dialogPeerId ?? 0,
         name: _chatName,
         currentUrl: _chatImageUrl,
+        currentRawUrl: _peerRawImageUrl,
         initialUrl: shown,
       ),
       origin: () => photoHeroRect(_avatarKey),

@@ -7777,6 +7777,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storyShowFailed => 'Couldn\'t show the stories';
 
   @override
+  String get storyViewersTooltip => 'Who viewed the story';
+
+  @override
+  String get storyViewersEmpty => 'No views yet';
+
+  @override
+  String get storyViewersFailed => 'Couldn\'t load the list';
+
+  @override
+  String get storyReactionsTooltip => 'Who reacted to the story';
+
+  @override
+  String get storyReactionsEmpty => 'No reactions yet';
+
+  @override
   String get mentionSelfLabel => 'you';
 
   @override

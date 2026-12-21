@@ -9,6 +9,7 @@ import '../../core/storage/token_storage.dart';
 import '../../core/utils/haptics.dart';
 import '../../l10n/app_localizations.dart';
 import 'animated_overlay_popup.dart';
+import 'close_on_back.dart';
 import 'komet_avatar.dart';
 import '../../core/config/app_frost.dart';
 
@@ -67,18 +68,23 @@ void showAccountSwitcher({
   required AccountSwitcherCallback onSelected,
 }) {
   final overlay = Overlay.of(context, rootOverlay: true);
+  final layerKey = GlobalKey<_AccountSwitcherLayerState>();
+  final backEntry = CloseOnBack(() => layerKey.currentState?.closeOverlay());
   late OverlayEntry entry;
   entry = OverlayEntry(
     builder: (ctx) => _AccountSwitcherLayer(
+      key: layerKey,
       tapPoint: tapPoint,
       controller: controller,
       onSelected: onSelected,
       onDismiss: () {
+        backEntry.detach();
         if (entry.mounted) entry.remove();
       },
     ),
   );
   overlay.insert(entry);
+  backEntry.attach(context);
 }
 
 class _AccountSwitcherLayer extends StatefulWidget {
@@ -88,6 +94,7 @@ class _AccountSwitcherLayer extends StatefulWidget {
   final VoidCallback onDismiss;
 
   const _AccountSwitcherLayer({
+    super.key,
     required this.tapPoint,
     required this.controller,
     required this.onSelected,

@@ -67,6 +67,46 @@ void main() {
     expect(indexOfMainAvatar(photos, 7), 0);
   });
 
+  test('only the main photo gets the uncropped link', () {
+    const raw = 'https://example.test/raw';
+    final byId = buildAvatarPhotos(
+      urls: historyUrls,
+      ids: historyIds,
+      baseUrl: 'https://example.test/main-link',
+      baseRawUrl: raw,
+      mainPhotoId: 11,
+    );
+    expect(byId.map((p) => p.fullUrl), [historyUrls.first, raw]);
+
+    final byUrl = buildAvatarPhotos(
+      urls: historyUrls,
+      ids: const [],
+      baseUrl: historyUrls.first,
+      baseRawUrl: raw,
+    );
+    expect(byUrl.map((p) => p.fullUrl), [raw, historyUrls.last]);
+
+    final added = buildAvatarPhotos(
+      urls: historyUrls,
+      ids: historyIds,
+      baseUrl: 'https://example.test/fresh',
+      baseRawUrl: raw,
+    );
+    expect(added.first.url, 'https://example.test/fresh');
+    expect(added.first.fullUrl, raw);
+  });
+
+  test('an empty uncropped link falls back to the regular one', () {
+    final photos = buildAvatarPhotos(
+      urls: const [],
+      ids: const [],
+      baseUrl: 'https://example.test/only',
+      baseRawUrl: '',
+    );
+
+    expect(photos.single.fullUrl, 'https://example.test/only');
+  });
+
   test('no avatar at all gives an empty carousel', () {
     expect(
       buildAvatarPhotos(urls: const [], ids: const [], baseUrl: ''),

@@ -311,6 +311,7 @@ class _SettingsTabState extends State<SettingsTab>
       urls: _avatarUrls,
       ids: _avatarIds,
       baseUrl: _profile?.baseUrl,
+      baseRawUrl: _profile?.baseRawUrl,
       mainPhotoId: _profile?.photoId,
     );
     _avatarIndex = indexOfMainAvatar(_avatarPhotos, _profile?.photoId);
@@ -363,6 +364,7 @@ class _SettingsTabState extends State<SettingsTab>
         contactId: profile.id,
         name: _fullName,
         currentUrl: profile.baseUrl ?? '',
+        currentRawUrl: profile.baseRawUrl,
         mainPhotoId: profile.photoId,
         initialUrl: current.url,
         initialPhotoId: current.id,
@@ -385,7 +387,7 @@ class _SettingsTabState extends State<SettingsTab>
     showAvatarMenu(
       context: context,
       anchorRect: rect,
-      onSave: () => saveAvatarPhoto(context, current.url),
+      onSave: () => saveAvatarPhoto(context, current.fullUrl),
       onDelete: id == null ? null : () => _deleteAvatar(id),
     );
   }
@@ -1343,8 +1345,6 @@ class _SettingsTabState extends State<SettingsTab>
       colorId: _profile?.id,
       fontSize: 32,
     );
-    final isMain = photos[index].id == _profile?.photoId;
-    final rawUrl = _profile?.baseRawUrl;
     final arrowOpacity = ((pt - 0.35) / 0.35).clamp(0.0, 1.0);
     return Stack(
       fit: StackFit.expand,
@@ -1389,9 +1389,7 @@ class _SettingsTabState extends State<SettingsTab>
                   ),
                   if (_headerEverExpanded)
                     CachedNetworkImage(
-                      imageUrl: isMain && rawUrl != null && rawUrl.isNotEmpty
-                          ? rawUrl
-                          : base,
+                      imageUrl: photos[index].fullUrl,
                       fit: BoxFit.cover,
                       // #***! шире экрана декодировать незачем
                       memCacheWidth: _fullAvatarCacheWidth,

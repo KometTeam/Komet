@@ -55,7 +55,6 @@ class StickerPeekScopeState extends State<StickerPeekScope>
   OverlayEntry? _entry;
   Object? _currentId;
   CloseOnBack? _backEntry;
-  ModalRoute<Object?>? _backRoute;
   bool _disposed = false;
 
   @override
@@ -128,21 +127,13 @@ class StickerPeekScopeState extends State<StickerPeekScope>
 
   void _openMenu() {
     _menuOpen.value = true;
-    final route = ModalRoute.of(context);
-    if (route == null || _backEntry != null) return;
-    final backEntry = CloseOnBack(_close);
-    route.registerPopEntry(backEntry);
-    _backEntry = backEntry;
-    _backRoute = route;
+    if (_backEntry != null) return;
+    _backEntry = CloseOnBack(_close)..attach(context);
   }
 
   void _releaseBack() {
-    final backEntry = _backEntry;
-    if (backEntry == null) return;
-    _backRoute?.unregisterPopEntry(backEntry);
-    backEntry.canPopNotifier.dispose();
+    _backEntry?.detach();
     _backEntry = null;
-    _backRoute = null;
   }
 
   void _close() {

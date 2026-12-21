@@ -13814,6 +13814,36 @@ abstract class AppLocalizations {
   /// **'Couldn\'t show the stories'**
   String get storyShowFailed;
 
+  /// No description provided for @storyViewersTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Who viewed the story'**
+  String get storyViewersTooltip;
+
+  /// No description provided for @storyViewersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No views yet'**
+  String get storyViewersEmpty;
+
+  /// No description provided for @storyViewersFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the list'**
+  String get storyViewersFailed;
+
+  /// No description provided for @storyReactionsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Who reacted to the story'**
+  String get storyReactionsTooltip;
+
+  /// No description provided for @storyReactionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reactions yet'**
+  String get storyReactionsEmpty;
+
   /// Shown next to your own name in the mention suggestions
   ///
   /// In en, this message translates to:
