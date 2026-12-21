@@ -32,6 +32,8 @@ import '../../core/share/native_share_account_channel.dart';
 import '../../core/utils/device_locale.dart';
 import '../../core/utils/logger.dart';
 import '../../models/login_info.dart';
+import '../../models/spoof_profile.dart';
+import '../../core/webpush/max_web_socket.dart' show MaxWebDevice;
 import 'banners.dart';
 import 'chats.dart';
 import 'complaints.dart';
@@ -508,6 +510,50 @@ class AccountModule {
     return login(token: token, accountPhone: accountPhone);
   }
 
+  // #***! вход QR-аккаунта через web-транспорт (web.max.ru WebSocket).
+  // Токен выдаёт веб-сессия, и принимает его только она — поэтому вся сессия
+  // такого аккаунта идёт через web-сокет, а не через ядро.
+  Future<LoginResult> loginWithWebToken(
+    String token,
+    MaxWebDevice identity,
+  ) async {
+    if (token.isEmpty) {
+      throw StateError('loginWithWebToken: пустой токен');
+    }
+    await TokenStorage.clearActiveAccount();
+    try {
+      await _api.disconnect();
+    } catch (_) {}
+
+    ChatCryptoService.instance.clearKeys();
+    MessageDecryptionCache.instance.clear();
+    EncryptedPhotoCache.instance.clear();
+    ContactCache.clear();
+    TranscriptionCache.clear();
+    ComplaintsModule.clear();
+    ContactsModule.clearBlockedCache();
+    banners.clear();
+    chats.resetForAccountSwitch();
+
+    // #***! спуф не нужен веб-сессии, но застарелый pending мог остаться
+    await SpoofingService.saveProfile(
+      SpoofingService.pendingScope,
+      const SpoofProfile(enabled: false),
+    );
+
+    _api.beginWebLogin(identity);
+    await _api.connect(authenticated: true);
+    if (_api.state != SessionState.online) {
+      throw StateError('loginWithWebToken: нет web-соединения');
+    }
+
+    logger.i('Вход по QR: web-сессия поднята, выполняю login');
+    final result = await login(token: token);
+    await _api.commitWebIdentity(result.profile.id);
+    logger.i('QR-аккаунт ${result.profile.id} закреплён как web');
+    return result;
+  }
+
   // #***! переключение аккаунта, реконнект с другим спуфом
   Future<ProfileData> switchAccount(int accountId) async {
     final profile = await AppDatabase.loadProfile(accountId);
@@ -574,6 +620,7 @@ class AccountModule {
     await AppDatabase.deleteAccount(accountId);
     await TokenStorage.deleteAccount(accountId);
     await SpoofingService.clearAccountSpoof(accountId);
+    await _api.clearWebIdentity(accountId);
     await ProfileDeletionStore.clear(accountId);
     await SearchHistoryStore.instance.clear(accountId);
     await ChatTonesStore.instance.eraseAccount(accountId);

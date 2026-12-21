@@ -28,6 +28,20 @@
   "serverSettingsSaved": "Server settings applied",
   "serverReconnectFailed": "Could not connect to the server",
   "loginSignInWithQr": "Sign in with QR code",
+  "qrLoginTitle": "Sign in with QR code",
+  "qrLoginInstructions": "Open MAX on a phone or computer where you're already signed in, go to Devices, choose to connect a device and scan this code.",
+  "qrLoginLoading": "Getting a code…",
+  "qrLoginExpiresIn": "The code will refresh in {time}",
+  "@qrLoginExpiresIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "qrLoginRefresh": "New code",
+  "qrLoginSigningIn": "Signing in…",
+  "qrLoginFailed": "Couldn't get a QR code",
   "loginSignInWithToken": "Sign in with token",
   "tokenLoginTitle": "Token login",
   "tokenLoginTokenLabel": "Token",

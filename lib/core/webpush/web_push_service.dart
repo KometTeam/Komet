@@ -274,6 +274,40 @@ class WebPushService {
     }
   }
 
+  // #***! СПАЙК web-клиента: входим токеном по веб-сокету и смотрим, вернёт ли
+  // сервер рабочую сессию (профиль + чаты). Это главный тест маршрута.
+  Future<Map<Object?, Object?>> probeWebLogin(String token) async {
+    final socket = MaxWebSocketSession(device: await device());
+    try {
+      await socket.connect();
+      final resp = _asMap(
+        await socket.request(Opcode.login, <String, Object?>{
+          'token': token,
+          'interactive': true,
+          'chatsSync': -1,
+          'presenceSync': -1,
+          'contactsSync': 0,
+          'draftsSync': 0,
+          'chatsCount': 40,
+        }),
+        'web login probe',
+      );
+      final profile = resp['profile'];
+      final chats = resp['chats'];
+      final contacts = resp['contacts'];
+      logger.i(
+        'WEB-login probe OK: ключи=${resp.keys.toList()} '
+        'профиль=${profile is Map ? (profile['names'] ?? profile['firstName'] ?? profile.keys.toList()) : profile} '
+        'чатов=${chats is List ? chats.length : chats.runtimeType} '
+        'контактов=${contacts is List ? contacts.length : contacts.runtimeType} '
+        'error=${resp['error']}',
+      );
+      return resp;
+    } finally {
+      await socket.close();
+    }
+  }
+
   // #***! отвязка, гасим сессию и чистим локальное
   Future<void> signOut() async {
     await cancelAuth();

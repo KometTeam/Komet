@@ -95,6 +95,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String get loginSignInWithQr => 'По QR code';
 
   @override
+  String get qrLoginTitle => 'Вход по QR-коду';
+
+  @override
+  String get qrLoginInstructions =>
+      'Откройте MAX на телефоне или компьютере, где вы уже вошли, перейдите в «Устройства», выберите подключение устройства и отсканируйте этот код.';
+
+  @override
+  String get qrLoginLoading => 'Получаем код…';
+
+  @override
+  String qrLoginExpiresIn(String time) {
+    return 'Код обновится через $time';
+  }
+
+  @override
+  String get qrLoginRefresh => 'Новый код';
+
+  @override
+  String get qrLoginSigningIn => 'Входим…';
+
+  @override
+  String get qrLoginFailed => 'Не удалось получить QR-код';
+
+  @override
   String get loginSignInWithToken => 'По токену';
 
   @override

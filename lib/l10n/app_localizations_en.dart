@@ -94,6 +94,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get loginSignInWithQr => 'Sign in with QR code';
 
   @override
+  String get qrLoginTitle => 'Sign in with QR code';
+
+  @override
+  String get qrLoginInstructions =>
+      'Open MAX on a phone or computer where you\'re already signed in, go to Devices, choose to connect a device and scan this code.';
+
+  @override
+  String get qrLoginLoading => 'Getting a code…';
+
+  @override
+  String qrLoginExpiresIn(String time) {
+    return 'The code will refresh in $time';
+  }
+
+  @override
+  String get qrLoginRefresh => 'New code';
+
+  @override
+  String get qrLoginSigningIn => 'Signing in…';
+
+  @override
+  String get qrLoginFailed => 'Couldn\'t get a QR code';
+
+  @override
   String get loginSignInWithToken => 'Sign in with token';
 
   @override

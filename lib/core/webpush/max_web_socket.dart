@@ -38,6 +38,29 @@ class MaxWebDevice {
     required this.userAgent,
   });
 
+  // #***! сохраняем/восстанавливаем идентичность web-аккаунта между запусками
+  Map<String, Object?> toJson() => <String, Object?>{
+    'deviceId': deviceId,
+    'appVersion': appVersion,
+    'osVersion': osVersion,
+    'deviceName': deviceName,
+    'screen': screen,
+    'timezone': timezone,
+    'locale': locale,
+    'userAgent': userAgent,
+  };
+
+  factory MaxWebDevice.fromJson(Map<Object?, Object?> json) => MaxWebDevice(
+    deviceId: json['deviceId'] as String? ?? '',
+    appVersion: json['appVersion'] as String? ?? '26.8.8',
+    osVersion: json['osVersion'] as String? ?? 'iOS',
+    deviceName: json['deviceName'] as String? ?? 'Safari',
+    screen: json['screen'] as String? ?? '',
+    timezone: json['timezone'] as String? ?? 'Europe/Moscow',
+    locale: json['locale'] as String? ?? 'ru',
+    userAgent: json['userAgent'] as String? ?? '',
+  );
+
   // #***! тот же юзерагент что и в веб версии
   Map<String, Object?> toHandshakeUserAgent() => <String, Object?>{
     'deviceType': 'WEB',

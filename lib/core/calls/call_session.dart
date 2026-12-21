@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart'
         mapEquals,
         visibleForTesting;
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'video_frame_source_stub.dart'; // LOCAL BUILD STUB - do not commit
 
 import '../config/app_camera.dart';
 import '../config/app_microphone.dart';

@@ -9,6 +9,7 @@ import 'package:komet/l10n/terms_of_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'code_confirmation_screen.dart';
 import 'token_login_screen.dart';
+import 'qr_login_screen.dart';
 import 'select_country_screen.dart';
 import 'call_out_confirmation_screen.dart';
 import 'phone_input_formatter.dart';
@@ -704,6 +705,17 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  void _openQrLogin() {
+    if (!_isTOSRead) {
+      _showTOS(context);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const QrLoginScreen()),
+    );
+  }
+
   void _showOtherLoginMethods(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
@@ -734,6 +746,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     onTap: () {
                       Navigator.pop(context);
+                      _openQrLogin();
                     },
                   ),
                 if (BuildProfile.tokenLogin)
