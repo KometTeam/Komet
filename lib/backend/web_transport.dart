@@ -22,6 +22,7 @@ class WebTransport {
   static const String origin = 'https://web.max.ru';
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration handshakeTimeout = Duration(seconds: 20);
+  static const Duration requestTimeout = Duration(seconds: 30);
 
   static const int _opcodePing = 1;
   static const int _opcodeSessionInit = 6;
@@ -74,7 +75,7 @@ class WebTransport {
     final frame = await _request(_opcodeSessionInit, <String, Object?>{
       'userAgent': userAgent,
       'deviceId': device.deviceId,
-    }).timeout(handshakeTimeout);
+    }, timeout: handshakeTimeout);
 
     final payload = _normalizeMap(frame.payload);
     final seed = payload['callsSeed'] ?? payload['calls_seed'];
@@ -139,7 +140,7 @@ class WebTransport {
     throw const MaxWebException('web-сессия: исчерпан диапазон seq');
   }
 
-  Future<MaxWebFrame> _request(int opcode, Object? payload) {
+  Future<MaxWebFrame> _request(int opcode, Object? payload, {Duration? timeout}) {
     final socket = _socket;
     if (socket == null || _closed) {
       return Future<MaxWebFrame>.error(
@@ -162,7 +163,13 @@ class WebTransport {
       _pending.remove(seq);
       return Future<MaxWebFrame>.error(MaxWebException('web-отправка: $e'));
     }
-    return completer.future;
+    return completer.future.timeout(
+      timeout ?? requestTimeout,
+      onTimeout: () {
+        _pending.remove(seq);
+        throw MaxWebException('опкод $opcode: сервер не ответил');
+      },
+    );
   }
 
   void _onFrame(dynamic raw) {
