@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../core/config/app_language.dart';
 import '../core/config/proxy_config.dart';
 import '../core/protocol/packet.dart';
 import '../core/utils/logger.dart';
@@ -65,8 +66,13 @@ class WebTransport {
       cancelOnError: true,
     );
 
+    final userAgent = device.toHandshakeUserAgent();
+    final serverLanguage = AppLanguage.serverLanguageCode;
+    if (serverLanguage != null && serverLanguage.isNotEmpty) {
+      userAgent['locale'] = serverLanguage;
+    }
     final frame = await _request(_opcodeSessionInit, <String, Object?>{
-      'userAgent': device.toHandshakeUserAgent(),
+      'userAgent': userAgent,
       'deviceId': device.deviceId,
     }).timeout(handshakeTimeout);
 

@@ -326,7 +326,7 @@ class Api {
   Future<void> cancelWebLogin() async {
     _pendingWeb = false;
     _pendingWebIdentity = null;
-    if (_web != null) await disconnect();
+    if (_web != null) await reconnectPreLogin();
   }
 
   Future<void> clearWebIdentity(int accountId) async {

@@ -283,6 +283,7 @@ class AccountModule {
       await TokenStorage.saveToken(loginToken, accountId);
       await TokenStorage.setActiveAccount(accountId);
       await SpoofingService.commitPendingSpoof(accountId);
+      await _api.clearWebIdentity(accountId);
     }
 
     return result;
