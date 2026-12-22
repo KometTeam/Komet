@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../config/proxy_config.dart';
 import '../utils/logger.dart';
 import 'max_web_protocol.dart';
 
@@ -14,6 +15,32 @@ class MaxWebException implements Exception {
 
   @override
   String toString() => code == null ? message : '$code: $message';
+}
+
+Future<WebSocket> openMaxWebSocket({
+  required String endpoint,
+  required Map<String, Object> headers,
+}) async {
+  final proxy = await ProxyConfig.load();
+  if (!proxy.isEnabled) {
+    return WebSocket.connect(endpoint, headers: headers);
+  }
+  if (proxy.type == ProxyType.httpConnect) {
+    final client = HttpClient()
+      ..findProxy = (_) => 'PROXY ${proxy.host}:${proxy.port}';
+    if (proxy.hasCredentials) {
+      client.addProxyCredentials(
+        proxy.host,
+        proxy.port,
+        '',
+        HttpClientBasicCredentials(proxy.username!, proxy.password!),
+      );
+    }
+    return WebSocket.connect(endpoint, headers: headers, customClient: client);
+  }
+  throw const MaxWebException(
+    'web-вход через SOCKS5-прокси пока не поддержан',
+  );
 }
 
 // #***! данные браузера которым представляемся
@@ -100,8 +127,8 @@ class MaxWebSocketSession {
 
   // #***! подключение и хэндшейк
   Future<Object?> connect() async {
-    final pending = WebSocket.connect(
-      endpoint,
+    final pending = openMaxWebSocket(
+      endpoint: endpoint,
       headers: <String, Object>{
         'Origin': origin,
         'User-Agent': device.userAgent,

@@ -3,11 +3,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../core/config/app_language.dart';
-import '../core/config/proxy_config.dart';
 import '../core/protocol/packet.dart';
 import '../core/utils/logger.dart';
 import '../core/webpush/max_web_protocol.dart';
-import '../core/webpush/max_web_socket.dart' show MaxWebDevice, MaxWebException;
+import '../core/webpush/max_web_socket.dart'
+    show MaxWebDevice, MaxWebException, openMaxWebSocket;
 
 class WebHandshakeInfo {
   final String? deviceName;
@@ -86,32 +86,13 @@ class WebTransport {
     );
   }
 
-  Future<WebSocket> _openSocket() async {
-    final headers = <String, Object>{
+  Future<WebSocket> _openSocket() => openMaxWebSocket(
+    endpoint: endpoint,
+    headers: <String, Object>{
       'Origin': origin,
       'User-Agent': device.userAgent,
-    };
-    final proxy = await ProxyConfig.load();
-    if (!proxy.isEnabled) {
-      return WebSocket.connect(endpoint, headers: headers);
-    }
-    if (proxy.type == ProxyType.httpConnect) {
-      final client = HttpClient()
-        ..findProxy = (_) => 'PROXY ${proxy.host}:${proxy.port}';
-      if (proxy.hasCredentials) {
-        client.addProxyCredentials(
-          proxy.host,
-          proxy.port,
-          '',
-          HttpClientBasicCredentials(proxy.username!, proxy.password!),
-        );
-      }
-      return WebSocket.connect(endpoint, headers: headers, customClient: client);
-    }
-    throw const MaxWebException(
-      'web-вход через SOCKS5-прокси пока не поддержан',
-    );
-  }
+    },
+  );
 
   Future<Packet> request(int opcode, Map<dynamic, dynamic> payload) async {
     final frame = await _request(opcode, payload);

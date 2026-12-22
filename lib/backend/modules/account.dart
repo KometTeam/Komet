@@ -533,6 +533,9 @@ class AccountModule {
     banners.clear();
     chats.resetForAccountSwitch();
 
+    final previousPendingSpoof = await SpoofingService.loadProfile(
+      SpoofingService.pendingScope,
+    );
     await SpoofingService.saveProfile(
       SpoofingService.pendingScope,
       const SpoofProfile(enabled: false),
@@ -550,6 +553,10 @@ class AccountModule {
       logger.i('QR-аккаунт ${result.profile.id} закреплён как web');
       return result;
     } catch (_) {
+      await SpoofingService.restoreProfile(
+        SpoofingService.pendingScope,
+        previousPendingSpoof,
+      );
       await _api.cancelWebLogin();
       rethrow;
     }
