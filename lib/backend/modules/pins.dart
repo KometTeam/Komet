@@ -481,7 +481,7 @@ class PinsModule {
             chat.ref.chatId,
             chat.messages.lastOrNull,
           )
-          .catchError((Object error) {
+          .then<void>((_) {}, onError: (Object error) {
             logger.w('Закреп чата ${chat.ref.chatId} не сохранён: $error');
           }),
     );
