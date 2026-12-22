@@ -44,11 +44,8 @@ class Api {
 
   KolibriSession? _session;
 
-  // #***! web-транспорт: когда задан, сессия идёт через web.max.ru WebSocket
-  // (QR-аккаунт), а не через ядро kolibri. См. web_transport.dart.
   WebTransport? _web;
   StreamSubscription<(int, Map<String, dynamic>)>? _webPushSub;
-  // #***! идентичность web-аккаунта на время входа, пока не знаем accountId
   MaxWebDevice? _pendingWebIdentity;
   bool _pendingWeb = false;
   static const String _webIdentityKeyPrefix = 'web_identity_';
@@ -169,7 +166,6 @@ class Api {
 
     KolibriSession? built;
     try {
-      // #***! QR-аккаунт идёт через web-транспорт, не через ядро
       final webDevice = await _resolveWebDevice();
       if (gen != _connectGen) return;
       if (webDevice != null) {
@@ -311,13 +307,11 @@ class Api {
 
   bool get isWebSession => _web != null;
 
-  // #***! начать вход QR-аккаунта: идентичность запомнится для connect()
   void beginWebLogin(MaxWebDevice identity) {
     _pendingWeb = true;
     _pendingWebIdentity = identity;
   }
 
-  // #***! после успешного входа закрепляем идентичность за accountId
   Future<void> commitWebIdentity(int accountId) async {
     final identity = _pendingWebIdentity;
     _pendingWeb = false;
@@ -327,6 +321,12 @@ class Api {
       '$_webIdentityKeyPrefix$accountId',
       jsonEncode(identity.toJson()),
     );
+  }
+
+  Future<void> cancelWebLogin() async {
+    _pendingWeb = false;
+    _pendingWebIdentity = null;
+    if (_web != null) await disconnect();
   }
 
   Future<void> clearWebIdentity(int accountId) async {
@@ -340,10 +340,10 @@ class Api {
     return raw != null && raw.isNotEmpty;
   }
 
-  // #***! какой идентичностью подниматься: pending при входе, иначе по аккаунту
   Future<MaxWebDevice?> _resolveWebDevice() async {
     if (_pendingWeb && _pendingWebIdentity != null) return _pendingWebIdentity;
-    final id = await TokenStorage.getActiveAccountId();
+    final id = int.tryParse(spoofScope ?? '') ??
+        await TokenStorage.getActiveAccountId();
     if (id == null) return null;
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('$_webIdentityKeyPrefix$id');
@@ -356,7 +356,6 @@ class Api {
     }
   }
 
-  // #***! подъём сессии через web-сокет (QR-аккаунт)
   Future<void> _connectWeb(int gen, MaxWebDevice device) async {
     final web = WebTransport(device: device);
     _web = web;
@@ -388,6 +387,7 @@ class Api {
     _sessionState = SessionState.online;
     _sessionEpoch++;
     _cancelConnectWatchdog();
+    _startWebLiveness();
     logger.i('web-сессия онлайн, session-init ок');
 
     final autoLogin = _onReconnectCallback != null && !_suppressReconnectLogin;
@@ -505,7 +505,6 @@ class Api {
       await _loginGate.wait(ServerConfig.requestTimeout, Opcode.name(opcode));
     }
 
-    // #***! web-транспорт (QR-аккаунт): тот же опкодный req/resp, свой сокет
     final web = _web;
     if (web != null) {
       if (opcode == Opcode.login) _loginGate.noteLoginSent();
@@ -562,7 +561,6 @@ class Api {
     );
   }
 
-  // #***! общий хвост sendRequest: login-gate + разбор ошибок, для обоих транспортов
   Packet _finishResponse(
     int opcode,
     Packet packet, {
@@ -1122,6 +1120,15 @@ class Api {
     _livenessTimer = Timer.periodic(_livenessInterval, (_) => _tickLiveness());
   }
 
+  void _startWebLiveness() {
+    _livenessTimer?.cancel();
+    _lastInteractive = !KometSettings.ghostMode.value;
+    _livenessTimer = Timer.periodic(ServerConfig.pingInterval, (_) {
+      if (_web == null || _sessionState != SessionState.online) return;
+      unawaited(_probeLiveness());
+    });
+  }
+
   // #***! заодно синхроним невидимку
   void _tickLiveness() {
     final session = _session;
@@ -1148,8 +1155,25 @@ class Api {
 
   // #***! ручная смена невидимки из настроек
   void sendPing({required bool interactive}) {
+    if (_sessionState != SessionState.online) return;
+    final web = _web;
+    if (web != null) {
+      _lastInteractive = interactive;
+      unawaited(
+        web.request(Opcode.ping, {'interactive': interactive}).then<void>(
+          (_) {},
+          onError: (Object _) {},
+        ),
+      );
+      if (interactive) {
+        SelfPresence.markOnline();
+      } else {
+        SelfPresence.markOfflineFromPing();
+      }
+      return;
+    }
     final session = _session;
-    if (session != null && _sessionState == SessionState.online) {
+    if (session != null) {
       try {
         session.setPingInteractive(interactive: interactive);
       } catch (_) {}

@@ -685,6 +685,14 @@ class _ChatListScreenState extends State<ChatListScreen>
       return;
     }
 
+    if (api.isWebSession) {
+      showCustomNotification(
+        context,
+        AppLocalizations.of(context)!.qrSharingUnsupported,
+      );
+      return;
+    }
+
     setState(() => _shareSending = true);
     Haptics.send();
 

@@ -274,8 +274,6 @@ class WebPushService {
     }
   }
 
-  // #***! СПАЙК web-клиента: входим токеном по веб-сокету и смотрим, вернёт ли
-  // сервер рабочую сессию (профиль + чаты). Это главный тест маршрута.
   Future<Map<Object?, Object?>> probeWebLogin(String token) async {
     final socket = MaxWebSocketSession(device: await device());
     try {

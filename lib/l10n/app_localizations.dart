@@ -14065,6 +14065,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A message can have at most {count} characters.'**
   String limitMessageLength(int count);
+
+  /// No description provided for @qrUploadsUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments aren\'t available for QR-linked accounts yet.'**
+  String get qrUploadsUnsupported;
+
+  /// No description provided for @qrSharingUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing into chats isn\'t available for QR-linked accounts yet.'**
+  String get qrSharingUnsupported;
 }
 
 class _AppLocalizationsDelegate

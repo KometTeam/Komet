@@ -680,6 +680,8 @@ DOWNLOAD = 0xF090
 CLOSE = 0xE5CD
 PAUSE = 0xE034
 PLAY_ARROW = 0xE037
+VISIBILITY = 0xE8F4
+VISIBILITY_OFF = 0xE8F5
 
 POINTS = 56
 FPS = 60
@@ -1114,6 +1116,11 @@ SLASH_SPECS = [
     dict(
         name='ic_person_on_to_off',
         plain_cp=PERSON, slashed_cp=PERSON_OFF,
+        scale=[(0, 100), (11, 92), (DUR, 100)],
+    ),
+    dict(
+        name='ic_visibility_on_to_off',
+        plain_cp=VISIBILITY, slashed_cp=VISIBILITY_OFF,
         scale=[(0, 100), (11, 92), (DUR, 100)],
     ),
 ]

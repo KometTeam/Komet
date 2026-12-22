@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../core/config/proxy_config.dart';
 import '../core/protocol/packet.dart';
 import '../core/utils/logger.dart';
 import '../core/webpush/max_web_protocol.dart';
 import '../core/webpush/max_web_socket.dart' show MaxWebDevice, MaxWebException;
 
-// #***! результат session-init хэндшейка web-сокета
 class WebHandshakeInfo {
   final String? deviceName;
   final int? callsSeed;
@@ -16,11 +16,6 @@ class WebHandshakeInfo {
   const WebHandshakeInfo({this.deviceName, this.callsSeed, required this.payload});
 }
 
-// #***! Полноценный транспорт поверх web.max.ru WebSocket: тот же опкодный
-// протокол, что и у ядра, но говорим им как браузер. В отличие от
-// MaxWebSocketSession (только запрос-ответ для вебпушей) здесь есть поток
-// входящих пушей и сигнал обрыва — этого хватает, чтобы Api гонял через него
-// всю сессию QR-аккаунта.
 class WebTransport {
   static const String endpoint = 'wss://api.oneme.ru/websocket';
   static const String origin = 'https://web.max.ru';
@@ -29,6 +24,7 @@ class WebTransport {
 
   static const int _opcodePing = 1;
   static const int _opcodeSessionInit = 6;
+  static const int _maxSeq = 0x7FFF;
 
   final MaxWebDevice device;
 
@@ -38,10 +34,8 @@ class WebTransport {
   int _seq = 0;
   bool _closed = false;
 
-  // #***! входящие пуши сервера -> в диспетчер Api, как pushesMap() у ядра
   final StreamController<(int, Map<String, dynamic>)> _pushes =
       StreamController<(int, Map<String, dynamic>)>.broadcast();
-  // #***! сработает один раз при обрыве
   final Completer<void> _closedSignal = Completer<void>();
 
   WebTransport({required this.device});
@@ -50,12 +44,8 @@ class WebTransport {
   Future<void> get onClosed => _closedSignal.future;
   bool get isClosed => _closed;
 
-  // #***! открываем сокет и делаем session-init; бросает при неудаче
   Future<WebHandshakeInfo> connect() async {
-    final pending = WebSocket.connect(
-      endpoint,
-      headers: <String, Object>{'Origin': origin, 'User-Agent': device.userAgent},
-    );
+    final pending = _openSocket();
     final WebSocket socket;
     try {
       socket = await pending.timeout(connectTimeout);
@@ -89,7 +79,33 @@ class WebTransport {
     );
   }
 
-  // #***! запрос -> Packet для Api (cmd/opcode/payload как у ядра)
+  Future<WebSocket> _openSocket() async {
+    final headers = <String, Object>{
+      'Origin': origin,
+      'User-Agent': device.userAgent,
+    };
+    final proxy = await ProxyConfig.load();
+    if (!proxy.isEnabled) {
+      return WebSocket.connect(endpoint, headers: headers);
+    }
+    if (proxy.type == ProxyType.httpConnect) {
+      final client = HttpClient()
+        ..findProxy = (_) => 'PROXY ${proxy.host}:${proxy.port}';
+      if (proxy.hasCredentials) {
+        client.addProxyCredentials(
+          proxy.host,
+          proxy.port,
+          '',
+          HttpClientBasicCredentials(proxy.username!, proxy.password!),
+        );
+      }
+      return WebSocket.connect(endpoint, headers: headers, customClient: client);
+    }
+    throw const MaxWebException(
+      'web-вход через SOCKS5-прокси пока не поддержан',
+    );
+  }
+
   Future<Packet> request(int opcode, Map<dynamic, dynamic> payload) async {
     final frame = await _request(opcode, payload);
     return Packet(
@@ -109,6 +125,14 @@ class WebTransport {
     return null;
   }
 
+  int _nextSeq() {
+    for (var i = 0; i < _maxSeq; i++) {
+      _seq = _seq >= _maxSeq ? 1 : _seq + 1;
+      if (!_pending.containsKey(_seq)) return _seq;
+    }
+    throw const MaxWebException('web-сессия: исчерпан диапазон seq');
+  }
+
   Future<MaxWebFrame> _request(int opcode, Object? payload) {
     final socket = _socket;
     if (socket == null || _closed) {
@@ -116,8 +140,7 @@ class WebTransport {
         const MaxWebException('web-сессия не подключена'),
       );
     }
-    _seq += 1;
-    final seq = _seq;
+    final seq = _nextSeq();
     final completer = Completer<MaxWebFrame>();
     _pending[seq] = completer;
     try {
@@ -146,7 +169,6 @@ class WebTransport {
       return;
     }
 
-    // #***! сервер шлёт запрос: пинг отвечаем ok, остальное — пуш в диспетчер
     if (frame.cmd == MaxWebCmd.request) {
       if (frame.opcode == _opcodePing) {
         _socket?.add(
@@ -191,8 +213,6 @@ class WebTransport {
     if (!_pushes.isClosed) await _pushes.close();
   }
 
-  // #***! msgpack отдаёт Map<Object?,Object?>; ядро даёт Map<String,dynamic> —
-  // приводим к тому же виду, иначе модули с `as Map<String,dynamic>` падают
   static Map<String, dynamic> _normalizeMap(Object? value) {
     final v = _normalize(value);
     return v is Map<String, dynamic> ? v : <String, dynamic>{};

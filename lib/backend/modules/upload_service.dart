@@ -155,6 +155,9 @@ class UploadJob {
   final int _accountEpoch;
 
   void ensureSendAllowed() {
+    if (api.isWebSession) {
+      throw const UploadFailure('qr_unsupported');
+    }
     if (_session == null ||
         !identical(api.session, _session) ||
         api.sessionEpoch != _sessionEpoch ||

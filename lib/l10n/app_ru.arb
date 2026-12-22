@@ -2451,5 +2451,7 @@
   "limitFileTooLarge": "Файл слишком большой. Максимум {size}.",
   "limitImageTooLarge": "Картинка слишком большая. Максимум {size}.",
   "limitAudioLength": "Максимальная длина записи {duration}.",
-  "limitMessageLength": "В сообщении может быть не больше {count} символов."
+  "limitMessageLength": "В сообщении может быть не больше {count} символов.",
+  "qrUploadsUnsupported": "Вложения пока недоступны для аккаунтов, подключённых по QR.",
+  "qrSharingUnsupported": "Пересылка в чаты пока недоступна для аккаунтов, подключённых по QR."
 }

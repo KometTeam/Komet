@@ -7980,4 +7980,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String limitMessageLength(int count) {
     return 'В сообщении может быть не больше $count символов.';
   }
+
+  @override
+  String get qrUploadsUnsupported =>
+      'Вложения пока недоступны для аккаунтов, подключённых по QR.';
+
+  @override
+  String get qrSharingUnsupported =>
+      'Пересылка в чаты пока недоступна для аккаунтов, подключённых по QR.';
 }

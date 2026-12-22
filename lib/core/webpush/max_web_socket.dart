@@ -38,7 +38,6 @@ class MaxWebDevice {
     required this.userAgent,
   });
 
-  // #***! сохраняем/восстанавливаем идентичность web-аккаунта между запусками
   Map<String, Object?> toJson() => <String, Object?>{
     'deviceId': deviceId,
     'appVersion': appVersion,

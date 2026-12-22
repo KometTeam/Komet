@@ -1321,6 +1321,7 @@ class ChatMediaSendController {
       'no_upload_url' => l10n.chatMediaSendNoUploadUrl,
       'upload_failed' => l10n.chatMediaSendUploadRejected,
       'send_failed' => l10n.chatMediaSendServerRejected,
+      'qr_unsupported' => l10n.qrUploadsUnsupported,
       _ => reason,
     };
     return switch (kind) {

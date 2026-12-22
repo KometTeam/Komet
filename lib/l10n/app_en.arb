@@ -3082,5 +3082,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "qrUploadsUnsupported": "Attachments aren't available for QR-linked accounts yet.",
+  "qrSharingUnsupported": "Sharing into chats isn't available for QR-linked accounts yet."
 }

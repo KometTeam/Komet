@@ -85,6 +85,10 @@ class FileUploader {
 
     Future<void> run() async {
       try {
+        if (api.isWebSession) {
+          ctrl.add(const UploadError('qr_unsupported'));
+          return;
+        }
         final initialSession = api.session;
         beforeSend?.call();
         final info = await messages.requestUploadUrl(beforeSend: beforeSend);

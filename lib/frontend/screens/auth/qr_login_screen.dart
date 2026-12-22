@@ -9,14 +9,12 @@ import '../../../core/utils/logger.dart';
 import '../../../core/webpush/max_web_socket.dart';
 import '../../../core/webpush/web_push_service.dart';
 import '../../../main.dart';
+import '../../widgets/custom_notification.dart';
+import '../../widgets/lottie_slash_icon.dart';
 import '../../widgets/qr_code_view.dart';
 import '../../widgets/small_spinner.dart';
 import 'verified_login_flow.dart';
 
-// #***! вход по QR. Сервер выдаёт QR (288) только веб-клиенту — для ANDROID
-// отвечает "qr login disabled". Поэтому QR берём веб-сокетом как web.max.ru
-// (тот же путь, что у привязки вебпушей), получаем токен и входим им в
-// обычную сессию Komet через loginWithToken.
 class QrLoginScreen extends StatefulWidget {
   const QrLoginScreen({super.key});
 
@@ -35,7 +33,6 @@ class _QrLoginScreenState extends State<QrLoginScreen>
   DateTime? _expiresAt;
   String? _error;
 
-  // #***! поколение: любой refresh/dispose гасит старое ожидание
   int _generation = 0;
   Timer? _ticker;
 
@@ -99,19 +96,16 @@ class _QrLoginScreenState extends State<QrLoginScreen>
       if (!mounted || gen != _generation) return;
       setState(() => _phase = _QrPhase.signingIn);
 
-      String? passwordError;
       while (step.needsPassword) {
         if (!mounted || gen != _generation) return;
         final challenge = step.passwordChallenge!;
         final password = await showDialog<String>(
           context: context,
           barrierDismissible: false,
-          builder: (_) =>
-              _QrPasswordDialog(hint: challenge.hint, error: passwordError),
+          builder: (_) => _QrPasswordDialog(hint: challenge.hint),
         );
         if (!mounted || gen != _generation) return;
         if (password == null) {
-          // #***! отменили ввод пароля — начинаем с новым кодом
           unawaited(_refresh());
           return;
         }
@@ -121,16 +115,16 @@ class _QrLoginScreenState extends State<QrLoginScreen>
           logger.d('QR-вход: пароль не принят: $e');
           if (!mounted || gen != _generation) return;
           if (!_isWrongPassword(e)) rethrow;
-          passwordError = AppLocalizations.of(
+          showCustomNotification(
             context,
-          )!.passwordEntryWrongPassword;
+            AppLocalizations.of(context)!.passwordEntryWrongPassword,
+          );
         }
       }
       token = step.loginToken;
     } catch (e, st) {
       if (!mounted || gen != _generation) return;
       logger.d('QR-вход: ожидание подтверждения прервано: $e\n$st');
-      // #***! код истёк — просто показываем новый
       final expires = _expiresAt;
       final expired =
           expires != null &&
@@ -144,7 +138,6 @@ class _QrLoginScreenState extends State<QrLoginScreen>
       _fail(_describe(e));
       return;
     } finally {
-      // #***! чужой (новый) сокет не трогаем
       if (gen == _generation) await _web.cancelAuth();
     }
 
@@ -156,7 +149,6 @@ class _QrLoginScreenState extends State<QrLoginScreen>
 
     _generation++;
     try {
-      // #***! вход QR-аккаунта: вся сессия идёт через web-транспорт
       final device = await _web.device();
       final result = await accountModule.loginWithWebToken(token, device);
       if (!mounted) return;
@@ -258,7 +250,6 @@ class _QrLoginScreenState extends State<QrLoginScreen>
         ? _track
         : null;
 
-    // #***! QR всегда чёрным по белому — так его читают любые сканеры
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -348,13 +339,10 @@ class _QrLoginScreenState extends State<QrLoginScreen>
   }
 }
 
-// #***! диалог пароля 2FA; контроллер живёт в своём State и освобождается
-// только после закрытия диалога (иначе в debug мелькает красный экран)
 class _QrPasswordDialog extends StatefulWidget {
   final String? hint;
-  final String? error;
 
-  const _QrPasswordDialog({this.hint, this.error});
+  const _QrPasswordDialog({this.hint});
 
   @override
   State<_QrPasswordDialog> createState() => _QrPasswordDialogState();
@@ -378,6 +366,7 @@ class _QrPasswordDialogState extends State<_QrPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
     final hint = widget.hint;
     return AlertDialog(
       title: Text(l10n.securityPasswordTitle),
@@ -399,10 +388,12 @@ class _QrPasswordDialogState extends State<_QrPasswordDialog> {
               helperText: hint == null
                   ? null
                   : l10n.passwordEntryHintPrefix(hint),
-              errorText: widget.error,
               suffixIcon: IconButton(
-                icon: Icon(
-                  _visible ? Symbols.visibility_off : Symbols.visibility,
+                icon: LottieSlashIcon(
+                  asset: 'assets/lottie/ic_visibility_on_to_off.json',
+                  slashed: _visible,
+                  color: cs.onSurfaceVariant,
+                  size: 24,
                 ),
                 onPressed: () => setState(() => _visible = !_visible),
               ),

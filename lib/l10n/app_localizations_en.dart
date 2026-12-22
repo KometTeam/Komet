@@ -7913,4 +7913,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String limitMessageLength(int count) {
     return 'A message can have at most $count characters.';
   }
+
+  @override
+  String get qrUploadsUnsupported =>
+      'Attachments aren\'t available for QR-linked accounts yet.';
+
+  @override
+  String get qrSharingUnsupported =>
+      'Sharing into chats isn\'t available for QR-linked accounts yet.';
 }

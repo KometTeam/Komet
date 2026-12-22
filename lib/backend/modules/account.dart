@@ -510,9 +510,6 @@ class AccountModule {
     return login(token: token, accountPhone: accountPhone);
   }
 
-  // #***! вход QR-аккаунта через web-транспорт (web.max.ru WebSocket).
-  // Токен выдаёт веб-сессия, и принимает его только она — поэтому вся сессия
-  // такого аккаунта идёт через web-сокет, а не через ядро.
   Future<LoginResult> loginWithWebToken(
     String token,
     MaxWebDevice identity,
@@ -535,23 +532,26 @@ class AccountModule {
     banners.clear();
     chats.resetForAccountSwitch();
 
-    // #***! спуф не нужен веб-сессии, но застарелый pending мог остаться
     await SpoofingService.saveProfile(
       SpoofingService.pendingScope,
       const SpoofProfile(enabled: false),
     );
 
     _api.beginWebLogin(identity);
-    await _api.connect(authenticated: true);
-    if (_api.state != SessionState.online) {
-      throw StateError('loginWithWebToken: нет web-соединения');
+    try {
+      await _api.connect(authenticated: true);
+      if (_api.state != SessionState.online) {
+        throw StateError('loginWithWebToken: нет web-соединения');
+      }
+      logger.i('Вход по QR: web-сессия поднята, выполняю login');
+      final result = await login(token: token);
+      await _api.commitWebIdentity(result.profile.id);
+      logger.i('QR-аккаунт ${result.profile.id} закреплён как web');
+      return result;
+    } catch (_) {
+      await _api.cancelWebLogin();
+      rethrow;
     }
-
-    logger.i('Вход по QR: web-сессия поднята, выполняю login');
-    final result = await login(token: token);
-    await _api.commitWebIdentity(result.profile.id);
-    logger.i('QR-аккаунт ${result.profile.id} закреплён как web');
-    return result;
   }
 
   // #***! переключение аккаунта, реконнект с другим спуфом
