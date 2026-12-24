@@ -75,6 +75,7 @@ import '../../../models/admin_rights.dart';
 import '../../../models/chat_pins.dart';
 import '../../../models/chat_reaction_settings.dart';
 import '../../../core/utils/logger.dart';
+import '../../../core/utils/message_splitter.dart';
 import '../../../core/utils/route_settle.dart';
 import '../../../core/config/app_cache_extent.dart';
 import '../../../core/config/app_swipe_back_desktop.dart';
@@ -126,7 +127,7 @@ import '../../../models/attachment.dart';
 import '../../../models/contact_info.dart';
 import '../../commands/commands.dart';
 import '../../widgets/confirm_dialog.dart';
-import '../../widgets/message_length_formatter.dart';
+import '../../widgets/split_send_confirm.dart';
 import '../../widgets/rich_message_controller.dart';
 import '../../../core/utils/text_format.dart';
 import '../../widgets/call_link_handler.dart';
@@ -296,6 +297,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
   bool _keyboardWasOpen = false;
   Timer? _keyboardClosedCheck;
   static const Duration _keyboardClosedConfirm = Duration(milliseconds: 250);
+  static const Duration _scheduledPartGap = Duration(seconds: 1);
   bool _coversKeyboard = false;
   final ChatScrollController _scrollController = ChatScrollController();
   bool _userDidScroll = false;
@@ -907,6 +909,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
       executeCommand: _executeCommand,
       checkPrankTrigger: _prank.checkTrigger,
       confirmSend: _confirmSend,
+      partLimit: _partLimit,
     );
     final incomingReply = _screen.replyRequest;
     if (incomingReply != null) {
@@ -2005,7 +2008,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
 
   AdminRights? _myRights;
 
-  Future<bool> _confirmSend() async {
+  Future<bool> _confirmSend({int parts = 1}) async {
+    if (needsSplitConfirm(parts)) return confirmSplitSend(context, parts);
     if (!(chat?.confirmBeforeSend ?? false)) return true;
     final l10n = AppLocalizations.of(context)!;
     return showConfirmDialog(
@@ -4979,6 +4983,17 @@ class _ChatScreenState extends State<_ChatScreenBody>
     return ok;
   }
 
+  MessagePartLimit _partLimit() {
+    if (!_encryptionEnabled || _myId == 0) {
+      return MessagePartLimit(maxLength: ServerLimits.of(_myId).maxTextLength);
+    }
+    return MessagePartLimit(
+      maxBytes: _e2eeActive
+          ? E2eeService.maxPlaintextBytes
+          : kMaxEncryptedPlaintextBytes,
+    );
+  }
+
   Future<String?> _encryptOutgoing(String text, {bool notify = true}) async {
     if (!_encryptionEnabled || _myId == 0) return text;
     if (_e2eeActive) {
@@ -5211,30 +5226,52 @@ class _ChatScreenState extends State<_ChatScreenBody>
   }
 
   Future<void> _scheduleMessage() async {
-    final text = _messageController.text.trim();
-    if (text.isEmpty || _myId == 0) return;
-    if (_refuseTooLong(text)) return;
+    final accountId = _myId;
+    final chatId = _screen.chatId;
+    final parts = _textSend.composerParts();
+    if (parts.isEmpty || accountId == 0) return;
 
     final when = await _pickScheduleTime();
     if (when == null || !mounted) return;
-    if (!await _confirmSend() || !mounted) return;
+    if (!await _confirmSend(parts: parts.length) || !mounted) return;
 
-    final wireText = await _encryptOutgoing(text);
-    if (wireText == null || !mounted) return;
+    final epoch = messagesModule.sessionEpoch;
+    final wires = <String>[];
+    for (final part in parts) {
+      final wire = await _encryptOutgoing(part.text);
+      if (wire == null || !mounted) return;
+      wires.add(wire);
+    }
 
+    var scheduledEnd = 0;
     try {
-      await messagesModule.sendMessage(
-        _myId,
-        _screen.chatId,
-        wireText,
-        encryptedPayload: wireText != text,
-        scheduledTime: when.millisecondsSinceEpoch,
-      );
-      if (!mounted) return;
+      for (final (index, part) in parts.indexed) {
+        final encrypted = wires[index] != part.text;
+        await messagesModule.sendMessage(
+          accountId,
+          chatId,
+          wires[index],
+          elements: encrypted ? const [] : part.elements,
+          encryptedPayload: encrypted,
+          scheduledTime: when
+              .add(_scheduledPartGap * index)
+              .millisecondsSinceEpoch,
+          beforeSend: () {
+            if (messagesModule.sessionEpoch != epoch) {
+              throw StateError('Сессия изменилась до отправки');
+            }
+          },
+        );
+        scheduledEnd = part.end;
+        if (mounted) _markHasScheduled();
+      }
+      if (!mounted) {
+        await DraftStore.instance.clear(accountId, chatId);
+        return;
+      }
       _hasText.value = false;
       _messageController.clear();
       Haptics.send();
-      _markHasScheduled();
       final l10n = AppLocalizations.of(context)!;
       showCustomNotification(
         context,
@@ -5242,6 +5279,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
       );
     } catch (_) {
       if (!mounted) return;
+      _messageController.removeLeading(scheduledEnd);
       Haptics.error();
       showCustomNotification(
         context,
@@ -6492,13 +6530,6 @@ class _ChatScreenState extends State<_ChatScreenBody>
   }
 
   void _insertAnimoji(Animoji animoji) {
-    final max = ServerLimits.of(_myId).maxTextLength;
-    final length =
-        _messageController.text.length + _messageController.hiddenLength;
-    if (max != null && length + animoji.emoji.length > max) {
-      MessageLengthFormatter.showLimit(_messageFocusNode.context, max);
-      return;
-    }
     _messageController.insertAnimoji(animoji);
     unawaited(animojiModule.noteUsed(animoji));
     Haptics.selection();
@@ -6685,7 +6716,10 @@ class _ChatScreenState extends State<_ChatScreenBody>
   String _composerCaptionDraft() {
     if (_selectedCommand != null) return '';
     final content = _messageController.buildTrimmedContent();
-    return content.elements.isEmpty ? content.text : '';
+    final fits =
+        content.elements.isEmpty &&
+        ServerLimits.of(_myId).fitsText(content.text);
+    return fits ? content.text : '';
   }
 
   void _consumeComposerText() {

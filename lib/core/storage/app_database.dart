@@ -1552,6 +1552,27 @@ class AppDatabase {
     return changed != 0;
   }
 
+  static Future<void> shiftSendingMessages(
+    int accountId,
+    int chatId,
+    Iterable<String> messageIds,
+    int deltaMs,
+  ) async {
+    final db = await _instance;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final id in messageIds) {
+        batch.rawUpdate(
+          'UPDATE messages SET time = time + ? '
+          'WHERE account_id = ? AND chat_id = ? AND id = ? '
+          "AND status = 'sending' AND deleted = 0",
+          [deltaMs, accountId, chatId, id],
+        );
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
   static Future<bool> requeueFailedMessage(
     int accountId,
     int chatId,

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/utils/message_splitter.dart';
 import '../../core/utils/text_format.dart';
 import '../../models/animoji.dart';
 import 'formatted_message_text.dart';
@@ -19,20 +20,7 @@ List<Map<String, dynamic>> trimmedElements(
 ) {
   if (raw.isEmpty) return const [];
   final leading = rawText.length - rawText.trimLeft().length;
-  final result = <Map<String, dynamic>>[];
-  for (final element in raw) {
-    var from = (element['from'] as int) - leading;
-    var length = element['length'] as int;
-    if (from < 0) {
-      length += from;
-      from = 0;
-    }
-    if (from >= text.length || length <= 0) continue;
-    if (from + length > text.length) length = text.length - from;
-    if (length <= 0) continue;
-    result.add({...element, 'from': from, 'length': length});
-  }
-  return result;
+  return sliceElements(raw, leading, leading + text.length);
 }
 
 const List<TextFormat> composerFormats = [
@@ -213,6 +201,22 @@ class RichMessageController extends TextEditingController {
       });
     }
     return (text: glyphText, elements: elements);
+  }
+
+  void removeLeading(int contentLength) {
+    var hidden = 0;
+    for (final entity in _animoji) {
+      if (entity.offset + hidden >= contentLength) break;
+      hidden += entity.emoji.length - _animojiPlaceholder.length;
+    }
+    final cut = (contentLength - hidden).clamp(0, text.length);
+    if (cut == 0) return;
+    final rest = text.substring(cut);
+    _shiftRanges(0, cut, -cut);
+    super.value = TextEditingValue(
+      text: rest,
+      selection: TextSelection.collapsed(offset: rest.length),
+    );
   }
 
   @override
@@ -399,10 +403,10 @@ class RichMessageController extends TextEditingController {
       suffix++;
     }
 
-    final changeStart = prefix;
-    final oldChangeEnd = oldLen - suffix;
-    final delta = newLen - oldLen;
+    _shiftRanges(prefix, oldLen - suffix, newLen - oldLen);
+  }
 
+  void _shiftRanges(int changeStart, int oldChangeEnd, int delta) {
     int mapStart(int offset) {
       if (offset < changeStart) return offset;
       if (offset >= oldChangeEnd) return offset + delta;

@@ -4316,6 +4316,12 @@ abstract class AppLocalizations {
   /// **'Send'**
   String get chatSendConfirmAction;
 
+  /// No description provided for @chatSendSplitConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The text will be sent as {count} message. Send it?} other{The text will be sent as {count} messages. Send it?}}'**
+  String chatSendSplitConfirm(int count);
+
   /// No description provided for @chatInfoRowDisableForward.
   ///
   /// In en, this message translates to:

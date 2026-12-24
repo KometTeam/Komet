@@ -890,6 +890,8 @@
   "chatInfoShowMoreExtra": "Details",
   "chatSendConfirmMessage": "Send this message to the chat?",
   "chatSendConfirmAction": "Send",
+  "chatSendSplitConfirm": "{count, plural, =1{The text will be sent as {count} message. Send it?} other{The text will be sent as {count} messages. Send it?}}",
+  "@chatSendSplitConfirm": {"placeholders": {"count": {"type": "int"}}},
   "chatInfoRowDisableForward": "Forwarding disabled",
   "chatInfoRowCopyDisabled": "Copying disabled",
   "chatInfoRowOnlyAdminCall": "Admins can call",

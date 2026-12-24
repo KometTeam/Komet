@@ -14,6 +14,7 @@ import 'package:komet/core/config/app_commands.dart';
 import 'package:komet/core/protocol/packet.dart';
 import 'package:komet/core/storage/app_database.dart';
 import 'package:komet/core/utils/haptics.dart';
+import 'package:komet/core/utils/message_splitter.dart';
 import 'package:komet/frontend/screens/chats/chat/chat_controller.dart';
 import 'package:komet/frontend/screens/chats/chat/chat_text_send_controller.dart';
 import 'package:komet/frontend/widgets/rich_message_controller.dart';
@@ -39,12 +40,18 @@ class _DelayedApi extends Api {
   final requests = <Map<dynamic, dynamic>>[];
   int epoch = 1;
   Future<void> Function()? beforeDispatch;
+  Future<Packet> Function(Map<dynamic, dynamic> message)? responder;
+  SessionState currentState = SessionState.online;
+
+  List<Object?> get sentTexts => [
+    for (final request in requests) (request['message'] as Map)['text'],
+  ];
 
   @override
   int get sessionEpoch => epoch;
 
   @override
-  SessionState get state => SessionState.online;
+  SessionState get state => currentState;
 
   @override
   Future<Packet> sendRequest(
@@ -57,12 +64,20 @@ class _DelayedApi extends Api {
     beforeSend?.call();
     requests.add(payload);
     if (!started.isCompleted) started.complete();
-    return response.future;
+    return responder?.call(payload['message'] as Map) ?? response.future;
   }
 }
 
 class _Harness {
-  _Harness({this.commentsMode = false, this.encrypt = true});
+  _Harness({
+    this.commentsMode = false,
+    this.encrypt = true,
+    this.limit = const MessagePartLimit(),
+  });
+
+  final MessagePartLimit limit;
+  final confirmedParts = <int>[];
+  bool confirms = true;
 
   final bool commentsMode;
   final bool encrypt;
@@ -106,7 +121,11 @@ class _Harness {
         encrypt ? 'Synthetic ciphertext' : text,
     executeCommand: (command, _) async => executed.add(command.name),
     checkPrankTrigger: (_) {},
-    confirmSend: () async => true,
+    confirmSend: ({int parts = 1}) async {
+      confirmedParts.add(parts);
+      return confirms;
+    },
+    partLimit: () => limit,
   );
 
   Future<void> dispose() async {
@@ -274,7 +293,10 @@ void main() {
     expect(queued.id, failed.id);
     expect(harness.sender.canRetry(queued), isFalse);
     expect(await AppDatabase.loadPendingMessages(101), hasLength(1));
-    expect(MessageSessionCache.get(101, 303)!.messages.single.status, 'pending');
+    expect(
+      MessageSessionCache.get(101, 303)!.messages.single.status,
+      'pending',
+    );
   });
 
   test('a failed comment stays outside the ordinary message outbox', () async {
@@ -615,5 +637,193 @@ void main() {
     await sending;
 
     expect(await AppDatabase.unconfirmedByClientId(101, 303), isEmpty);
+  });
+
+  const ten = MessagePartLimit(maxLength: 10);
+  const longText = 'aaaa bbbb cccc dddd eeee';
+  const longParts = ['aaaa bbbb', 'cccc dddd', 'eeee'];
+
+  Future<Packet> accept(Map<dynamic, dynamic> message, int id) => Future.value(
+    Packet(
+      cmd: CmdType.ok,
+      payload: {
+        'message': {'id': id, 'text': message['text']},
+      },
+    ),
+  );
+
+  _Harness splitHarness() {
+    final harness = _Harness(encrypt: false, limit: ten);
+    addTearDown(harness.dispose);
+    harness.composer.text = longText;
+    return harness;
+  }
+
+  CachedMessage question(int chatId) => CachedMessage(
+    id: '900',
+    accountId: 101,
+    chatId: chatId,
+    senderId: 202,
+    text: 'Synthetic question',
+    time: 500,
+  );
+
+  int idSentAt(int time) => time << 16;
+
+  List<String?> texts(_Harness harness) => [
+    for (final message in harness.chat.messages) message.text,
+  ];
+
+  Future<List<Object?>> storedColumn(String column) async => [
+    for (final row in (await AppDatabase.loadMessages(101, 303)).reversed)
+      row[column],
+  ];
+
+  test('a long text goes out as several messages in order', () async {
+    final harness = splitHarness();
+    harness.replyTo.value = question(303);
+    var inFlight = 0;
+    final base = DateTime.now().millisecondsSinceEpoch + 5000;
+    harness.api.responder = (message) async {
+      expect(++inFlight, 1);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      inFlight--;
+      return accept(message, idSentAt(base + harness.api.requests.length));
+    };
+
+    await harness.sender.sendTextMessage();
+    await pumpEventQueue();
+
+    expect(harness.api.sentTexts, longParts);
+    expect(harness.confirmedParts, [3]);
+    expect(harness.composer.text, isEmpty);
+    expect(texts(harness), longParts);
+    expect(harness.chat.messages.map((message) => message.status), [
+      'sent',
+      'sent',
+      'sent',
+    ]);
+    final requests = [
+      for (final request in harness.api.requests) request['message'] as Map,
+    ];
+    expect(requests.map((message) => message['link'] != null), [
+      true,
+      false,
+      false,
+    ]);
+    expect(requests.map((message) => message['cid']).toSet(), hasLength(3));
+    expect(await storedColumn('text'), longParts);
+    final chat = (await chats.getChat(101, 303)).single;
+    expect(chat.lastMsgText, 'eeee');
+    expect(chat.lastMsgStatus, 'sent');
+  });
+
+  test('the unsent parts stay below the ones already sent', () async {
+    final harness = splitHarness();
+    final base = DateTime.now().millisecondsSinceEpoch + 60000;
+    harness.api.responder = (message) => harness.api.requests.length == 1
+        ? accept(message, idSentAt(base))
+        : Future.error(TimeoutException('Synthetic timeout'));
+
+    await harness.sender.sendTextMessage();
+
+    expect(harness.api.sentTexts, longParts.take(2));
+    expect(await storedColumn('text'), longParts);
+    expect(await storedColumn('status'), ['sent', 'pending', 'pending']);
+    expect(harness.chat.messages.map((message) => message.status), [
+      'sent',
+      'pending',
+      'pending',
+    ]);
+    final times = [for (final m in harness.chat.messages) m.time];
+    expect(times, [...times]..sort());
+    expect(
+      (await AppDatabase.loadPendingMessages(101)).map((row) => row['text']),
+      longParts.skip(1),
+    );
+    final splits = {for (final m in harness.chat.messages) m.splitId};
+    expect(splits, hasLength(1));
+    expect(splits.single, isNotNull);
+  });
+
+  test('a rejected part stops the rest instead of leaving a gap', () async {
+    final harness = splitHarness();
+    harness.api.responder = (message) =>
+        Future.error(const PacketError('Synthetic rejection'));
+
+    await harness.sender.sendTextMessage();
+
+    expect(harness.api.requests, hasLength(1));
+    expect(await storedColumn('status'), ['error', 'error', 'error']);
+    expect(texts(harness), longParts);
+  });
+
+  test('a rejected reply from another chat keeps a split text', () async {
+    final harness = splitHarness();
+    harness.replyTo.value = question(404);
+    harness.sender.replySourceChatId = 404;
+    harness.api.responder = (message) =>
+        Future.error(const PacketError('Synthetic rejection'));
+
+    await harness.sender.sendTextMessage();
+
+    expect(texts(harness), longParts);
+    expect(await storedColumn('status'), ['error', 'error', 'error']);
+  });
+
+  test('offline parts all wait in the outbox in order', () async {
+    final harness = splitHarness();
+    harness.api.currentState = SessionState.disconnected;
+
+    await harness.sender.sendTextMessage();
+
+    expect(harness.api.requests, isEmpty);
+    expect(
+      (await AppDatabase.loadPendingMessages(101)).map((row) => row['text']),
+      longParts,
+    );
+  });
+
+  test('a message typed after a split text waits for its parts', () async {
+    final harness = splitHarness();
+    harness.api.responder = (message) async {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      return accept(message, 900000 + harness.api.requests.length);
+    };
+
+    final first = harness.sender.sendTextMessage();
+    await harness.composed.future;
+    await pumpEventQueue();
+    harness.composer.text = 'after';
+    await Future.wait([first, harness.sender.sendTextMessage()]);
+
+    expect(harness.api.sentTexts, [...longParts, 'after']);
+  });
+
+  test('a part deleted while waiting is skipped', () async {
+    final harness = splitHarness();
+    harness.api.responder = (message) async {
+      if (harness.api.requests.length == 1) {
+        final second = harness.chat.messages[1];
+        harness.chat.removeMessageAt(1);
+        await AppDatabase.deleteMessage(101, 303, second.id);
+      }
+      return accept(message, 900000 + harness.api.requests.length);
+    };
+
+    await harness.sender.sendTextMessage();
+
+    expect(harness.api.sentTexts, ['aaaa bbbb', 'eeee']);
+    expect(texts(harness), ['aaaa bbbb', 'eeee']);
+  });
+
+  test('declining the confirmation keeps the text in the composer', () async {
+    final harness = splitHarness()..confirms = false;
+
+    await harness.sender.sendTextMessage();
+
+    expect(harness.api.requests, isEmpty);
+    expect(harness.chat.messages, isEmpty);
+    expect(harness.composer.text, longText);
   });
 }

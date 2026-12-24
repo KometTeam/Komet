@@ -2275,6 +2275,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatSendConfirmAction => 'Отправить';
 
   @override
+  String chatSendSplitConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Текст уйдёт $count сообщениями. Отправить?',
+      many: 'Текст уйдёт $count сообщениями. Отправить?',
+      few: 'Текст уйдёт $count сообщениями. Отправить?',
+      one: 'Текст уйдёт $count сообщением. Отправить?',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get chatInfoRowDisableForward => 'Пересылка запрещена';
 
   @override

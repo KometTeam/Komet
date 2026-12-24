@@ -100,6 +100,8 @@ class OutboxService {
 
       // #***! берём из базы pending и шлём по очереди
       final rows = await AppDatabase.loadPendingMessages(accountId);
+      final heldSplits = <int>{};
+      final rejectedSplits = <int>{};
       for (final row in rows) {
         if (!await _ownsSession(api, epoch, accountId)) return;
         final pending = CachedMessage.fromDbRow(row);
@@ -111,6 +113,13 @@ class OutboxService {
           pending.id,
         );
         if (current == null || current['status'] != 'pending') continue;
+
+        final splitId = pending.splitId;
+        if (heldSplits.contains(splitId)) continue;
+        if (rejectedSplits.contains(splitId)) {
+          await _reject(api, epoch, pending);
+          continue;
+        }
 
         final payload = pending.payload;
         final replyToMessageId = _replyIdFromPayload(payload);
@@ -176,27 +185,33 @@ class OutboxService {
           if (!isPermanentSendFailure(e)) {
             logger.w('Outbox: отправка ${pending.id} не удалась: $e');
             _retryNeeded = true;
+            if (splitId != null) heldSplits.add(splitId);
             continue;
           }
           logger.w('Outbox: ${pending.id} отклонено сервером: $e');
-          final failed = pending.copyWith(status: 'error');
-          await AppDatabase.saveMessages([failed.toDbRow()]);
-          if (!await _ownsSession(api, epoch, accountId)) return;
-          chats.emitMessageSent(pending.chatId, pending.id, failed);
-          await chats.applyOutgoing(
-            accountId,
-            pending.chatId,
-            messageId: failed.id,
-            time: failed.time,
-            text: text,
-            status: 'error',
-            elements: elements.isEmpty ? null : elements,
-          );
+          if (splitId != null) rejectedSplits.add(splitId);
+          await _reject(api, epoch, pending);
         }
       }
     } catch (e) {
       logger.e('Outbox flush: $e');
     }
+  }
+
+  Future<void> _reject(Api api, int epoch, CachedMessage pending) async {
+    final failed = pending.copyWith(status: 'error');
+    await AppDatabase.saveMessages([failed.toDbRow()]);
+    if (!await _ownsSession(api, epoch, pending.accountId)) return;
+    chats.emitMessageSent(pending.chatId, pending.id, failed);
+    await chats.applyOutgoing(
+      pending.accountId,
+      pending.chatId,
+      messageId: failed.id,
+      time: failed.time,
+      text: failed.text ?? '',
+      status: 'error',
+      elements: _elementsFromPayload(failed.payload),
+    );
   }
 
   // #***! детали и форматирование в сыром payload, вытаскиваем при переотправке

@@ -111,4 +111,32 @@ void main() {
     expect(content.text, '');
     expect(content.elements, isEmpty);
   });
+
+  test('removing the leading text keeps what follows it formatted', () {
+    final c = RichMessageController(text: 'abc ');
+    addTearDown(c.dispose);
+    c.selection = const TextSelection.collapsed(offset: 4);
+    c.insertAnimoji(_a(1, '❤️', 'L1'));
+    c.value = TextEditingValue(
+      text: '${c.text} abc ',
+      selection: TextSelection.collapsed(offset: c.text.length + 5),
+    );
+    c.insertAnimoji(_a(2, '❤️', 'L2'));
+    c.setLink(const TextRange(start: 6, end: 9), 'https://example.com');
+    expect(c.buildContent().text, 'abc ❤️ abc ❤️');
+
+    c.removeLeading('abc ❤️ '.length);
+
+    final content = c.buildContent();
+    expect(content.text, 'abc ❤️');
+    expect(content.elements.map((e) => (e['type'], e['from'], e['length'])), [
+      ('ANIMOJI', 4, 2),
+      ('LINK', 0, 3),
+    ]);
+    expect(content.elements.first['entityId'], 2);
+
+    c.removeLeading(100);
+    expect(c.text, isEmpty);
+    expect(c.buildContent().elements, isEmpty);
+  });
 }

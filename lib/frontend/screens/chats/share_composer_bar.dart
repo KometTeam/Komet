@@ -240,7 +240,8 @@ class _ShareComposerBarState extends State<ShareComposerBar> {
                   minLines: 1,
                   maxLines: null,
                   inputFormatters: [
-                    MessageLengthFormatter(controller: _controller),
+                    if (!widget.textOnly)
+                      MessageLengthFormatter(controller: _controller),
                   ],
                   textCapitalization: TextCapitalization.sentences,
                   keyboardType: TextInputType.multiline,

@@ -537,8 +537,9 @@ class E2eeService {
     }
   });
 
-  bool fitsTransport(int plaintextBytes) =>
-      plaintextBytes <= KometCryptoSizes.sessionPlaintextMax;
+  static const int maxPlaintextBytes = KometCryptoSizes.sessionPlaintextMax;
+
+  bool fitsTransport(int plaintextBytes) => plaintextBytes <= maxPlaintextBytes;
 
   // #***! входящее: хендшейки двигают фазу, шифртекст расшифровывается один раз
   Future<CachedMessage> inspect(

@@ -10,7 +10,6 @@ import '../../../../backend/modules/messages.dart';
 import '../../../../backend/modules/outbox.dart';
 import '../../../../backend/modules/outgoing_reply.dart';
 import '../../../../backend/modules/sent_message.dart';
-import '../../../../core/config/server_limits.dart';
 import '../../../../core/config/app_commands.dart';
 import '../../../../core/crypto/message_decryption_cache.dart';
 import '../../../../core/plugins/plugin_outgoing_text.dart';
@@ -21,12 +20,23 @@ import '../../../../core/crypto/e2ee_service.dart';
 import '../../../../core/crypto/outgoing_message_policy.dart';
 import '../../../../core/utils/haptics.dart';
 import '../../../../core/utils/logger.dart';
+import '../../../../core/utils/message_splitter.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../main.dart';
 import '../../../commands/commands.dart';
 import '../../../widgets/rich_message_controller.dart';
 import 'chat_controller.dart';
 import '../../../../backend/modules/forward_sender.dart';
+
+class _OutgoingText {
+  _OutgoingText({required this.message, required this.plaintext, this.reply});
+
+  CachedMessage message;
+  final String plaintext;
+  final OutgoingReply? reply;
+
+  bool get encrypted => message.text != plaintext;
+}
 
 // #***! текстовые сообщения + пересылка + reply-состояние; медиа-отправка
 // живёт отдельно в ChatMediaSendController — здесь то, что завязано на
@@ -54,7 +64,8 @@ class ChatTextSendController {
   final Future<String?> Function(String text, {bool notify}) encryptOutgoing;
   final Future<void> Function(SlashCommand command, String args) executeCommand;
   final void Function(CachedMessage) checkPrankTrigger;
-  final Future<bool> Function() confirmSend;
+  final Future<bool> Function({int parts}) confirmSend;
+  final MessagePartLimit Function() partLimit;
 
   ChatTextSendController({
     Api? apiClient,
@@ -79,6 +90,7 @@ class ChatTextSendController {
     required this.executeCommand,
     required this.checkPrankTrigger,
     required this.confirmSend,
+    required this.partLimit,
   }) : _api = apiClient ?? api,
        _messages = messageSender ?? messagesModule,
        _comments = commentSender ?? commentsModule;
@@ -106,6 +118,8 @@ class ChatTextSendController {
   // #***! доступен _pickReplyChat (остаётся в chat_screen.dart, навигация)
   int? replySourceChatId;
   bool _forwardSending = false;
+  bool _composing = false;
+  Future<void>? _splitDispatch;
 
   void startReply(CachedMessage message) {
     cancelForward();
@@ -347,7 +361,9 @@ class ChatTextSendController {
     if (_forwardSending || _myId == 0) return;
     _forwardSending = true;
     try {
-      if (!await confirmSend() || !isMounted()) return;
+      if (!await confirmSend(parts: composerParts().length) || !isMounted()) {
+        return;
+      }
       final forwarded = await sendForwardRequest();
       if (!forwarded || !isMounted()) return;
       if (messageController.text.trim().isEmpty) return;
@@ -357,17 +373,15 @@ class ChatTextSendController {
     }
   }
 
-  Future<void> sendTextMessage({bool confirmed = false}) async {
+  List<MessagePart> composerParts() {
     final content = messageController.buildContent();
-    final rawText = content.text;
-    final text = rawText.trim();
-    final accountId = _myId;
-    final chatId = _chatId;
-    final epoch = _messages.sessionEpoch;
-    if (text.isEmpty || accountId == 0) return;
+    return splitMessage(content.text, content.elements, partLimit());
+  }
 
-    bool canUpdateChat() =>
-        isMounted() && _myId == accountId && _chatId == chatId;
+  Future<void> sendTextMessage({bool confirmed = false}) async {
+    if (_myId == 0 || _composing) return;
+    final text = messageController.buildContent().text.trim();
+    if (text.isEmpty) return;
 
     final command = AppCommands.current.value && text.startsWith('/')
         ? CommandRegistry.instance.find(text)
@@ -380,67 +394,95 @@ class ChatTextSendController {
       return;
     }
 
-    if (!ServerLimits.of(accountId).fitsText(text)) {
-      Haptics.error();
-      notify(l10nOf().chatScreenMessageTooLong);
-      return;
+    final epoch = _messages.sessionEpoch;
+    _composing = true;
+    final List<_OutgoingText> outgoing;
+    try {
+      outgoing = await _composeText(confirmed: confirmed);
+    } finally {
+      _composing = false;
+    }
+    if (outgoing.isEmpty) return;
+
+    _showComposed(outgoing);
+    await _queueForDispatch(outgoing, epoch);
+  }
+
+  Future<List<_OutgoingText>> _composeText({required bool confirmed}) async {
+    final accountId = _myId;
+    final chatId = _chatId;
+    bool showing() => _isShowing(accountId, chatId);
+
+    final parts = composerParts();
+    if (!confirmed && (!await confirmSend(parts: parts.length) || !showing())) {
+      return const [];
     }
 
-    if (!confirmed && (!await confirmSend() || !canUpdateChat())) return;
+    final sealed = <({MessagePart part, String wire, Uint8List? seal})>[];
+    for (final part in parts) {
+      final wire = await encryptOutgoing(part.text);
+      if (wire == null || !showing()) return const [];
+      final seal = wire == part.text
+          ? null
+          : await _seal(accountId, chatId, part.text);
+      if (!showing()) return const [];
+      sealed.add((part: part, wire: wire, seal: seal));
+    }
 
-    final wireText = await encryptOutgoing(text);
-    if (wireText == null || !canUpdateChat()) return;
-    final encrypted = wireText != text;
-    final sealedText = encrypted ? await _seal(accountId, chatId, text) : null;
-    final e2eeFlag = sealedText == null
-        ? CachedMessage.e2eeNone
-        : CachedMessage.e2eeText;
-    if (!canUpdateChat()) return;
-
-    final tempId = chatController.nextTempId();
     final now = DateTime.now().millisecondsSinceEpoch;
     final online = _api.state == SessionState.online;
-
     final reply = takeReply();
-    final replyId = reply?.messageId;
-    final replySrcChatId = reply?.sourceChatId;
+    final splitId = parts.length > 1 ? MessagesModule.newClientId() : null;
+    return [
+      for (final (index, (:part, :wire, :seal)) in sealed.indexed)
+        _OutgoingText(
+          plaintext: part.text,
+          reply: index == 0 ? reply : null,
+          message: CachedMessage(
+            id: chatController.nextTempId(),
+            accountId: accountId,
+            chatId: chatId,
+            senderId: accountId,
+            text: wire,
+            time: now + index,
+            status: online ? 'sending' : 'pending',
+            payload: {
+              'cid': MessagesModule.newClientId(),
+              CachedMessage.splitKey: ?splitId,
+              if (index == 0 && reply != null) 'link': reply.linkIn(chatId),
+              if (wire == part.text && part.elements.isNotEmpty)
+                'elements': part.elements,
+            },
+            sealedText: seal,
+            e2ee: seal == null
+                ? CachedMessage.e2eeNone
+                : CachedMessage.e2eeText,
+          ),
+        ),
+    ];
+  }
 
-    final elements = encrypted
-        ? const <Map<String, dynamic>>[]
-        : trimmedElements(content.elements, rawText, text);
-    final clientId = MessagesModule.newClientId();
-    final composedPayload = <String, dynamic>{
-      'cid': clientId,
-      if (reply != null) 'link': reply.linkIn(chatId),
-      if (elements.isNotEmpty) 'elements': elements,
-    };
+  bool _isShowing(int accountId, int chatId) =>
+      isMounted() && _myId == accountId && _chatId == chatId;
 
-    final composed = CachedMessage(
-      id: tempId,
-      accountId: accountId,
-      chatId: chatId,
-      senderId: accountId,
-      text: wireText,
-      time: now,
-      status: online ? 'sending' : 'pending',
-      payload: composedPayload,
-      sealedText: sealedText,
-      e2ee: e2eeFlag,
-    );
-    if (encrypted) {
-      MessageDecryptionCache.instance.seed(
-        tempId,
-        text,
-        accountId: accountId,
-        chatId: chatId,
-        cipherText: wireText,
-      );
-    }
-
+  void _showComposed(List<_OutgoingText> outgoing) {
+    final first = outgoing.first.message;
     hasText.value = false;
-    setLastSentId(tempId);
-    chatController.addMessage(composed);
-    clearComposer(accountId, chatId);
+    setLastSentId(outgoing.last.message.id);
+    for (final part in outgoing) {
+      final message = part.message;
+      if (part.encrypted) {
+        MessageDecryptionCache.instance.seed(
+          message.id,
+          part.plaintext,
+          accountId: message.accountId,
+          chatId: message.chatId,
+          cipherText: message.text!,
+        );
+      }
+      chatController.addMessage(message);
+    }
+    clearComposer(first.accountId, first.chatId);
     bumpMessages();
 
     // Instant tactile "whoosh" the moment the message leaves the composer,
@@ -448,173 +490,281 @@ class ChatTextSendController {
     Haptics.send();
 
     scrollToBottom();
-    checkPrankTrigger(composed);
+    checkPrankTrigger(first);
+  }
 
-    var persisted = commentsMode;
+  Future<void> _queueForDispatch(List<_OutgoingText> outgoing, int epoch) {
+    final ahead = _splitDispatch;
+    Future<void> run() async {
+      if (!await _saveComposed(outgoing)) return;
+      if (outgoing.first.message.status != 'sending') return;
+      if (ahead != null) await ahead;
+      await _dispatch(outgoing, epoch);
+    }
+
+    final own = run();
+    if (outgoing.length > 1) {
+      late final Future<void> barrier;
+      void release() {
+        if (identical(_splitDispatch, barrier)) _splitDispatch = null;
+      }
+
+      barrier = own.then((_) => release(), onError: (_) => release());
+      _splitDispatch = barrier;
+    }
+    return own;
+  }
+
+  Future<void> _dispatch(List<_OutgoingText> outgoing, int epoch) async {
+    for (final (index, part) in outgoing.indexed) {
+      final rest = outgoing.sublist(index + 1);
+      try {
+        final sentAt = await _deliver(part, epoch, isLast: rest.isEmpty);
+        if (sentAt != null && rest.isNotEmpty) await _keepAfter(sentAt, rest);
+      } catch (e) {
+        await _settleFailure(e, [part, ...rest]);
+        return;
+      }
+    }
+  }
+
+  Future<bool> _saveComposed(List<_OutgoingText> outgoing) async {
+    if (commentsMode) return true;
     try {
-      if (!commentsMode) {
-        await AppDatabase.saveMessages([composed.toDbRow()]);
-        persisted = true;
-        await chats.applyOutgoing(
-          accountId,
-          chatId,
-          messageId: tempId,
-          time: now,
-          text: wireText,
-          status: composed.status!,
-          elements: elements,
-        );
-      }
-      if (!online) return;
-      if (!commentsMode) {
-        final stored = await AppDatabase.loadMessage(accountId, chatId, tempId);
-        if (stored == null ||
-            stored['status'] != 'sending' ||
-            stored['deleted'] != 0) {
-          await chats.reconcileLastMessage(accountId, chatId);
-          return;
-        }
-      }
-      void checkSession() {
-        if (_messages.sessionEpoch != epoch) {
-          throw StateError('Сессия изменилась до отправки');
-        }
-      }
-
-      checkSession();
-      final accepted = commentsMode
-          ? SentMessage(
-              await _comments.sendComment(
-                accountId,
-                chatId,
-                commentPostId!,
-                wireText,
-                replyToMessageId: replyId,
-                elements: elements,
-              ),
-            )
-          : await _messages.sendMessage(
-              accountId,
-              chatId,
-              wireText,
-              replyToMessageId: replyId,
-              replySourceChatId: replySrcChatId,
-              elements: elements,
-              beforeSend: checkSession,
-              encryptedPayload: encrypted,
-              clientId: clientId,
-            );
-      final actualId = accepted.id;
-      final sentText = encrypted ? wireText : (accepted.text ?? wireText);
-      final sentPayload = encrypted
-          ? composedPayload
-          : accepted.payloadOver(composedPayload);
-      final sentElements = encrypted
-          ? elements
-          : (accepted.elements ?? elements);
-
-      final mounted = canUpdateChat();
-      final index = chatController.indexOfId(tempId);
-      if (!mounted || index != -1) {
-        final sentTime = _serverTimeOf(actualId, fallback: now);
-        final sent = CachedMessage(
-          id: actualId.isNotEmpty ? actualId : tempId,
-          accountId: accountId,
-          chatId: chatId,
-          senderId: accountId,
-          text: sentText,
-          time: sentTime,
-          status: 'sent',
-          payload: sentPayload,
-          sealedText: sealedText,
-          e2ee: e2eeFlag,
-        );
-        if (encrypted) {
-          MessageDecryptionCache.instance.adopt(
-            tempId,
-            sent.id,
-            accountId: accountId,
-            chatId: chatId,
-          );
-        }
-        if (mounted) {
-          chatController.setMessageAt(index, sent);
-          bumpMessages();
-        }
-        if (!commentsMode) {
-          MessageSessionCache.replace(accountId, chatId, tempId, (_) => sent);
-          if (sent.id != tempId) {
-            await AppDatabase.deleteMessage(accountId, chatId, tempId);
-          }
-          await chatController.persistOutgoing(sent);
-          unawaited(
-            chats.applyOutgoing(
-              accountId,
-              chatId,
-              messageId: sent.id,
-              time: sentTime,
-              text: sentText,
-              status: 'sent',
-              elements: sentElements,
-              replacesTime: now,
-            ),
-          );
-        }
-      }
+      await AppDatabase.saveMessages([
+        for (final part in outgoing) part.message.toDbRow(),
+      ]);
     } catch (e) {
-      if (!persisted) {
-        logger.e('Не удалось сохранить исходящее сообщение: $e');
-        final index = chatController.indexOfId(tempId);
-        if (canUpdateChat()) {
-          if (index != -1) {
-            chatController.setMessageAt(
-              index,
-              composed.copyWith(status: 'error'),
-            );
-            bumpMessages();
-          }
-          notify(l10nOf().chatTextSendSaveFailed);
+      logger.e('Не удалось сохранить исходящее сообщение: $e');
+      final first = outgoing.first.message;
+      if (_isShowing(first.accountId, first.chatId)) {
+        for (final part in outgoing) {
+          _updateShown(part.message.copyWith(status: 'error'));
         }
-        return;
+        bumpMessages();
+        notify(l10nOf().chatTextSendSaveFailed);
       }
-      if (replySrcChatId != null) {
-        logger.w('Cross-chat reply rejected: $e');
-        final index = chatController.indexOfId(tempId);
-        if (index != -1 && canUpdateChat()) {
-          chatController.removeMessageAt(index);
-          bumpMessages();
-        }
-        unawaited(AppDatabase.deleteMessage(accountId, chatId, tempId));
-        if (canUpdateChat()) {
-          Haptics.error();
-          notify(e.toString());
-        }
-        return;
+      return false;
+    }
+    await _previewInChatList(outgoing.last.message);
+    return true;
+  }
+
+  Future<void> _previewInChatList(CachedMessage message) async {
+    try {
+      await chats.applyOutgoing(
+        message.accountId,
+        message.chatId,
+        messageId: message.id,
+        time: message.time,
+        text: message.text ?? '',
+        status: message.status!,
+        elements: _elementsOf(message),
+      );
+    } catch (e) {
+      logger.w('Строка чата ${message.chatId} не обновлена: $e');
+    }
+  }
+
+  static List<Map<String, dynamic>> _elementsOf(CachedMessage message) =>
+      (message.payload?['elements'] as List?)?.cast<Map<String, dynamic>>() ??
+      const [];
+
+  bool _updateShown(CachedMessage message) {
+    final index = chatController.indexOfId(message.id);
+    if (index == -1 || !_isShowing(message.accountId, message.chatId)) {
+      return false;
+    }
+    chatController.setMessageAt(index, message);
+    return true;
+  }
+
+  Future<int?> _deliver(
+    _OutgoingText part,
+    int epoch, {
+    required bool isLast,
+  }) async {
+    final composed = part.message;
+    final accountId = composed.accountId;
+    final chatId = composed.chatId;
+    final tempId = composed.id;
+    final wireText = composed.text!;
+    final encrypted = part.encrypted;
+    final elements = _elementsOf(composed);
+
+    if (!commentsMode) {
+      final stored = await AppDatabase.loadMessage(accountId, chatId, tempId);
+      if (stored == null ||
+          stored['status'] != 'sending' ||
+          stored['deleted'] != 0) {
+        await chats.reconcileLastMessage(accountId, chatId);
+        return null;
       }
-      final queued = composed.withSendFailure(e);
-      final status = queued.status!;
-      if (status == 'error') logger.w('Отправка отклонена сервером: $e');
-      if (status == 'pending' && !commentsMode) {
-        OutboxService.instance.retrySoon();
+    }
+    void checkSession() {
+      if (_messages.sessionEpoch != epoch) {
+        throw StateError('Сессия изменилась до отправки');
       }
-      if (!commentsMode &&
-          !await AppDatabase.updateSendingMessageStatus(
+    }
+
+    checkSession();
+    final accepted = commentsMode
+        ? SentMessage(
+            await _comments.sendComment(
+              accountId,
+              chatId,
+              commentPostId!,
+              wireText,
+              replyToMessageId: part.reply?.messageId,
+              elements: elements,
+            ),
+          )
+        : await _messages.sendMessage(
             accountId,
             chatId,
-            tempId,
-            status,
-          )) {
-        return;
-      }
-      final index = chatController.indexOfId(tempId);
-      if (index != -1 && canUpdateChat()) {
-        chatController.setMessageAt(index, queued);
-        bumpMessages();
-      }
+            wireText,
+            replyToMessageId: part.reply?.messageId,
+            replySourceChatId: part.reply?.sourceChatId,
+            elements: elements,
+            beforeSend: checkSession,
+            encryptedPayload: encrypted,
+            clientId: composed.clientId,
+          );
+
+    final showing = _isShowing(accountId, chatId);
+    final index = chatController.indexOfId(tempId);
+    final sentAt = _serverTimeOf(accepted.id, fallback: composed.time);
+    if (showing && index == -1) return sentAt;
+
+    final sent = CachedMessage(
+      id: accepted.id.isNotEmpty ? accepted.id : tempId,
+      accountId: accountId,
+      chatId: chatId,
+      senderId: accountId,
+      text: encrypted ? wireText : (accepted.text ?? wireText),
+      time: sentAt,
+      status: 'sent',
+      payload: encrypted
+          ? composed.payload
+          : accepted.payloadOver(composed.payload),
+      sealedText: composed.sealedText,
+      e2ee: composed.e2ee,
+    );
+    if (encrypted) {
+      MessageDecryptionCache.instance.adopt(
+        tempId,
+        sent.id,
+        accountId: accountId,
+        chatId: chatId,
+      );
+    }
+    if (showing) {
+      chatController.setMessageAt(index, sent);
+      bumpMessages();
+    }
+    if (commentsMode) return sentAt;
+
+    MessageSessionCache.replace(accountId, chatId, tempId, (_) => sent);
+    if (sent.id != tempId) {
+      await AppDatabase.deleteMessage(accountId, chatId, tempId);
+    }
+    await chatController.persistOutgoing(sent);
+    if (isLast) {
+      unawaited(
+        chats.applyOutgoing(
+          accountId,
+          chatId,
+          messageId: sent.id,
+          time: sentAt,
+          text: sent.text!,
+          status: 'sent',
+          elements: encrypted ? elements : (accepted.elements ?? elements),
+          replacesTime: composed.time,
+        ),
+      );
+    }
+    return sentAt;
+  }
+
+  Future<void> _keepAfter(int sentAt, List<_OutgoingText> rest) async {
+    final delta = sentAt + 1 - rest.first.message.time;
+    if (delta <= 0) return;
+    for (final part in rest) {
+      final moved = part.message.copyWith(time: part.message.time + delta);
+      part.message = moved;
+      _updateShown(moved);
       if (!commentsMode) {
-        MessageSessionCache.replace(accountId, chatId, tempId, (_) => queued);
-        await chats.reconcileLastMessage(accountId, chatId);
+        MessageSessionCache.replace(
+          moved.accountId,
+          moved.chatId,
+          moved.id,
+          (_) => moved,
+        );
       }
+    }
+    if (commentsMode) return;
+    final last = rest.last.message;
+    await AppDatabase.shiftSendingMessages(last.accountId, last.chatId, [
+      for (final part in rest) part.message.id,
+    ], delta);
+    await _previewInChatList(last);
+  }
+
+  Future<void> _settleFailure(Object error, List<_OutgoingText> parts) async {
+    final failed = parts.first;
+    final accountId = failed.message.accountId;
+    final chatId = failed.message.chatId;
+    if (failed.reply?.sourceChatId != null && parts.length == 1) {
+      await _dropRejectedReply(error, failed.message);
+      return;
+    }
+
+    final status = failed.message.withSendFailure(error).status!;
+    if (status == 'error') logger.w('Отправка отклонена сервером: $error');
+    var shown = false;
+    var stored = false;
+    for (final part in parts) {
+      final queued = part.message.copyWith(status: status);
+      if (!commentsMode) {
+        if (!await AppDatabase.updateSendingMessageStatus(
+          accountId,
+          chatId,
+          queued.id,
+          status,
+        )) {
+          continue;
+        }
+        stored = true;
+        MessageSessionCache.replace(
+          accountId,
+          chatId,
+          queued.id,
+          (_) => queued,
+        );
+      }
+      shown = _updateShown(queued) || shown;
+    }
+    if (shown) bumpMessages();
+    if (stored) await chats.reconcileLastMessage(accountId, chatId);
+    if (status == 'pending' && !commentsMode) {
+      OutboxService.instance.retrySoon();
+    }
+  }
+
+  Future<void> _dropRejectedReply(Object error, CachedMessage message) async {
+    logger.w('Cross-chat reply rejected: $error');
+    final showing = _isShowing(message.accountId, message.chatId);
+    final index = chatController.indexOfId(message.id);
+    if (index != -1 && showing) {
+      chatController.removeMessageAt(index);
+      bumpMessages();
+    }
+    unawaited(
+      AppDatabase.deleteMessage(message.accountId, message.chatId, message.id),
+    );
+    if (showing) {
+      Haptics.error();
+      notify(error.toString());
     }
   }
 

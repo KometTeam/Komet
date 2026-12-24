@@ -118,6 +118,7 @@ import '../../widgets/attachment/attachment_sheet.dart';
 import '../../widgets/attachment/photo_pick.dart';
 import '../../widgets/spectrum_background.dart';
 import '../../widgets/spectrum_tint.dart';
+import '../../widgets/split_send_confirm.dart';
 import '../../widgets/update_dialog.dart';
 import '../stories/story_composer_screen.dart';
 import '../stories/story_owner_info.dart';
@@ -683,6 +684,16 @@ class _ChatListScreenState extends State<ChatListScreen>
         violation.message(AppLocalizations.of(context)!),
       );
       return;
+    }
+
+    if (prepared.isTextOnly) {
+      final parts = ShareSender.textParts(myId, prepared, caption).length;
+      if (needsSplitConfirm(parts) &&
+          (!await confirmSplitSend(context, parts) ||
+              !mounted ||
+              _shareSending)) {
+        return;
+      }
     }
 
     setState(() => _shareSending = true);

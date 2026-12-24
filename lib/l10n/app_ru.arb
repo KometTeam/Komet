@@ -718,6 +718,7 @@
   "chatInfoShowMoreExtra": "Подробнее",
   "chatSendConfirmMessage": "Отправить это сообщение в чат?",
   "chatSendConfirmAction": "Отправить",
+  "chatSendSplitConfirm": "{count, plural, one{Текст уйдёт {count} сообщением. Отправить?} few{Текст уйдёт {count} сообщениями. Отправить?} many{Текст уйдёт {count} сообщениями. Отправить?} other{Текст уйдёт {count} сообщениями. Отправить?}}",
   "chatInfoRowDisableForward": "Пересылка запрещена",
   "chatInfoRowCopyDisabled": "Копирование запрещено",
   "chatInfoRowOnlyAdminCall": "Звонить могут админы",

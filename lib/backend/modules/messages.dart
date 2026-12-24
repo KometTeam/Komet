@@ -606,6 +606,7 @@ class CachedMessage {
 
   // #***! copyWith для точечных правок
   CachedMessage copyWith({
+    int? time,
     String? status,
     bool? deleted,
     List<MessageAttachment>? attachments,
@@ -620,7 +621,7 @@ class CachedMessage {
     chatId: chatId,
     senderId: senderId,
     text: text,
-    time: time,
+    time: time ?? this.time,
     status: status ?? this.status,
     payload: payload ?? this.payload,
     attachments: attachments ?? this.attachments,
@@ -657,6 +658,10 @@ class CachedMessage {
     final cid = payload?['cid'];
     return cid is int ? cid : null;
   }
+
+  static const String splitKey = 'splitOf';
+
+  int? get splitId => parseIntOrNull(payload?[splitKey]);
 
   CachedMessage withSendFailure(Object error) =>
       copyWith(status: isPermanentSendFailure(error) ? 'error' : 'pending');

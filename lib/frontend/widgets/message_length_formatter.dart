@@ -17,7 +17,7 @@ class MessageLengthFormatter extends TextInputFormatter {
   static const Duration _hintInterval = Duration(seconds: 2);
   static DateTime? _lastHintAt;
 
-  static void showLimit(BuildContext? anchor, int max) {
+  static void _showLimit(BuildContext? anchor, int max) {
     if (anchor == null || !anchor.mounted) return;
     final l10n = AppLocalizations.of(anchor);
     if (l10n == null) return;
@@ -38,7 +38,7 @@ class MessageLengthFormatter extends TextInputFormatter {
     final room = max - (controller?.hiddenLength ?? 0);
     final length = newValue.text.length;
     if (length <= room || length <= oldValue.text.length) return newValue;
-    showLimit(FocusManager.instance.primaryFocus?.context, max);
+    _showLimit(FocusManager.instance.primaryFocus?.context, max);
     return _trimInsertion(oldValue, newValue, room);
   }
 

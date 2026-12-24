@@ -2264,6 +2264,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatSendConfirmAction => 'Send';
 
   @override
+  String chatSendSplitConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The text will be sent as $count messages. Send it?',
+      one: 'The text will be sent as $count message. Send it?',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get chatInfoRowDisableForward => 'Forwarding disabled';
 
   @override
