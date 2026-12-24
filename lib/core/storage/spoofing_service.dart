@@ -75,6 +75,15 @@ class SpoofingService {
     await prefs.remove(_profileKey('$accountId'));
   }
 
+  static Future<void> restoreProfile(String scope, SpoofProfile? profile) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (profile == null) {
+      await prefs.remove(_profileKey(scope));
+      return;
+    }
+    await prefs.setString(_profileKey(scope), jsonEncode(profile.toJson()));
+  }
+
   // #***! после логина переносим pending на настоящий id
   static Future<void> commitPendingSpoof(int accountId) async {
     final prefs = await SharedPreferences.getInstance();

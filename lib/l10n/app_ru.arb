@@ -28,6 +28,13 @@
   "serverSettingsSaved": "Настройки сервера применены",
   "serverReconnectFailed": "Не удалось подключиться к серверу",
   "loginSignInWithQr": "По QR code",
+  "qrLoginTitle": "Вход по QR-коду",
+  "qrLoginInstructions": "Откройте MAX на телефоне или компьютере, где вы уже вошли, перейдите в «Устройства», выберите подключение устройства и отсканируйте этот код.",
+  "qrLoginLoading": "Получаем код…",
+  "qrLoginExpiresIn": "Код обновится через {time}",
+  "qrLoginRefresh": "Новый код",
+  "qrLoginSigningIn": "Входим…",
+  "qrLoginFailed": "Не удалось получить QR-код",
   "loginSignInWithToken": "По токену",
   "tokenLoginTitle": "Вход по токену",
   "tokenLoginTokenLabel": "Токен",
@@ -2444,5 +2451,7 @@
   "limitFileTooLarge": "Файл слишком большой. Максимум {size}.",
   "limitImageTooLarge": "Картинка слишком большая. Максимум {size}.",
   "limitAudioLength": "Максимальная длина записи {duration}.",
-  "limitMessageLength": "В сообщении может быть не больше {count} символов."
+  "limitMessageLength": "В сообщении может быть не больше {count} символов.",
+  "qrUploadsUnsupported": "Вложения пока недоступны для аккаунтов, подключённых по QR.",
+  "qrSharingUnsupported": "Пересылка в чаты пока недоступна для аккаунтов, подключённых по QR."
 }

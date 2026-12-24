@@ -260,6 +260,48 @@ abstract class AppLocalizations {
   /// **'Sign in with QR code'**
   String get loginSignInWithQr;
 
+  /// No description provided for @qrLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with QR code'**
+  String get qrLoginTitle;
+
+  /// No description provided for @qrLoginInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Open MAX on a phone or computer where you\'re already signed in, go to Devices, choose to connect a device and scan this code.'**
+  String get qrLoginInstructions;
+
+  /// No description provided for @qrLoginLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting a code…'**
+  String get qrLoginLoading;
+
+  /// No description provided for @qrLoginExpiresIn.
+  ///
+  /// In en, this message translates to:
+  /// **'The code will refresh in {time}'**
+  String qrLoginExpiresIn(String time);
+
+  /// No description provided for @qrLoginRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'New code'**
+  String get qrLoginRefresh;
+
+  /// No description provided for @qrLoginSigningIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in…'**
+  String get qrLoginSigningIn;
+
+  /// No description provided for @qrLoginFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t get a QR code'**
+  String get qrLoginFailed;
+
   /// No description provided for @loginSignInWithToken.
   ///
   /// In en, this message translates to:
@@ -14023,6 +14065,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A message can have at most {count} characters.'**
   String limitMessageLength(int count);
+
+  /// No description provided for @qrUploadsUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments aren\'t available for QR-linked accounts yet.'**
+  String get qrUploadsUnsupported;
+
+  /// No description provided for @qrSharingUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing into chats isn\'t available for QR-linked accounts yet.'**
+  String get qrSharingUnsupported;
 }
 
 class _AppLocalizationsDelegate

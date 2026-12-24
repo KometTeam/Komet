@@ -301,7 +301,7 @@ class PushService {
   Future<void> unregister() async {
     if (!_initialized || _token == null) return;
     final account = _account;
-    if (account != null) {
+    if (account != null && !(_api?.isWebSession ?? false)) {
       try {
         await account.unregisterPushToken(_token!);
       } catch (e) {
@@ -320,6 +320,10 @@ class PushService {
     final account = _account;
     final api = _api;
     if (account == null || api == null) return;
+    if (api.isWebSession) {
+      logger.i('Push: web/QR-сессия — регистрация FCM-токена пропущена');
+      return;
+    }
     if (api.state != SessionState.online) return;
     final token = _token;
     if (token == null || token.isEmpty) return;

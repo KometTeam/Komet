@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,7 @@ import 'package:komet/l10n/terms_of_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'code_confirmation_screen.dart';
 import 'token_login_screen.dart';
+import 'qr_login_screen.dart';
 import 'select_country_screen.dart';
 import 'call_out_confirmation_screen.dart';
 import 'phone_input_formatter.dart';
@@ -704,6 +706,23 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  bool get _qrLoginAvailable =>
+      BuildProfile.qrLogin &&
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android;
+
+  void _openQrLogin() {
+    if (!_qrLoginAvailable) return;
+    if (!_isTOSRead) {
+      _showTOS(context);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const QrLoginScreen()),
+    );
+  }
+
   void _showOtherLoginMethods(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
@@ -721,7 +740,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (BuildProfile.qrLogin)
+                if (_qrLoginAvailable)
                   ListTile(
                     leading: Icon(Symbols.qr_code_2, color: cs.onSurface),
                     title: Text(
@@ -734,6 +753,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     onTap: () {
                       Navigator.pop(context);
+                      _openQrLogin();
                     },
                   ),
                 if (BuildProfile.tokenLogin)
@@ -981,7 +1001,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : const SizedBox.shrink(),
                           ),
                           const SizedBox(height: 12),
-                          if (BuildProfile.qrLogin || BuildProfile.tokenLogin)
+                          if (_qrLoginAvailable || BuildProfile.tokenLogin)
                             TextButton(
                               onPressed: () => _showOtherLoginMethods(context),
                               child: Text(

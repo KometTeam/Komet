@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:kolibri/kolibri.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 
 import '../core/cache/self_presence.dart';
@@ -18,6 +19,7 @@ import '../core/protocol/opcode_map.dart';
 import '../core/protocol/packet.dart';
 import '../core/storage/device_identity.dart';
 import '../core/storage/spoofing_service.dart';
+import '../core/storage/token_storage.dart';
 import '../core/transport/dispatcher.dart';
 import '../core/transport/tls_config.dart';
 import '../core/transport/traffic_monitor.dart';
@@ -27,7 +29,9 @@ import '../core/utils/app_foreground.dart';
 import '../core/utils/debug_session_log.dart';
 import '../core/utils/device_locale.dart';
 import '../core/utils/logger.dart';
+import '../core/webpush/max_web_socket.dart' show MaxWebDevice;
 import 'login_gate.dart';
+import 'web_transport.dart';
 
 // #***! состояния сеськи
 enum SessionState { disconnected, connecting, connected, online }
@@ -39,6 +43,12 @@ class Api {
   final int _instanceNo = ++_instanceCount;
 
   KolibriSession? _session;
+
+  WebTransport? _web;
+  StreamSubscription<(int, Map<String, dynamic>)>? _webPushSub;
+  MaxWebDevice? _pendingWebIdentity;
+  bool _pendingWeb = false;
+  static const String _webIdentityKeyPrefix = 'web_identity_';
 
   final PacketDispatcher _dispatcher = PacketDispatcher();
   StreamSubscription<(int, Map<String, dynamic>)>? _pushSub;
@@ -156,6 +166,13 @@ class Api {
 
     KolibriSession? built;
     try {
+      final webDevice = await _resolveWebDevice();
+      if (gen != _connectGen) return;
+      if (webDevice != null) {
+        await _connectWeb(gen, webDevice);
+        return;
+      }
+
       bool useBypass;
       try {
         // #***! Если обход впн подвиснет нахуй пойдет
@@ -288,6 +305,119 @@ class Api {
     }
   }
 
+  bool get isWebSession => _web != null;
+
+  void beginWebLogin(MaxWebDevice identity) {
+    _pendingWeb = true;
+    _pendingWebIdentity = identity;
+  }
+
+  Future<void> commitWebIdentity(int accountId) async {
+    final identity = _pendingWebIdentity;
+    _pendingWeb = false;
+    if (identity == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      '$_webIdentityKeyPrefix$accountId',
+      jsonEncode(identity.toJson()),
+    );
+  }
+
+  Future<void> cancelWebLogin() async {
+    _pendingWeb = false;
+    _pendingWebIdentity = null;
+    if (_web != null) await reconnectPreLogin();
+  }
+
+  Future<void> clearWebIdentity(int accountId) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('$_webIdentityKeyPrefix$accountId');
+  }
+
+  Future<bool> isWebAccount(int accountId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('$_webIdentityKeyPrefix$accountId');
+    return raw != null && raw.isNotEmpty;
+  }
+
+  Future<MaxWebDevice?> _resolveWebDevice() async {
+    if (_pendingWeb && _pendingWebIdentity != null) return _pendingWebIdentity;
+    final id = int.tryParse(spoofScope ?? '') ??
+        await TokenStorage.getActiveAccountId();
+    if (id == null) return null;
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('$_webIdentityKeyPrefix$id');
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      return MaxWebDevice.fromJson(jsonDecode(raw) as Map<Object?, Object?>);
+    } catch (e) {
+      logger.w('web-идентичность $id не читается: $e');
+      return null;
+    }
+  }
+
+  Future<void> _connectWeb(int gen, MaxWebDevice device) async {
+    final web = WebTransport(device: device);
+    _web = web;
+    _webPushSub?.cancel();
+    _webPushSub = web.pushes.listen(_onPush);
+    unawaited(
+      web.onClosed.then((_) {
+        if (identical(web, _web)) _onDisconnected();
+      }),
+    );
+    _userAgent = device.toHandshakeUserAgent().cast<dynamic, dynamic>();
+    _deviceId = device.deviceId;
+    TrafficMonitor.instance.recordEvent('connect', endpoint: 'web.max.ru');
+    _setSessionState(SessionState.connected);
+
+    WebHandshakeInfo info;
+    try {
+      logger.i('connect(web): сокет готов, session-init');
+      info = await web.connect();
+    } catch (e) {
+      if (gen != _connectGen) return;
+      await _handleConnectFailure(e, phase: 'Ошибка web-хэндшейка');
+      return;
+    }
+    if (gen != _connectGen) return;
+
+    _callsSeed = info.callsSeed;
+    _registrationCountries = _parseRegistrationCountries(info.payload);
+    _sessionState = SessionState.online;
+    _sessionEpoch++;
+    _cancelConnectWatchdog();
+    _startWebLiveness();
+    logger.i('web-сессия онлайн, session-init ок');
+
+    final autoLogin = _onReconnectCallback != null && !_suppressReconnectLogin;
+    if (autoLogin) {
+      try {
+        await _onReconnectCallback!();
+      } catch (e) {
+        logger.w('Авто-логин web при хэндшейке не удался: $e');
+      }
+    }
+    if (gen != _connectGen) return;
+    if (_loginGate.loginUnanswered || _loginGate.loginRejected) {
+      await _handleConnectFailure(
+        StateError(
+          _loginGate.loginRejected
+              ? 'сервер отклонил вход'
+              : 'сервер не ответил на вход',
+        ),
+        phase: 'Авто-логин web',
+      );
+      return;
+    }
+    _loginGate.open();
+    _reconnectAttempts = 0;
+    if (_sessionState == SessionState.online) {
+      _stateController.add(SessionState.online);
+      _handshakeSuccessController.add(info.deviceName ?? 'Web');
+    }
+  }
+
   // #***! сторож коннекта
   void _armConnectWatchdog(int gen) {
     _connectWatchdog?.cancel();
@@ -368,12 +498,35 @@ class Api {
     final initialSession = _session;
     final awaitsSession =
         beforeSend == null && _sessionState == SessionState.connecting;
-    if (initialSession == null && !awaitsSession) {
+    if (initialSession == null && _web == null && !awaitsSession) {
       throw StateError('Нет соединения (${Opcode.name(opcode)})');
     }
     if (opcode != Opcode.login) {
       await _loginGate.wait(ServerConfig.requestTimeout, Opcode.name(opcode));
     }
+
+    final web = _web;
+    if (web != null) {
+      if (opcode == Opcode.login) _loginGate.noteLoginSent();
+      beforeSend?.call();
+      final packet = await web
+          .request(opcode, Map<String, dynamic>.from(payload))
+          .timeout(
+            ServerConfig.requestTimeout,
+            onTimeout: () {
+              if (identical(web, _web)) unawaited(_probeLiveness());
+              throw TimeoutException('${Opcode.name(opcode)} таймаут');
+            },
+          );
+      return _finishResponse(
+        opcode,
+        packet,
+        silent: silent,
+        errorKey: web.errorKeyOf(packet),
+        isCurrent: identical(web, _web),
+      );
+    }
+
     final session = _session;
     if (session == null) {
       throw StateError('Нет соединения (${Opcode.name(opcode)})');
@@ -399,7 +552,23 @@ class Api {
       opcode: resp.opcode,
       payload: resp.payload,
     );
-    if (opcode == Opcode.login && identical(session, _session)) {
+    return _finishResponse(
+      opcode,
+      packet,
+      silent: silent,
+      errorKey: resp.errorKey,
+      isCurrent: identical(session, _session),
+    );
+  }
+
+  Packet _finishResponse(
+    int opcode,
+    Packet packet, {
+    required bool silent,
+    required String? errorKey,
+    required bool isCurrent,
+  }) {
+    if (opcode == Opcode.login && isCurrent) {
       _loginGate.noteLoginAnswer(ok: !packet.isError);
     }
 
@@ -414,12 +583,11 @@ class Api {
       }
       final text = _serverErrorText(packet.payload);
       if (text != null && !silent) _errorController.add(text);
-      final err = PacketError(
+      throw PacketError(
         messageFromErrorPayload(packet.payload),
-        errorKey: resp.errorKey,
+        errorKey: errorKey,
         serverText: text,
       );
-      throw err;
     }
     return packet;
   }
@@ -812,9 +980,24 @@ class Api {
   /// Пробный запрос-пинг: если не ответил — форсируем реконнект.
   Future<void> _probeLiveness() async {
     if (_sessionState != SessionState.online) return;
+    final epoch = _sessionEpoch;
+    final web = _web;
+    if (web != null) {
+      try {
+        await web
+            .request(Opcode.ping, {'interactive': !KometSettings.ghostMode.value})
+            .timeout(const Duration(seconds: 6));
+      } catch (_) {
+        if (_sessionEpoch != epoch || _sessionState != SessionState.online) {
+          return;
+        }
+        logger.w('web пробный пинг не прошёл — реконнект');
+        await _forceReconnect();
+      }
+      return;
+    }
     final session = _session;
     if (session == null) return;
-    final epoch = _sessionEpoch;
     try {
       await session
           .requestMapFull(Opcode.ping, {
@@ -848,9 +1031,14 @@ class Api {
     _livenessTimer = null;
     _pushSub?.cancel();
     _pushSub = null;
+    _webPushSub?.cancel();
+    _webPushSub = null;
     _wireLogSub?.cancel();
     _wireLogSub = null;
     _lastInteractive = null;
+    final web = _web;
+    _web = null;
+    if (web != null) unawaited(web.close());
     final session = _session;
     _session = null;
     if (session != null) _releaseSession(session);
@@ -932,6 +1120,15 @@ class Api {
     _livenessTimer = Timer.periodic(_livenessInterval, (_) => _tickLiveness());
   }
 
+  void _startWebLiveness() {
+    _livenessTimer?.cancel();
+    _lastInteractive = !KometSettings.ghostMode.value;
+    _livenessTimer = Timer.periodic(ServerConfig.pingInterval, (_) {
+      if (_web == null || _sessionState != SessionState.online) return;
+      unawaited(_probeLiveness());
+    });
+  }
+
   // #***! заодно синхроним невидимку
   void _tickLiveness() {
     final session = _session;
@@ -958,8 +1155,25 @@ class Api {
 
   // #***! ручная смена невидимки из настроек
   void sendPing({required bool interactive}) {
+    if (_sessionState != SessionState.online) return;
+    final web = _web;
+    if (web != null) {
+      _lastInteractive = interactive;
+      unawaited(
+        web.request(Opcode.ping, {'interactive': interactive}).then<void>(
+          (_) {},
+          onError: (Object _) {},
+        ),
+      );
+      if (interactive) {
+        SelfPresence.markOnline();
+      } else {
+        SelfPresence.markOfflineFromPing();
+      }
+      return;
+    }
     final session = _session;
-    if (session != null && _sessionState == SessionState.online) {
+    if (session != null) {
       try {
         session.setPingInteractive(interactive: interactive);
       } catch (_) {}

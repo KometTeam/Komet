@@ -36,7 +36,7 @@ abstract final class BuildProfile {
   /// hidden; the connect handshake still sends the stored device profile.
   static const bool spoofUi = !isStore && !isAppStoreBuild;
   static const bool tokenLogin = false;
-  static const bool qrLogin = false;
+  static const bool qrLogin = true;
   static const bool devTools = !isStoreRelease;
   static const bool insecureTransport = !isStoreRelease;
   static const bool trafficCapture = !isStoreRelease;
