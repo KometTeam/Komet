@@ -10,6 +10,7 @@ import 'package:komet/core/protocol/packet.dart';
 import 'package:komet/frontend/screens/stories/story_viewers_popover.dart';
 import 'package:komet/l10n/app_localizations.dart';
 import 'package:komet/models/story.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _StatsApi extends Api {
   final requests = <(int, Map<dynamic, dynamic>)>[];
@@ -76,6 +77,7 @@ void main() {
   });
 
   setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
     for (var id = 1000; id < 1060; id++) {
       ContactCache.put(id, 'Synthetic $id');
       ContactCache.putOptions(id, const {});
