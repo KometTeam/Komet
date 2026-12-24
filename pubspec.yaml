@@ -98,7 +98,7 @@ dependencies:
   flutter_webrtc:
     git:
       url: https://github.com/KometTeam/flutter-webrtc.git
-      ref: 8fcca4e41c6f4e736fb1b48dc8d86638ff01c9bf
+      ref: fa55b147fa96ed0efc5bf29c531b68e24b20d86b
   record: ^6.0.0
   opus_dart: ^3.0.1
   opus_flutter_android: ^3.0.1
