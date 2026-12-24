@@ -11,6 +11,8 @@ import 'package:komet/core/config/app_colors.dart';
 import 'package:komet/core/config/app_composer_background.dart';
 import 'package:komet/core/config/app_composer_style.dart';
 import 'package:komet/core/config/app_frost.dart';
+import 'package:komet/core/config/app_send_on_enter.dart';
+import 'package:komet/core/config/input_platform.dart';
 import 'package:komet/backend/modules/forward_sender.dart';
 import 'package:komet/frontend/screens/chats/chat/upload_status.dart';
 import 'package:komet/frontend/screens/chats/chat/video_note_controller.dart';
@@ -135,6 +137,76 @@ class ComposerInputBar extends StatelessWidget {
     );
   }
 
+  void _sendIfReady(bool hasForward) {
+    if (hasText.value || hasForward || forceSend) onSendText();
+  }
+
+  KeyEventResult _handleEnter(
+    KeyEvent event, {
+    required bool sendOnEnter,
+    required bool hasForward,
+  }) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.enter) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    final sends =
+        sendOnEnter || keyboard.isControlPressed || keyboard.isMetaPressed;
+    if (!sends || keyboard.isShiftPressed) return KeyEventResult.ignored;
+    _sendIfReady(hasForward);
+    return KeyEventResult.handled;
+  }
+
+  Widget _textField(ColorScheme cs, bool hasForward) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppSendOnEnter.current,
+      builder: (context, sendOnEnter, _) {
+        final showsSendKey = sendOnEnter && isTouchPlatform;
+        return Focus(
+          onKeyEvent: (_, event) => _handleEnter(
+            event,
+            sendOnEnter: sendOnEnter,
+            hasForward: hasForward,
+          ),
+          child: PasteMediaScope(
+            onPaste: onPasteMedia,
+            child: TextField(
+              controller: messageController,
+              focusNode: messageFocusNode,
+              readOnly: readOnly,
+              style: TextStyle(color: cs.onSurface, fontSize: 16),
+              maxLines: null,
+              inputFormatters: [
+                MessageLengthFormatter(controller: messageController),
+              ],
+              keyboardType: TextInputType.multiline,
+              textInputAction: showsSendKey
+                  ? TextInputAction.send
+                  : TextInputAction.newline,
+              onEditingComplete: showsSendKey
+                  ? () => _sendIfReady(hasForward)
+                  : null,
+              textCapitalization: TextCapitalization.sentences,
+              textAlignVertical: TextAlignVertical.center,
+              contextMenuBuilder: contextMenuBuilder,
+              contentInsertionConfiguration: _insertionConfig(onInsertContent),
+              decoration: InputDecoration(
+                hintText:
+                    hintText ??
+                    AppLocalizations.of(context)?.composerHintMessage,
+                hintStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 16),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _build(BuildContext context, ForwardRequest? request) {
     final cs = Theme.of(context).colorScheme;
     final mutedIcon = cs.onSurfaceVariant.withValues(alpha: 0.85);
@@ -190,7 +262,11 @@ class ComposerInputBar extends StatelessWidget {
                       width: _controlSize,
                       height: _controlSize,
                       child: Center(
-                        child: Icon(Symbols.apps, color: cs.onPrimary, size: 24),
+                        child: Icon(
+                          Symbols.apps,
+                          color: cs.onPrimary,
+                          size: 24,
+                        ),
                       ),
                     ),
                   ),
@@ -260,73 +336,7 @@ class ComposerInputBar extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 12),
                                     ],
-                                    Expanded(
-                                      child: Focus(
-                                        onKeyEvent: (node, event) {
-                                          if (event is KeyDownEvent &&
-                                              event.logicalKey ==
-                                                  LogicalKeyboardKey.enter &&
-                                              !HardwareKeyboard
-                                                  .instance
-                                                  .isShiftPressed) {
-                                            if (hasText.value ||
-                                                hasForward ||
-                                                forceSend) {
-                                              onSendText();
-                                            }
-                                            return KeyEventResult.handled;
-                                          }
-                                          return KeyEventResult.ignored;
-                                        },
-                                        child: PasteMediaScope(
-                                          onPaste: onPasteMedia,
-                                          child: TextField(
-                                            controller: messageController,
-                                            focusNode: messageFocusNode,
-                                            readOnly: readOnly,
-                                            style: TextStyle(
-                                              color: cs.onSurface,
-                                              fontSize: 16,
-                                            ),
-                                            maxLines: null,
-                                            inputFormatters: [
-                                              MessageLengthFormatter(
-                                                controller: messageController,
-                                              ),
-                                            ],
-                                            keyboardType:
-                                                TextInputType.multiline,
-                                            textCapitalization:
-                                                TextCapitalization.sentences,
-                                            textAlignVertical:
-                                                TextAlignVertical.center,
-                                            contextMenuBuilder:
-                                                contextMenuBuilder,
-                                            contentInsertionConfiguration:
-                                                _insertionConfig(
-                                                  onInsertContent,
-                                                ),
-                                            decoration: InputDecoration(
-                                              hintText:
-                                                  hintText ??
-                                                  AppLocalizations.of(
-                                                    context,
-                                                  )?.composerHintMessage,
-                                              hintStyle: TextStyle(
-                                                color: cs.onSurfaceVariant,
-                                                fontSize: 16,
-                                              ),
-                                              border: InputBorder.none,
-                                              isDense: true,
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 10,
-                                                  ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                                    Expanded(child: _textField(cs, hasForward)),
                                     if (showAttachButton)
                                       _AttachButton(
                                         onOpen: onOpenAttach,

@@ -37,6 +37,7 @@ import 'core/config/app_language.dart';
 import 'core/config/app_amoled.dart';
 import 'core/config/app_badge.dart';
 import 'core/config/app_notifications.dart';
+import 'core/config/app_send_on_enter.dart';
 import 'core/config/app_show_extra_info.dart';
 import 'core/config/app_spectrum_background.dart';
 import 'core/config/app_message_gradient.dart';
@@ -299,6 +300,7 @@ void main(List<String> args) async {
   final phonebookNamesFuture = AppPhonebookNames.load();
   final linkPreviewFuture = AppLinkPreview.load();
   final uncheckedLinksFuture = AppUncheckedLinks.load();
+  final sendOnEnterFuture = AppSendOnEnter.load();
   final cacheLimitFuture = AppCacheLimit.load();
   final videoNoteResolutionFuture = AppVideoNoteResolution.load();
   final videoNoteFpsFuture = AppVideoNoteFps.load();
@@ -381,6 +383,7 @@ void main(List<String> args) async {
     phonebookNamesFuture,
     linkPreviewFuture,
     uncheckedLinksFuture,
+    sendOnEnterFuture,
     cacheLimitFuture,
     videoNoteResolutionFuture,
     videoNoteFpsFuture,

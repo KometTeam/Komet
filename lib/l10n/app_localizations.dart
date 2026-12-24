@@ -2792,6 +2792,30 @@ abstract class AppLocalizations {
   /// **'Video messages'**
   String get chatSettingsAutoplayVideoNote;
 
+  /// No description provided for @chatSettingsInputTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Message input'**
+  String get chatSettingsInputTitle;
+
+  /// No description provided for @chatSettingsSendOnEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Send with Enter'**
+  String get chatSettingsSendOnEnter;
+
+  /// No description provided for @chatSettingsSendOnEnterHintTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, Enter starts a new line'**
+  String get chatSettingsSendOnEnterHintTouch;
+
+  /// No description provided for @chatSettingsSendOnEnterHintDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift+Enter starts a new line. When off, Enter starts a new line and Ctrl+Enter sends'**
+  String get chatSettingsSendOnEnterHintDesktop;
+
   /// No description provided for @chatSettingsReactionsTitle.
   ///
   /// In en, this message translates to:

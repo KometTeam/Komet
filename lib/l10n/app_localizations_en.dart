@@ -1443,6 +1443,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatSettingsAutoplayVideoNote => 'Video messages';
 
   @override
+  String get chatSettingsInputTitle => 'Message input';
+
+  @override
+  String get chatSettingsSendOnEnter => 'Send with Enter';
+
+  @override
+  String get chatSettingsSendOnEnterHintTouch =>
+      'When off, Enter starts a new line';
+
+  @override
+  String get chatSettingsSendOnEnterHintDesktop =>
+      'Shift+Enter starts a new line. When off, Enter starts a new line and Ctrl+Enter sends';
+
+  @override
   String get chatSettingsReactionsTitle => 'Reactions';
 
   @override

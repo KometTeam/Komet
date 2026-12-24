@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/config/app_fonts.dart';
+import '../../../core/config/app_send_on_enter.dart';
+import '../../../core/config/input_platform.dart';
 import '../../../core/config/komet_settings.dart';
 import '../../../core/security/archive_lock.dart';
 import '../../../core/utils/haptics.dart';
@@ -121,6 +123,24 @@ class _ChatsSettingsSection extends StatelessWidget {
               ),
             ),
             const _ArchiveLockTile(),
+          ],
+        ),
+        const SizedBox(height: 20),
+        SectionHeader(
+          l10n.chatSettingsInputTitle,
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+        ),
+        SettingsCard(
+          children: [
+            _toggle(
+              AppSendOnEnter.current,
+              AppSendOnEnter.save,
+              Symbols.keyboard_return,
+              l10n.chatSettingsSendOnEnter,
+              subtitle: isTouchPlatform
+                  ? l10n.chatSettingsSendOnEnterHintTouch
+                  : l10n.chatSettingsSendOnEnterHintDesktop,
+            ),
           ],
         ),
         const SizedBox(height: 20),

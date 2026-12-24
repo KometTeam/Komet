@@ -1450,6 +1450,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatSettingsAutoplayVideoNote => 'Видеосообщения';
 
   @override
+  String get chatSettingsInputTitle => 'Ввод сообщений';
+
+  @override
+  String get chatSettingsSendOnEnter => 'Отправлять по Enter';
+
+  @override
+  String get chatSettingsSendOnEnterHintTouch =>
+      'Если выключено, Enter переносит строку';
+
+  @override
+  String get chatSettingsSendOnEnterHintDesktop =>
+      'Shift+Enter переносит строку. Если выключено, Enter переносит строку, а Ctrl+Enter отправляет';
+
+  @override
   String get chatSettingsReactionsTitle => 'Реакции';
 
   @override
