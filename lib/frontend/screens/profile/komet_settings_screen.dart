@@ -191,6 +191,27 @@ class KometSettingsScreen extends StatelessWidget {
                 ),
               ],
             ),
+            if (BuildProfile.callExtras) ...[
+              const SizedBox(height: 20),
+              SectionHeader(
+                l10n.kometSettingsCallsHeader,
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              ),
+              SettingsCard(
+                children: [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: KometSettings.callExtras,
+                    builder: (context, value, _) => SettingsToggleTile(
+                      icon: Symbols.add_call,
+                      label: l10n.kometSettingsCallExtrasLabel,
+                      subtitle: l10n.kometSettingsCallExtrasSubtitle,
+                      value: value,
+                      onChanged: KometSettings.setCallExtras,
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 20),
             SectionHeader(
               l10n.kometSettingsDebugHeader,
@@ -219,7 +240,7 @@ class KometSettingsScreen extends StatelessWidget {
   Future<void> _setGhostMode(bool value) async {
     await KometSettings.setGhostMode(value);
     api.sendPing(interactive: !value);
-    if (!KometSettings.readReceiptsStayLocal) {
+    if (!value && !KometSettings.readReceiptsStayLocal) {
       await chats.revealAllLocalReads(api);
     }
   }

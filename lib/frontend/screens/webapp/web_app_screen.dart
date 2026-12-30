@@ -5,6 +5,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../backend/modules/webapp.dart';
+import '../../../core/links/external_callback.dart';
 import '../../../core/storage/spoofing_service.dart';
 import '../../../core/utils/link_opener.dart';
 import '../../../core/utils/logger.dart';
@@ -196,7 +197,10 @@ class _WebAppScreenState extends State<WebAppScreen> {
   ) async {
     final uri = action.request.url;
     final callback = widget.onExternalCallback;
-    if (callback != null && uri?.queryParameters['externalCallback'] == '1') {
+    if (callback != null &&
+        action.isForMainFrame != false &&
+        uri != null &&
+        isMaxExternalCallback(Uri.parse(uri.toString()))) {
       try {
         final accountId = await TokenStorage.getActiveAccountId();
         if (accountId == null || accountId != _bridge?.accountId) {

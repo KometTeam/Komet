@@ -7,6 +7,7 @@ import 'package:video_player/video_player.dart';
 import 'audio_file_track.dart';
 import 'audio_playback_controller.dart';
 import 'voice_audio_controller.dart';
+import 'video_audio.dart';
 
 // #***! что играет сейчас, голосовое кружок или музыка
 enum PlaybackKind { voice, videoNote, audioFile }
@@ -202,6 +203,7 @@ class MediaPlayback {
     videoNote.value = track;
     primary.value = PlaybackKind.videoNote;
     track.controller.setPlaybackSpeed(videoNoteSpeed.value);
+    VideoNoteAudioFocus.instance.follow(track.controller);
   }
 
   void cycleVideoNoteSpeed() {
@@ -219,6 +221,7 @@ class MediaPlayback {
   bool _clearVideoNote() {
     final track = videoNote.value;
     if (track == null) return false;
+    VideoNoteAudioFocus.instance.follow(null);
     track.controller.pause();
     track.controller.seekTo(Duration.zero);
     videoNote.value = null;

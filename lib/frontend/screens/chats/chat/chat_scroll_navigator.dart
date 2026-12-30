@@ -55,6 +55,7 @@ class ChatScrollNavigator {
     required this.initialMessageIdOf,
     required this.initialMessageTimeOf,
     required this.onNavigated,
+    this.onJump,
   });
 
   final ChatScrollController scrollController;
@@ -82,6 +83,7 @@ class ChatScrollNavigator {
   final String? Function() initialMessageIdOf;
   final int? Function() initialMessageTimeOf;
   final VoidCallback onNavigated;
+  final VoidCallback? onJump;
 
   static const double jumpCacheExtentPx = 800.0;
   static const double defaultAlignment = 0.32;
@@ -197,6 +199,7 @@ class ChatScrollNavigator {
     bool highlight = true,
   }) async {
     if (!isMounted()) return;
+    onJump?.call();
     final token = ++_navToken;
     _settleTimer?.cancel();
     if (fromId != null && fromId != id) _pushReturnPoint(fromId);
@@ -461,6 +464,7 @@ class ChatScrollNavigator {
   }
 
   void scrollToBottom() {
+    onJump?.call();
     flushDeferredMessages();
     _returnStack.clear();
     unreadBelow.value = 0;

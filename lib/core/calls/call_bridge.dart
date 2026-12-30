@@ -109,6 +109,39 @@ class CallBridge {
     }
   }
 
+  Future<void> setProximity(bool enabled) async {
+    if (!_android) return;
+    try {
+      await _method.invokeMethod<void>('setProximity', {'enabled': enabled});
+    } catch (e) {
+      logger.w('CallBridge.setProximity: enabled=$enabled $e');
+    }
+  }
+
+  Future<void> setRingback(bool on) async {
+    if (!_android) return;
+    try {
+      await _method.invokeMethod<void>('setRingback', {'on': on});
+    } catch (e) {
+      logger.w('CallBridge.setRingback: $e');
+    }
+  }
+
+  Future<void> ringIncoming({
+    required String conversationId,
+    String? tone,
+  }) async {
+    if (!_android) return;
+    try {
+      await _method.invokeMethod<void>('ringIncoming', {
+        'conversationId': conversationId,
+        'tone': ?tone,
+      });
+    } catch (e) {
+      logger.w('CallBridge.ringIncoming: $e');
+    }
+  }
+
   Future<void> dropOngoing() async {
     if (!_android) return;
     try {

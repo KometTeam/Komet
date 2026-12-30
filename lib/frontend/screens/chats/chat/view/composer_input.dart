@@ -11,10 +11,14 @@ import 'package:komet/core/config/app_colors.dart';
 import 'package:komet/core/config/app_composer_background.dart';
 import 'package:komet/core/config/app_composer_style.dart';
 import 'package:komet/core/config/app_frost.dart';
+import 'package:komet/core/config/app_send_on_enter.dart';
+import 'package:komet/core/config/input_platform.dart';
 import 'package:komet/backend/modules/forward_sender.dart';
 import 'package:komet/frontend/screens/chats/chat/upload_status.dart';
 import 'package:komet/frontend/screens/chats/chat/video_note_controller.dart';
 import 'package:komet/frontend/screens/chats/chat/voice_record_controller.dart';
+import 'package:komet/frontend/screens/chats/chat/view/recording_options_sheet.dart';
+import 'package:komet/frontend/screens/chats/chat/view/voice_draft.dart';
 import 'package:komet/frontend/widgets/composer_morph_icon.dart';
 import 'package:komet/frontend/widgets/glossy_pill.dart';
 import 'package:komet/frontend/widgets/liquid_glass.dart';
@@ -26,6 +30,8 @@ import 'package:komet/frontend/widgets/reply_preview.dart';
 import 'package:komet/frontend/widgets/rich_message_controller.dart';
 import 'package:komet/l10n/app_localizations.dart';
 
+import 'composer_metrics.dart';
+
 class ComposerInputBar extends StatelessWidget {
   const ComposerInputBar({
     super.key,
@@ -35,6 +41,7 @@ class ComposerInputBar extends StatelessWidget {
     required this.background,
     this.backdropKey,
     required this.attachAnim,
+    this.trayAnim,
     required this.replyTo,
     required this.forward,
     required this.myId,
@@ -81,6 +88,7 @@ class ComposerInputBar extends StatelessWidget {
   final ComposerBackground background;
   final BackdropKey? backdropKey;
   final Animation<double> attachAnim;
+  final Animation<double>? trayAnim;
   final ValueListenable<CachedMessage?> replyTo;
   final ValueListenable<ForwardRequest?> forward;
   final int myId;
@@ -125,6 +133,73 @@ class ComposerInputBar extends StatelessWidget {
     return ValueListenableBuilder<ForwardRequest?>(
       valueListenable: forward,
       builder: (context, request, _) => _build(context, request),
+    );
+  }
+
+  void _sendIfReady(bool hasForward) {
+    if (hasText.value || hasForward || forceSend) onSendText();
+  }
+
+  KeyEventResult _handleEnter(
+    KeyEvent event, {
+    required bool sendOnEnter,
+    required bool hasForward,
+  }) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.enter) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    final sends =
+        sendOnEnter || keyboard.isControlPressed || keyboard.isMetaPressed;
+    if (!sends || keyboard.isShiftPressed) return KeyEventResult.ignored;
+    _sendIfReady(hasForward);
+    return KeyEventResult.handled;
+  }
+
+  Widget _textField(ColorScheme cs, bool hasForward) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppSendOnEnter.current,
+      builder: (context, sendOnEnter, _) {
+        final showsSendKey = sendOnEnter && isTouchPlatform;
+        return Focus(
+          onKeyEvent: (_, event) => _handleEnter(
+            event,
+            sendOnEnter: sendOnEnter,
+            hasForward: hasForward,
+          ),
+          child: PasteMediaScope(
+            onPaste: onPasteMedia,
+            child: TextField(
+              controller: messageController,
+              focusNode: messageFocusNode,
+              readOnly: readOnly,
+              style: TextStyle(color: cs.onSurface, fontSize: 16),
+              maxLines: null,
+              keyboardType: TextInputType.multiline,
+              textInputAction: showsSendKey
+                  ? TextInputAction.send
+                  : TextInputAction.newline,
+              onEditingComplete: showsSendKey
+                  ? () => _sendIfReady(hasForward)
+                  : null,
+              textCapitalization: TextCapitalization.sentences,
+              textAlignVertical: TextAlignVertical.center,
+              contextMenuBuilder: contextMenuBuilder,
+              contentInsertionConfiguration: _insertionConfig(onInsertContent),
+              decoration: InputDecoration(
+                hintText:
+                    hintText ??
+                    AppLocalizations.of(context)?.composerHintMessage,
+                hintStyle: TextStyle(color: cs.onSurfaceVariant, fontSize: 16),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -183,7 +258,11 @@ class ComposerInputBar extends StatelessWidget {
                       width: _controlSize,
                       height: _controlSize,
                       child: Center(
-                        child: Icon(Symbols.apps, color: cs.onPrimary, size: 24),
+                        child: Icon(
+                          Symbols.apps,
+                          color: cs.onPrimary,
+                          size: 24,
+                        ),
                       ),
                     ),
                   ),
@@ -253,68 +332,7 @@ class ComposerInputBar extends StatelessWidget {
                                       ),
                                       const SizedBox(width: 12),
                                     ],
-                                    Expanded(
-                                      child: Focus(
-                                        onKeyEvent: (node, event) {
-                                          if (event is KeyDownEvent &&
-                                              event.logicalKey ==
-                                                  LogicalKeyboardKey.enter &&
-                                              !HardwareKeyboard
-                                                  .instance
-                                                  .isShiftPressed) {
-                                            if (hasText.value ||
-                                                hasForward ||
-                                                forceSend) {
-                                              onSendText();
-                                            }
-                                            return KeyEventResult.handled;
-                                          }
-                                          return KeyEventResult.ignored;
-                                        },
-                                        child: PasteMediaScope(
-                                          onPaste: onPasteMedia,
-                                          child: TextField(
-                                            controller: messageController,
-                                            focusNode: messageFocusNode,
-                                            readOnly: readOnly,
-                                            style: TextStyle(
-                                              color: cs.onSurface,
-                                              fontSize: 16,
-                                            ),
-                                            maxLines: null,
-                                            keyboardType:
-                                                TextInputType.multiline,
-                                            textCapitalization:
-                                                TextCapitalization.sentences,
-                                            textAlignVertical:
-                                                TextAlignVertical.center,
-                                            contextMenuBuilder:
-                                                contextMenuBuilder,
-                                            contentInsertionConfiguration:
-                                                _insertionConfig(
-                                                  onInsertContent,
-                                                ),
-                                            decoration: InputDecoration(
-                                              hintText:
-                                                  hintText ??
-                                                  AppLocalizations.of(
-                                                    context,
-                                                  )?.composerHintMessage,
-                                              hintStyle: TextStyle(
-                                                color: cs.onSurfaceVariant,
-                                                fontSize: 16,
-                                              ),
-                                              border: InputBorder.none,
-                                              isDense: true,
-                                              contentPadding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 10,
-                                                  ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                                    Expanded(child: _textField(cs, hasForward)),
                                     if (showAttachButton)
                                       _AttachButton(
                                         onOpen: onOpenAttach,
@@ -393,15 +411,15 @@ class ComposerInputBar extends StatelessWidget {
                   ),
                 ),
                 AnimatedBuilder(
-                  animation: attachAnim,
+                  animation: _actionCollapse,
                   builder: (context, child) {
-                    final t = attachAnim.value;
+                    final t = _actionCollapsed;
                     return ClipRect(
                       clipper: _ButtonClipper(t),
                       child: Align(
                         alignment: Alignment.centerLeft,
                         widthFactor: (1 - t).clamp(0.0, 1.0),
-                        child: child,
+                        child: IgnorePointer(ignoring: t > 0.5, child: child),
                       ),
                     );
                   },
@@ -410,9 +428,9 @@ class ComposerInputBar extends StatelessWidget {
                     children: [
                       SizedBox(width: _actionGap),
                       AnimatedBuilder(
-                        animation: attachAnim,
+                        animation: _actionCollapse,
                         builder: (context, child) {
-                          final t = attachAnim.value;
+                          final t = _actionCollapsed;
                           return Transform.translate(
                             offset: Offset(t * 80, 0),
                             child: Opacity(
@@ -435,6 +453,8 @@ class ComposerInputBar extends StatelessWidget {
                                               note.videoNoteMode,
                                               note.isRecording,
                                               note.locked,
+                                              note.paused,
+                                              voiceRec.paused,
                                             ]),
                                             builder: (context, _) {
                                               final videoMode =
@@ -447,6 +467,13 @@ class ComposerInputBar extends StatelessWidget {
                                               final locked = noteRecording
                                                   ? note.locked.value
                                                   : voiceLocked;
+                                              final draft = noteRecording
+                                                  ? note.paused.value
+                                                  : voiceRecording &&
+                                                        voiceRec.paused.value;
+                                              final recordTint = draft
+                                                  ? cs.primary
+                                                  : cs.error;
                                               final sendMode =
                                                   hasText ||
                                                   hasForward ||
@@ -456,7 +483,7 @@ class ComposerInputBar extends StatelessWidget {
                                                 color: _flat
                                                     ? Colors.transparent
                                                     : recording
-                                                    ? cs.error
+                                                    ? recordTint
                                                     : _frost
                                                     ? AppFrost.glassTint(cs)
                                                     : cs.surfaceContainerHighest,
@@ -479,6 +506,14 @@ class ComposerInputBar extends StatelessWidget {
                                                         !forceSend &&
                                                         !hasForward)
                                                     ? onScheduleMessage
+                                                    : recording && locked
+                                                    ? () =>
+                                                          sendRecordingWithOptions(
+                                                            context,
+                                                            noteRecording
+                                                                ? note
+                                                                : voiceRec,
+                                                          )
                                                     : null,
                                                 child: SizedBox(
                                                   width: _controlSize,
@@ -493,7 +528,9 @@ class ComposerInputBar extends StatelessWidget {
                                                           : ComposerAction.mic,
                                                       color: recording
                                                           ? (_flat
-                                                                ? cs.error
+                                                                ? recordTint
+                                                                : draft
+                                                                ? cs.onPrimary
                                                                 : cs.onError)
                                                           : sendMode
                                                           ? cs.primary
@@ -537,7 +574,10 @@ class ComposerInputBar extends StatelessWidget {
                                                           ? note.handleEnd()
                                                           : voiceRec.handleEnd()
                                                     : null,
-                                                child: visual,
+                                                child: VoicePauseAnchor(
+                                                  recorders: [voiceRec, note],
+                                                  child: visual,
+                                                ),
                                               );
                                             },
                                           ),
@@ -558,7 +598,22 @@ class ComposerInputBar extends StatelessWidget {
     return SelectionToolbarFloor(child: _barSurface(cs, bar));
   }
 
-  bool get _flat => !ComposerChrome.isGlossy(style);
+  ComposerMetrics get _metrics => ComposerMetrics.of(style);
+
+  Animation<double>? get _trayCollapse =>
+      _metrics.trayHidesAction ? trayAnim : null;
+
+  Listenable get _actionCollapse =>
+      Listenable.merge([attachAnim, ?_trayCollapse]);
+
+  double get _actionCollapsed {
+    final tray = Curves.easeOutCubic.transform(
+      (_trayCollapse?.value ?? 0).clamp(0.0, 1.0),
+    );
+    return attachAnim.value > tray ? attachAnim.value : tray;
+  }
+
+  bool get _flat => !_metrics.glossy;
 
   bool get _frost => ComposerMaterial.isFrost(background);
 
@@ -566,11 +621,11 @@ class ComposerInputBar extends StatelessWidget {
 
   bool get _translucent => _frost || _liquid;
 
-  double get _controlSize => _flat ? 48 : 54;
+  double get _controlSize => _metrics.controlSize;
 
-  double get _barSideInset => _flat ? 0 : 12;
+  double get _barSideInset => _metrics.barSideInset;
 
-  double get _barVerticalInset => _flat ? 4 : 8;
+  double get _barVerticalInset => _metrics.barVerticalInset;
 
   double get _fieldSideInset => _flat ? 12 : 14;
 
@@ -594,13 +649,9 @@ class ComposerInputBar extends StatelessWidget {
     );
   }
 
-  Color _solidPillColor(ColorScheme cs) => Color.alphaBlend(
-    cs.surfaceContainerHighest.withValues(alpha: 0.92),
-    cs.surface,
-  );
+  Color _solidPillColor(ColorScheme cs) => ComposerMetrics.solidPillColor(cs);
 
-  BorderSide _pillBorder(ColorScheme cs) =>
-      BorderSide(color: cs.outlineVariant.withValues(alpha: 0.5), width: 0.5);
+  BorderSide _pillBorder(ColorScheme cs) => ComposerMetrics.pillBorder(cs);
 
   Widget _fieldSurface(ColorScheme cs, Widget child) {
     if (_flat) return child;
@@ -1024,6 +1075,31 @@ class ComposerInputBar extends StatelessWidget {
   }
 
   Widget _recordingIndicator(ColorScheme cs, bool video) {
+    final DraftRecorder recorder = video ? note : voiceRec;
+    return ValueListenableBuilder<bool>(
+      valueListenable: recorder.paused,
+      builder: (context, paused, _) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 220),
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        child: paused
+            ? Padding(
+                key: const ValueKey('voice-draft'),
+                padding: EdgeInsets.symmetric(horizontal: _fieldSideInset - 4),
+                child: VoiceDraftStrip(
+                  recorder: recorder,
+                  height: _controlSize - 12,
+                ),
+              )
+            : KeyedSubtree(
+                key: const ValueKey('voice-live'),
+                child: _liveIndicator(cs, video),
+              ),
+      ),
+    );
+  }
+
+  Widget _liveIndicator(ColorScheme cs, bool video) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: _fieldSideInset),
       child: Row(
@@ -1101,11 +1177,13 @@ class ComposerInputBar extends StatelessWidget {
                   height: 26,
                   child: ValueListenableBuilder<int>(
                     valueListenable: voiceRec.waveRev,
-                    builder: (context, _, _) => CustomPaint(
-                      size: Size.infinite,
-                      painter: _LiveWavePainter(
-                        amps: voiceRec.amps,
-                        color: cs.primary.withValues(alpha: 0.85),
+                    builder: (context, _, _) => RepaintBoundary(
+                      child: CustomPaint(
+                        size: Size.infinite,
+                        painter: _LiveWavePainter(
+                          amps: voiceRec.amps,
+                          color: cs.primary.withValues(alpha: 0.85),
+                        ),
                       ),
                     ),
                   ),

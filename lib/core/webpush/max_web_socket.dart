@@ -60,6 +60,7 @@ class MaxWebSocketSession {
   static const String endpoint = 'wss://api.oneme.ru/websocket';
   static const String origin = 'https://web.max.ru';
   static const Duration requestTimeout = Duration(seconds: 30);
+  static const Duration connectTimeout = Duration(seconds: 15);
 
   static const int _opcodePing = 1;
   static const int _opcodeSessionInit = 6;
@@ -77,13 +78,24 @@ class MaxWebSocketSession {
 
   // #***! подключение и хэндшейк
   Future<Object?> connect() async {
-    final socket = await WebSocket.connect(
+    final pending = WebSocket.connect(
       endpoint,
       headers: <String, Object>{
         'Origin': origin,
         'User-Agent': device.userAgent,
       },
     );
+    final WebSocket socket;
+    try {
+      socket = await pending.timeout(connectTimeout);
+    } on TimeoutException {
+      unawaited(pending.then((late) => late.close(), onError: (_) {}));
+      throw const MaxWebException('сокет: сервер не ответил');
+    }
+    if (_closed) {
+      unawaited(socket.close());
+      throw const MaxWebException('сессия закрыта');
+    }
     _socket = socket;
     _subscription = socket.listen(
       _onFrame,
@@ -194,7 +206,10 @@ class MaxWebSocketSession {
     _failAll(const MaxWebException('сессия закрыта'));
     await _subscription?.cancel();
     _subscription = null;
-    await _socket?.close();
+    final socket = _socket;
     _socket = null;
+    try {
+      await socket?.close();
+    } catch (_) {}
   }
 }

@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../models/attachment.dart';
 import '../config/device_profile.dart';
 import 'download_history.dart';
 import 'download_progress.dart';
@@ -154,6 +155,51 @@ Future<MediaSaveResult> saveVoiceMessage({
   }
 }
 
+Future<MediaSaveResult> saveVideoNote({
+  required VideoAttachment note,
+  required Future<String?> Function() resolveUrl,
+  required int messageTime,
+  DownloadMetadata? download,
+}) async {
+  final stamp = formatFileStamp(
+    DateTime.fromMillisecondsSinceEpoch(messageTime),
+  );
+  final saveName = 'VIDEO_NOTE_$stamp.mp4';
+  final local = note.localPath;
+  if (local != null && local.isNotEmpty && await File(local).exists()) {
+    return saveLocalMedia(
+      File(local),
+      saveName: saveName,
+      kind: SaveMediaKind.video,
+    );
+  }
+  if (note.videoId == null) {
+    return const MediaSaveResult(ok: false, failure: MediaSaveFailure.noLink);
+  }
+  final cacheName = videoNoteCacheName(note.videoId);
+  try {
+    return await saveMediaFile(
+      cacheName: cacheName,
+      resolveUrl: resolveUrl,
+      saveName: saveName,
+      kind: SaveMediaKind.video,
+      download: download,
+      onProgress: (value) => MediaDownloadProgress.set(cacheName, value),
+    );
+  } finally {
+    MediaDownloadProgress.set(cacheName, null);
+  }
+}
+
+String mediaSaveNotice(AppLocalizations l10n, MediaSaveResult result) {
+  if (!result.ok) return l10n.notificationsSaveFailed(result.errorText(l10n));
+  final location = result.location;
+  if (result.toGallery || location == null) {
+    return l10n.photoViewerSavedToGallery;
+  }
+  return l10n.photoViewerSavedTo(location);
+}
+
 // #***! подсказываем где искать сохранённое голосовое
 String voiceSaveNotice(AppLocalizations l10n, MediaSaveResult result) {
   if (!result.ok) return l10n.notificationsSaveFailed(result.errorText(l10n));
@@ -229,9 +275,24 @@ Future<MediaSaveResult> _write(
   }
 
   final dir = await _targetDirectory();
-  final target = await availableSaveTarget(dir.path, p.basename(saveName));
+  final target = await availableSaveTarget(dir.path, safeSaveName(saveName));
   await file.copy(target.path);
   return MediaSaveResult(ok: true, location: target.path);
+}
+
+@visibleForTesting
+String safeSaveName(String name) {
+  var cleaned = p
+      .basename(name.replaceAll('\\', '/'))
+      .replaceAll(RegExp(r'[\x00-\x1f<>:"/\\|?*]'), '_')
+      .trim();
+  while (cleaned.endsWith('.') || cleaned.endsWith(' ')) {
+    cleaned = cleaned.substring(0, cleaned.length - 1);
+  }
+  if (cleaned.isEmpty) {
+    return 'download_${DateTime.now().millisecondsSinceEpoch}';
+  }
+  return cleaned;
 }
 
 // #***! в MediaStore, файл видят плееры и проводник

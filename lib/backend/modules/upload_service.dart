@@ -12,6 +12,8 @@ import '../../core/media/gallery_source.dart';
 import '../../core/media/image_optimizer.dart';
 import '../../core/storage/app_database.dart';
 import '../../core/utils/logger.dart';
+import '../../core/utils/media_cache.dart';
+import '../../core/utils/media_cache_names.dart';
 import '../../main.dart' show api, fileUploader, messagesModule;
 import '../../models/attachment.dart';
 import '../../models/upload_bytes.dart';
@@ -468,6 +470,7 @@ class UploadService {
     required File file,
     required int durationMs,
     required Uint8List wave,
+    SendFlags flags = SendFlags.standard,
     CachedMessage? placeholder,
     OutgoingReply? reply,
   }) {
@@ -478,6 +481,7 @@ class UploadService {
       file: file,
       kind: UploadKind.voice,
       placeholder: placeholder,
+      cacheNameOf: _voiceCacheNameOf,
       requestUpload: (beforeSend) async {
         final info = await messagesModule.requestAudioUploadUrl(
           beforeSend: beforeSend,
@@ -489,6 +493,7 @@ class UploadService {
         token,
         duration: durationMs,
         wave: wave,
+        flags: flags,
         beforeSend: beforeSend,
         replyToMessageId: reply?.messageId,
         replySourceChatId: reply?.sourceChatId,
@@ -503,6 +508,7 @@ class UploadService {
     required String tempId,
     required File file,
     required int durationMs,
+    SendFlags flags = SendFlags.standard,
     CachedMessage? placeholder,
     OutgoingReply? reply,
   }) {
@@ -523,11 +529,18 @@ class UploadService {
         chatId,
         token,
         duration: durationMs,
+        flags: flags,
         beforeSend: beforeSend,
         replyToMessageId: reply?.messageId,
         replySourceChatId: reply?.sourceChatId,
       ),
     );
+  }
+
+  static String? _voiceCacheNameOf(CachedMessage sent) {
+    final audio = sent.attachments?.whereType<AudioAttachment>().firstOrNull;
+    if (audio == null) return null;
+    return voiceCacheName(audioId: audio.audioId, messageId: sent.id);
   }
 
   // #***! общее для голосового и кружка, записанный файл потом удаляем
@@ -547,6 +560,7 @@ class UploadService {
     )
     send,
     CachedMessage? placeholder,
+    String? Function(CachedMessage sent)? cacheNameOf,
   }) {
     return _run(
       UploadJob._(
@@ -576,7 +590,14 @@ class UploadService {
           final sent = await send(info.token, job.ensureSendAllowed);
           if (sent == null) return null;
           delivered = true;
-          return CachedMessage.fromPushPayload(accountId, chatId, sent);
+          final message = CachedMessage.fromPushPayload(
+            accountId,
+            chatId,
+            sent,
+          );
+          final cacheName = cacheNameOf?.call(message);
+          if (cacheName != null) await MediaCache.adopt(cacheName, file);
+          return message;
         } finally {
           if (delivered || job.isCancelled) {
             try {

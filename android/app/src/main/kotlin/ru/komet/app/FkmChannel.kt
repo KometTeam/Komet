@@ -38,6 +38,16 @@ object FkmChannel {
             when (call.method) {
                 "isEnabled" -> result.success(FkmState.enabled)
 
+                "wasEverEnabled" -> result.success(FkmState.wasEverEnabled(ctx))
+
+                "isDismissed" -> result.success(FkmState.enabled && FkmState.dismissed)
+
+                "restoreNotification" -> {
+                    FkmState.applyDismissed(ctx, false)
+                    if (FkmState.enabled) FkmService.start(ctx)
+                    result.success(null)
+                }
+
                 "setEnabled" -> {
                     val enabled = call.argument<Boolean>("enabled") ?: false
                     FkmState.applyEnabled(ctx, enabled)
@@ -171,12 +181,16 @@ object FkmChannel {
         )
     }
 
-    fun notifyDisabled() {
+    fun notifyDisabled() = notifyDart("disabled")
+
+    fun notifyDismissed() = notifyDart("dismissed")
+
+    private fun notifyDart(method: String) {
         main.post {
             try {
-                channel?.invokeMethod("disabled", null)
+                channel?.invokeMethod(method, null)
             } catch (e: Exception) {
-                Log.w("Fkm", "notifyDisabled failed: ${e.message}")
+                Log.w("Fkm", "notify $method failed: ${e.message}")
             }
         }
     }

@@ -16,6 +16,7 @@ private struct VideoExportSpec {
   let outHeight: Int
   let rgbMatrix: [Double]?
   let overlay: String?
+  let maxFps: Int?
   let centerSquare: Bool
 
   init?(_ arguments: Any?) {
@@ -34,6 +35,7 @@ private struct VideoExportSpec {
     outHeight = (args["outHeight"] as? NSNumber)?.intValue ?? 0
     rgbMatrix = (args["rgbMatrix"] as? [NSNumber])?.map { $0.doubleValue }
     overlay = args["overlay"] as? String
+    maxFps = (args["maxFps"] as? NSNumber)?.intValue
     centerSquare = false
   }
 
@@ -50,6 +52,7 @@ private struct VideoExportSpec {
     outHeight = edge
     rgbMatrix = nil
     overlay = nil
+    maxFps = nil
     centerSquare = true
   }
 }
@@ -224,6 +227,9 @@ final class KometVideo {
         request.finish(with: image, context: nil)
       }
       videoComposition.renderSize = renderSize
+      if let maxFps = spec.maxFps, maxFps > 0, videoTrack.nominalFrameRate > Float(maxFps) {
+        videoComposition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(maxFps))
+      }
 
       let outputURL = URL(fileURLWithPath: spec.output)
       try? FileManager.default.removeItem(at: outputURL)

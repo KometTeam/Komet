@@ -182,6 +182,7 @@ abstract class SyncKey {
   static const viewsCountEnabled = 'views_count_enabled';
   static const folderFiltersEnabled = 'folder_filters_enabled';
   static const privacyOverrides = 'privacy_overrides';
+  static const serverLimits = 'server_limits';
 }
 
 // #***! вся локальная база, профили чаты контакты сообщения
@@ -1551,6 +1552,27 @@ class AppDatabase {
     return changed != 0;
   }
 
+  static Future<void> shiftSendingMessages(
+    int accountId,
+    int chatId,
+    Iterable<String> messageIds,
+    int deltaMs,
+  ) async {
+    final db = await _instance;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final id in messageIds) {
+        batch.rawUpdate(
+          'UPDATE messages SET time = time + ? '
+          'WHERE account_id = ? AND chat_id = ? AND id = ? '
+          "AND status = 'sending' AND deleted = 0",
+          [deltaMs, accountId, chatId, id],
+        );
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
   static Future<bool> requeueFailedMessage(
     int accountId,
     int chatId,
@@ -1870,6 +1892,31 @@ class AppDatabase {
       }
       await batch.commit(noResult: true);
     });
+  }
+
+  static Future<Map<int, Map<String, dynamic>>> unconfirmedByClientId(
+    int accountId,
+    int chatId,
+  ) async {
+    final db = await _instance;
+    final rows = await db.query(
+      'messages',
+      where:
+          'account_id = ? AND chat_id = ? AND deleted = 0 '
+          "AND status IN ('pending', 'sending', 'error')",
+      whereArgs: [accountId, chatId],
+    );
+    final byClientId = <int, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final raw = row['payload'];
+      if (raw is! String || !raw.contains('cid')) continue;
+      try {
+        final payload = jsonDecode(raw);
+        final clientId = payload is Map ? payload['cid'] : null;
+        if (clientId is int) byClientId[clientId] = row;
+      } catch (_) {}
+    }
+    return byClientId;
   }
 
   // #***! неотправленные, их подхватит outbox при коннекте

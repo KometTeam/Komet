@@ -206,6 +206,7 @@ class _AdminRightsScreenState extends State<AdminRightsScreen> {
     return Column(
       children: [
         KometAvatar(
+          colorId: widget.userId,
           name: _name,
           imageUrl: widget.avatarUrl ?? ContactCache.getAvatar(widget.userId),
           size: 88,

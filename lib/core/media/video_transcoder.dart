@@ -44,6 +44,7 @@ class VideoExportSpec {
   final List<double>? rgbMatrix;
   final String? overlayPath;
   final int? bitrate;
+  final int? maxFps;
 
   const VideoExportSpec({
     required this.input,
@@ -59,6 +60,7 @@ class VideoExportSpec {
     this.rgbMatrix,
     this.overlayPath,
     this.bitrate,
+    this.maxFps,
   });
 
   // #***! геометрия поменялась значит без перекодирования никак
@@ -224,6 +226,7 @@ class VideoTranscoder {
       'rgbMatrix': spec.rgbMatrix,
       'overlay': spec.overlayPath,
       'bitrate': spec.bitrate,
+      'maxFps': spec.maxFps,
     };
   }
 
@@ -282,7 +285,7 @@ class VideoTranscoder {
       if (lut != null) {
         chain.add('lut3d=file=${_escapeFilterValue(lut.path)}');
       }
-      chain.add('format=yuv420p');
+      chain.addAll(['scale=out_range=tv', 'format=yuv420p']);
 
       if (overlay != null) {
         args.addAll([
@@ -305,6 +308,8 @@ class VideoTranscoder {
       if (bitrate != null) {
         args.addAll(['-b:v', '$bitrate', '-maxrate', '$bitrate']);
       }
+      final maxFps = spec.maxFps;
+      if (maxFps != null) args.addAll(['-fpsmax', '$maxFps']);
       if (spec.removeAudio) {
         args.add('-an');
       } else {

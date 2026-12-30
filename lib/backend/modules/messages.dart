@@ -9,14 +9,17 @@ import '../../core/config/komet_settings.dart';
 import '../../core/contacts/device_contacts_service.dart';
 import '../../core/protocol/opcode_map.dart';
 import '../../core/protocol/packet.dart';
+import '../../core/crypto/message_decryption_cache.dart';
 import '../../core/crypto/e2ee_service.dart';
 import '../../core/crypto/outgoing_message_policy.dart';
 import '../../core/storage/app_database.dart';
 import '../../core/storage/message_ranges.dart';
 import '../../core/storage/token_storage.dart';
 import '../../core/utils/logger.dart';
+import '../../core/utils/parse.dart';
 import '../../core/utils/text_format.dart';
 import '../../models/attachment.dart';
+import '../../models/poll.dart';
 import 'chats.dart' show chats;
 import 'history_reconcile.dart';
 import 'message_copy.dart';
@@ -563,10 +566,24 @@ class CachedMessage {
           ?.whereType<AudioAttachment>()
           .firstOrNull;
 
+  VideoAttachment? get videoNoteAttachment =>
+      (forwardedAttachment?.originalAttachments ?? attachments)
+          ?.whereType<VideoAttachment>()
+          .where((video) => video.isNote)
+          .firstOrNull;
+
   FileAttachment? get fileAttachment =>
       (forwardedAttachment?.originalAttachments ?? attachments)
           ?.whereType<FileAttachment>()
           .firstOrNull;
+
+  PollAttachment? get pollAttachment =>
+      (forwardedAttachment?.originalAttachments ?? attachments)
+          ?.whereType<PollAttachment>()
+          .firstOrNull;
+
+  bool get hasSelectableContent =>
+      selectableText != null || pollAttachment != null;
 
   String? get selectableText {
     final own = text;
@@ -589,6 +606,7 @@ class CachedMessage {
 
   // #***! copyWith для точечных правок
   CachedMessage copyWith({
+    int? time,
     String? status,
     bool? deleted,
     List<MessageAttachment>? attachments,
@@ -603,7 +621,7 @@ class CachedMessage {
     chatId: chatId,
     senderId: senderId,
     text: text,
-    time: time,
+    time: time ?? this.time,
     status: status ?? this.status,
     payload: payload ?? this.payload,
     attachments: attachments ?? this.attachments,
@@ -614,6 +632,36 @@ class CachedMessage {
     e2ee: e2ee ?? this.e2ee,
     typingMs: typingMs ?? this.typingMs,
   );
+
+  static const int pinnedForAll = 8;
+  static const int pinnedForMe = 16;
+  static const int _pinMask = pinnedForAll | pinnedForMe;
+
+  int get _options => parseIntOrNull(payload?['options']) ?? 0;
+
+  int get pinOptions => _options & _pinMask;
+
+  bool get isPinned => pinOptions != 0;
+
+  bool get isPinnedForMe => pinOptions & pinnedForMe != 0;
+
+  CachedMessage withPinOptions(int options) => options == pinOptions
+      ? this
+      : copyWith(
+          payload: {
+            ...previewPayload,
+            'options': (_options & ~_pinMask) | (options & _pinMask),
+          },
+        );
+
+  int? get clientId {
+    final cid = payload?['cid'];
+    return cid is int ? cid : null;
+  }
+
+  static const String splitKey = 'splitOf';
+
+  int? get splitId => parseIntOrNull(payload?[splitKey]);
 
   CachedMessage withSendFailure(Object error) =>
       copyWith(status: isPermanentSendFailure(error) ? 'error' : 'pending');
@@ -816,6 +864,34 @@ class MessagesModule {
     return _lastCid;
   }
 
+  static int newClientId() => -_nextCid();
+
+  Future<({List<CachedMessage> messages, Map<String, CachedMessage> echoes})>
+  _confirmEchoes(int accountId, int chatId, List<CachedMessage> list) async {
+    final none = (messages: list, echoes: const <String, CachedMessage>{});
+    if (!list.any((m) => m.senderId == accountId && m.clientId != null)) {
+      return none;
+    }
+    final waiting = await AppDatabase.unconfirmedByClientId(accountId, chatId);
+    if (waiting.isEmpty) return none;
+    final echoes = <String, CachedMessage>{};
+    final messages = <CachedMessage>[];
+    for (final message in list) {
+      final row = message.senderId == accountId
+          ? waiting[message.clientId]
+          : null;
+      final local = row == null ? null : CachedMessage.fromDbRow(row);
+      if (local == null || local.id == message.id) {
+        messages.add(message);
+        continue;
+      }
+      final confirmed = confirmEcho(local, message);
+      echoes[local.id] = confirmed;
+      messages.add(confirmed);
+    }
+    return (messages: messages, echoes: echoes);
+  }
+
   // #***! история с сервера
   Future<List<CachedMessage>> fetchHistory(
     int accountId,
@@ -870,10 +946,15 @@ class MessagesModule {
     final merged = results.isNotEmpty
         ? await _mergeLocalFields(accountId, chatId, results)
         : results;
-    final toSave = await E2eeService.instance.inspectHistory(
+    final inspected = await E2eeService.instance.inspectHistory(
       accountId,
       chatId,
       merged,
+    );
+    final (messages: toSave, :echoes) = await _confirmEchoes(
+      accountId,
+      chatId,
+      inspected,
     );
 
     if (toSave.isNotEmpty) {
@@ -883,6 +964,10 @@ class MessagesModule {
         logger.e('saveMessages error: $e');
         return toSave;
       }
+    }
+    for (final MapEntry(key: localId, value: confirmed) in echoes.entries) {
+      await AppDatabase.deleteMessage(accountId, chatId, localId);
+      chats.emitMessageSent(chatId, localId, confirmed);
     }
 
     await _recordCoverage(
@@ -1059,6 +1144,23 @@ class MessagesModule {
     return CachedMessage.fromDbRowsAsync(rows);
   }
 
+  Future<List<CachedMessage>> readServerMessages(
+    int accountId,
+    int chatId,
+    Iterable<Map> raw,
+  ) async {
+    final parsed = [
+      for (final item in raw)
+        ?_parseMessage(item.cast<dynamic, dynamic>(), accountId, chatId),
+    ];
+    if (parsed.isEmpty) return parsed;
+    return E2eeService.instance.inspectHistory(
+      accountId,
+      chatId,
+      await _mergeLocalFields(accountId, chatId, parsed),
+    );
+  }
+
   CachedMessage? _parseMessage(
     Map<dynamic, dynamic> m,
     int accountId,
@@ -1166,10 +1268,11 @@ class MessagesModule {
     List<Map<String, dynamic>> elements = const [],
     List<Map<String, dynamic>> attaches = const [],
     void Function()? beforeSend,
+    int? clientId,
   }) async {
     final message = <String, dynamic>{
       'text': text,
-      'cid': -_nextCid(),
+      'cid': clientId ?? newClientId(),
       'elements': elements,
       'attaches': [...attaches],
     };
@@ -1494,6 +1597,8 @@ class MessagesModule {
     });
   }
 
+  static const Duration _delayedHorizon = Duration(days: 3650);
+
   // #***! отложенные сообщения
   Future<List<CachedMessage>> fetchDelayedMessages(
     int accountId,
@@ -1504,7 +1609,7 @@ class MessagesModule {
       'forward': 0,
       'backwardTime': 0,
       'getChat': false,
-      'from': 1,
+      'from': DateTime.now().add(_delayedHorizon).millisecondsSinceEpoch,
       'itemType': 'DELAYED',
       'getMessages': true,
       'forwardTime': 0,
@@ -1565,6 +1670,25 @@ class MessagesModule {
       encryptionControl: encryptionControl,
     );
     return response.isOk ? SentMessage.fromResponse(response.payload) : null;
+  }
+
+  Future<SentMessage?> editAttachments(
+    int chatId,
+    String messageId, {
+    required List<Map<String, dynamic>> attachments,
+  }) async {
+    final id = int.tryParse(messageId);
+    if (id == null) return null;
+    final response = await _sendUserMessage({
+      'chatId': chatId,
+      'messageId': id,
+      'attachments': attachments,
+    }, opcode: Opcode.msgEdit);
+    if (!response.isOk) {
+      logger.w('editAttachments: ${response.payload}');
+      return null;
+    }
+    return SentMessage.fromResponse(response.payload);
   }
 
   Future<bool> editScheduledMessage(
@@ -2051,6 +2175,7 @@ class MessagesModule {
     String token, {
     required int duration,
     Uint8List? wave,
+    SendFlags flags = SendFlags.standard,
     bool notify = true,
     int? scheduledTime,
     int maxAttempts = 30,
@@ -2060,8 +2185,8 @@ class MessagesModule {
     int? replySourceChatId,
   }) async {
     final message = <String, dynamic>{
-      'isLive': false,
-      'detectShare': false,
+      'isLive': flags.isLive,
+      'detectShare': flags.detectShare,
       'elements': <dynamic>[],
       'cid': -_nextCid(),
       'attaches': [
@@ -2124,6 +2249,7 @@ class MessagesModule {
     required int duration,
     Uint8List? wave,
     String? thumbhash,
+    SendFlags flags = SendFlags.standard,
     bool notify = true,
     int maxAttempts = 30,
     Duration retryDelay = const Duration(seconds: 1),
@@ -2132,8 +2258,8 @@ class MessagesModule {
     int? replySourceChatId,
   }) async {
     final message = <String, dynamic>{
-      'isLive': false,
-      'detectShare': false,
+      'isLive': flags.isLive,
+      'detectShare': flags.detectShare,
       'elements': <dynamic>[],
       'cid': -_nextCid(),
       'attaches': [
@@ -2209,33 +2335,38 @@ class MessagesModule {
     return _sentMessageMap(response);
   }
 
-  static const int _pollAnonymousFlag = 4;
-  static const int _pollMultipleFlag = 1;
-
   Future<Map<String, dynamic>?> sendPollMessage(
     int chatId,
     String title,
     List<String> answers, {
     bool multiple = false,
-    bool anonymous = true,
+    bool anonymous = false,
+    bool canChangeAnswer = true,
+    String? description,
+    String? coverToken,
     bool notify = true,
     void Function()? beforeSend,
     int? replyToMessageId,
     int? replySourceChatId,
   }) async {
     final settings =
-        (anonymous ? _pollAnonymousFlag : 0) |
-        (multiple ? _pollMultipleFlag : 0);
+        (anonymous ? PollSettings.anonymous : 0) |
+        (multiple ? PollSettings.multiple : 0) |
+        (canChangeAnswer ? PollSettings.canChangeAnswer : 0);
+    final text = description?.trim() ?? '';
     final message = <String, dynamic>{
+      if (text.isNotEmpty) 'text': text,
       'cid': -_nextCid(),
+      'elements': const <dynamic>[],
       'attaches': [
+        if (coverToken != null) {'_type': 'PHOTO', 'photoToken': coverToken},
         {
           '_type': 'POLL',
           'title': title,
-          'settings': settings,
           'answers': [
             for (final a in answers) {'text': a},
           ],
+          'settings': settings,
         },
       ],
     };
@@ -2590,4 +2721,45 @@ class MessagesModule {
       return false;
     }
   }
+}
+
+CachedMessage confirmEcho(CachedMessage local, CachedMessage confirmed) {
+  final sealed = local.sealedText;
+  if (sealed == null && local.e2ee == CachedMessage.e2eeNone) return confirmed;
+  MessageDecryptionCache.instance.adopt(
+    local.id,
+    confirmed.id,
+    accountId: confirmed.accountId,
+    chatId: confirmed.chatId,
+  );
+  return confirmed.copyWith(sealedText: sealed, e2ee: local.e2ee);
+}
+
+@immutable
+class SendFlags {
+  const SendFlags({this.isLive = false, this.detectShare = false});
+
+  factory SendFlags.fromPayload(Map<String, dynamic>? payload) => SendFlags(
+    isLive: payload?['isLive'] == true,
+    detectShare: payload?['detectShare'] == true,
+  );
+
+  static const SendFlags standard = SendFlags();
+
+  final bool isLive;
+  final bool detectShare;
+
+  Map<String, dynamic> toPayload() => {
+    'isLive': isLive,
+    'detectShare': detectShare,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is SendFlags &&
+      other.isLive == isLive &&
+      other.detectShare == detectShare;
+
+  @override
+  int get hashCode => Object.hash(isLive, detectShare);
 }

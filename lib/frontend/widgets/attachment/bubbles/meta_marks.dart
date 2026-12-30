@@ -6,6 +6,21 @@ import '../../../../core/config/komet_settings.dart';
 import '../../../../core/utils/format.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../hint_bubble.dart';
+import '../../message_actions_overlay.dart' show MessageActionNote;
+
+List<MessageActionNote> messageMetaNotes(
+  AppLocalizations l10n, {
+  required bool likelyForwarded,
+  required int? typingMs,
+}) => [
+  if (likelyForwarded && KometSettings.showForward.value)
+    MessageActionNote(Symbols.forward, l10n.metaMarksLikelyForwarded),
+  if (typingMs != null && KometSettings.showTypingTime.value)
+    MessageActionNote(
+      Symbols.timer,
+      l10n.metaMarksTypingTime(formatApproxDuration(l10n, typingMs)),
+    ),
+];
 
 class MetaHintMark extends StatelessWidget {
   final ValueListenable<bool> enabled;
@@ -69,6 +84,43 @@ class TypingTimeMark extends StatelessWidget {
       icon: Symbols.timer,
       hint: l10n.metaMarksTypingTime(formatApproxDuration(l10n, typingMs)),
       color: color,
+    );
+  }
+}
+
+class PinMark extends StatelessWidget {
+  final bool forMe;
+  final Color color;
+  final double fontSize;
+
+  const PinMark({
+    super.key,
+    required this.forMe,
+    required this.color,
+    this.fontSize = 11,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Semantics(
+      label: forMe ? l10n.pinMarkForMe : l10n.pinMarkForAll,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 2,
+          children: [
+            Icon(Symbols.push_pin, size: fontSize + 1, fill: 1, color: color),
+            if (forMe)
+              Text(
+                '${l10n.pinMarkForYou} ·',
+                style: TextStyle(color: color, fontSize: fontSize),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

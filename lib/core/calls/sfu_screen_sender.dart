@@ -4,12 +4,16 @@ import 'dart:typed_data';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../utils/logger.dart';
+import 'sfu_channel_dump.dart';
 import 'sfu_screen_channel.dart';
 
 // #***! наш экран уходит кадрами в consumerScreenShare, сервер в ответ просит ключевой кадр 4 байтами с единицей во втором
 class SfuScreenSender {
   SfuScreenSender(this._channel, {required this.onKeyFrameRequest}) {
-    _channel.onMessage = _onMessage;
+    _channel.onMessage = SfuChannelDump.tap(
+      _channel.label ?? ScreenPacketizer.sendLabel,
+      _onMessage,
+    );
   }
 
   static const int _dropDeltaAbove = 4000000;

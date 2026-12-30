@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:komet/core/media/gallery_source.dart';
@@ -66,51 +66,25 @@ void main() {
     },
   );
 
-  test('temporary password survives failure until matching rollback', () async {
-    final secure = <String, String>{};
-    const channel = MethodChannel(
-      'plugins.it_nomads.com/flutter_secure_storage',
-    );
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      final arguments = call.arguments as Map;
-      final key = arguments['key'] as String;
-      switch (call.method) {
-        case 'read':
-          return secure[key];
-        case 'write':
-          secure[key] = arguments['value'] as String;
-          return null;
-        case 'delete':
-          secure.remove(key);
-          return null;
-        default:
-          throw StateError('Unexpected synthetic secure-storage call');
-      }
+  test('a stored temporary password is shown only to its account', () async {
+    String entry(int accountId) => jsonEncode({
+      'accountId': accountId,
+      'operationId': 'synthetic-operation',
+      'password': 'synthetic-password',
     });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    final recovery = await TemporaryPasswordRecovery.save(
-      101,
-      'synthetic-password',
-    );
+    FlutterSecureStorage.setMockInitialValues({
+      'temporary_2fa_recovery_101': entry(101),
+      'temporary_2fa_recovery_103': entry(101),
+    });
     expect(
       (await TemporaryPasswordRecovery.read(101))?.password,
       'synthetic-password',
     );
     expect(await TemporaryPasswordRecovery.read(102), isNull);
     await expectLater(
-      TemporaryPasswordRecovery.save(101, 'replacement'),
-      throwsStateError,
+      TemporaryPasswordRecovery.read(103),
+      throwsFormatException,
     );
-    await TemporaryPasswordRecovery(
-      accountId: 101,
-      operationId: 'unrelated',
-      password: '',
-    ).clearAfterRollback();
-    expect(await TemporaryPasswordRecovery.read(101), isNotNull);
-    await recovery.clearAfterRollback();
-    expect(await TemporaryPasswordRecovery.read(101), isNull);
   });
 
   test(

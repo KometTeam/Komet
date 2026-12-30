@@ -28,6 +28,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _isLoading = true;
   bool _isSaving = false;
   String? _avatarUrl;
+  int? _profileId;
   int? _photoId;
 
   @override
@@ -52,6 +53,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _lastNameController.text = profile.lastName ?? '';
       _bioController.text = profile.description ?? '';
       _avatarUrl = profile.baseUrl;
+      _profileId = profile.id;
       _photoId = profile.photoId;
       setState(() => _isLoading = false);
     } else {
@@ -242,6 +244,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                         ),
                         child: KometAvatar(
+                          colorId: _profileId,
                           name: _firstNameController.text,
                           imageUrl: _avatarUrl,
                           size: 88,

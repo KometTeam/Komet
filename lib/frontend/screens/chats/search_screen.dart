@@ -7,7 +7,10 @@ import '../../../main.dart';
 import '../../../backend/modules/chats.dart';
 import '../../../backend/modules/contacts.dart';
 import '../../../backend/modules/messages.dart' show ContactCache;
+import '../../../core/cache/info_cache.dart';
+import '../../../core/config/server_limits.dart';
 import '../../../core/storage/app_database.dart';
+import '../../../core/storage/search_history_store.dart';
 import '../../../core/contacts/contact_labels.dart';
 import '../../../core/utils/debouncer.dart';
 import '../../../l10n/app_localizations.dart';
@@ -16,10 +19,19 @@ import '../../widgets/small_spinner.dart';
 import '../../widgets/swipe_route.dart';
 import '../contacts/open_contact_profile.dart';
 import 'chat_screen.dart';
+import 'search/search_downloads.dart';
+import 'search/search_results.dart';
 import '../../widgets/official_name.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({
+    super.key,
+    this.initialCategory = SearchCategory.all,
+    this.highlightDownload,
+  });
+
+  final SearchCategory initialCategory;
+  final String? highlightDownload;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -32,31 +44,121 @@ class _SearchScreenState extends State<SearchScreen> {
   int _seq = 0;
   int? _accountId;
 
+  static const int _listedPreview = 5;
+  static const int _peerBatch = 100;
+
   bool _loading = false;
-  PhoneLookupResult? _phoneResult;
-  List<Map<String, dynamic>> _contacts = const [];
-  List<Map<String, dynamic>> _chats = const [];
-  List<MessageSearchHit> _messages = const [];
+  SearchResults _results = SearchResults.empty;
   Map<int, Map<String, dynamic>> _msgChatMeta = const {};
-  List<ChatSearchHit> _public = const [];
+  late SearchCategory _category = widget.initialCategory;
+  bool _searchStale = false;
+  List<SearchHistoryEntry> _history = const [];
+  final Set<int> _bots = {};
+  final Set<int> _checkedPeers = {};
+  bool _listedExpanded = false;
 
   @override
   void initState() {
     super.initState();
+    SearchHistoryStore.instance.revision.addListener(_loadHistory);
     AppDatabase.loadActiveProfile().then((p) {
-      if (mounted) _accountId = p?.id;
+      if (!mounted) return;
+      _accountId = p?.id;
+      unawaited(_loadHistory());
+      unawaited(_checkPeers(_listedDialogPeers()));
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusNode.requestFocus();
-    });
+    if (widget.initialCategory != SearchCategory.files) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
   }
 
   @override
   void dispose() {
+    SearchHistoryStore.instance.revision.removeListener(_loadHistory);
     _debounce.dispose();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadHistory() async {
+    final accountId = _accountId;
+    if (accountId == null) return;
+    final history = await SearchHistoryStore.instance.load(accountId);
+    if (!mounted) return;
+    setState(() => _history = history);
+    unawaited(_checkPeers(_historyPeers(history)));
+  }
+
+  int _colorIdOf(int chatId, String? type) {
+    if (type != 'DIALOG') return chatId;
+    final peer = _peerOf(chatId);
+    return peer == 0 ? chatId : peer;
+  }
+
+  int _peerOf(int chatId) {
+    final me = _accountId ?? 0;
+    if (me == 0 || chatId == 0) return 0;
+    return chatId ^ me;
+  }
+
+  bool _isBot(int userId) => _bots.contains(userId);
+
+  Iterable<int> _historyPeers(List<SearchHistoryEntry> history) sync* {
+    for (final entry in history) {
+      switch (entry.kind) {
+        case SearchHistoryKind.contact:
+          yield entry.id;
+        case SearchHistoryKind.chat when entry.chatType == 'DIALOG':
+          yield _peerOf(entry.id);
+        case SearchHistoryKind.chat:
+          break;
+      }
+    }
+  }
+
+  Iterable<int> _listedDialogPeers() =>
+      _listedChats().where((c) => c.type == 'DIALOG').map((c) => _peerOf(c.id));
+
+  Future<void> _checkPeers(Iterable<int> ids) async {
+    final fresh = {
+      for (final id in ids)
+        if (id > 0 && !_checkedPeers.contains(id)) id,
+    }.toList();
+    for (var at = 0; at < fresh.length; at += _peerBatch) {
+      final batch = fresh.sublist(
+        at,
+        at + _peerBatch > fresh.length ? fresh.length : at + _peerBatch,
+      );
+      final infos = await ContactInfoFetch.getMany(batch);
+      if (!mounted) return;
+      _checkedPeers.addAll(infos.keys);
+      final bots = [
+        for (final entry in infos.entries)
+          if (entry.value.isBot) entry.key,
+      ];
+      if (bots.isNotEmpty) setState(() => _bots.addAll(bots));
+    }
+  }
+
+  List<CachedChat> _listedChats() {
+    final me = _accountId;
+    if (me == null) return const [];
+    return chats.chatsSnapshot().where((c) => c.accountId == me).toList();
+  }
+
+  void _selectCategory(SearchCategory category) {
+    if (category == _category) return;
+    setState(() {
+      _category = category;
+      _listedExpanded = false;
+    });
+    if (category != SearchCategory.files && _searchStale) {
+      _searchStale = false;
+      if (_controller.text.trim().isNotEmpty) unawaited(_runSearch());
+    }
   }
 
   void _onChanged(String value) {
@@ -65,19 +167,46 @@ class _SearchScreenState extends State<SearchScreen> {
       _seq++;
       setState(() {
         _loading = false;
-        _phoneResult = null;
-        _contacts = const [];
-        _chats = const [];
-        _messages = const [];
+        _results = SearchResults.empty;
         _msgChatMeta = const {};
-        _public = const [];
       });
       return;
     }
-    if (_phoneResult != null) {
-      setState(() => _phoneResult = null);
+    if (_category == SearchCategory.files) {
+      _debounce.cancel();
+      _seq++;
+      setState(() {
+        _searchStale = true;
+        _loading = false;
+      });
+      return;
+    }
+    if (_results.phone != null) {
+      setState(
+        () => _results = SearchResults(
+          contacts: _results.contacts,
+          chats: _results.chats,
+          messages: _results.messages,
+          public: _results.public,
+        ),
+      );
     }
     _debounce.run(_runSearch);
+  }
+
+  Future<List<Map<String, dynamic>>> _findLocalChats(
+    int accountId,
+    String query,
+  ) async {
+    final savedTitle = AppLocalizations.of(context)!.searchScreenSavedMessages;
+    final limits = await ServerLimits.load(accountId);
+    final found = await AppDatabase.searchChatsByTitle(accountId, query);
+    if (!limits.matchesSavedMessages(query, title: savedTitle)) return found;
+    final saved = await AppDatabase.loadChatsByIds(accountId, const [0]);
+    return [
+      saved.firstOrNull ?? const {'id': 0, 'type': 'DIALOG'},
+      ...found.where((row) => row['id'] != 0),
+    ];
   }
 
   Future<void> _runSearch() async {
@@ -94,7 +223,7 @@ class _SearchScreenState extends State<SearchScreen> {
           : AppDatabase.searchContacts(accountId, query),
       accountId == null
           ? Future.value(const <Map<String, dynamic>>[])
-          : AppDatabase.searchChatsByTitle(accountId, query),
+          : _findLocalChats(accountId, query),
       chats.searchMessages(api, query),
       chats.searchPublic(api, query),
       phoneQuery == null
@@ -119,15 +248,43 @@ class _SearchScreenState extends State<SearchScreen> {
       if (!mounted || token != _seq) return;
     }
 
+    final found = SearchResults(
+      phone: results[4] as PhoneLookupResult?,
+      contacts: results[0] as List<Map<String, dynamic>>,
+      chats: localChats,
+      messages: messages,
+      public: public,
+    );
     setState(() {
-      _phoneResult = results[4] as PhoneLookupResult?;
-      _contacts = results[0] as List<Map<String, dynamic>>;
-      _chats = localChats;
-      _messages = messages;
+      _results = found;
       _msgChatMeta = meta;
-      _public = public;
       _loading = false;
     });
+    unawaited(
+      _checkPeers([
+        ...found.people,
+        for (final row in localChats)
+          if (row['type'] == 'DIALOG') _peerOf(row['id'] as int),
+      ]),
+    );
+  }
+
+  void _remember(SearchHistoryEntry entry) {
+    final accountId = _accountId;
+    if (accountId == null) return;
+    unawaited(SearchHistoryStore.instance.remember(accountId, entry));
+  }
+
+  void _forget(SearchHistoryEntry entry) {
+    final accountId = _accountId;
+    if (accountId == null) return;
+    unawaited(SearchHistoryStore.instance.forget(accountId, entry));
+  }
+
+  void _clearHistory() {
+    final accountId = _accountId;
+    if (accountId == null) return;
+    unawaited(SearchHistoryStore.instance.clear(accountId));
   }
 
   ContactLabels _contactLabels(Map<String, dynamic> row) => contactLabels(
@@ -183,7 +340,24 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  void _openChat(int chatId, String name, String? avatarUrl, String type) {
+  void _openChat(
+    int chatId,
+    String name,
+    String? avatarUrl,
+    String type, {
+    bool remember = true,
+  }) {
+    if (remember) {
+      _remember(
+        SearchHistoryEntry(
+          kind: SearchHistoryKind.chat,
+          id: chatId,
+          name: name,
+          chatType: type,
+          avatarUrl: avatarUrl,
+        ),
+      );
+    }
     pushSwipeable(
       context,
       (_) => ChatScreen(
@@ -196,12 +370,29 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _openContact(Map<String, dynamic> row) {
+    _openPerson(
+      row['id'] as int,
+      _contactName(row),
+      row['base_url'] as String?,
+    );
+  }
+
+  void _openPerson(int id, String name, String? avatarUrl) {
+    _remember(
+      SearchHistoryEntry(
+        kind: SearchHistoryKind.contact,
+        id: id,
+        name: name,
+        chatType: 'DIALOG',
+        avatarUrl: avatarUrl,
+      ),
+    );
     unawaited(
       openContactDialogProfile(
         context,
-        contactId: row['id'] as int,
-        name: _contactName(row),
-        avatarUrl: row['base_url'] as String?,
+        contactId: id,
+        name: name,
+        avatarUrl: avatarUrl,
       ),
     );
   }
@@ -213,27 +404,13 @@ class _SearchScreenState extends State<SearchScreen> {
     return query;
   }
 
-  void _openPhoneResult(PhoneLookupResult result) {
-    unawaited(
-      openContactDialogProfile(
-        context,
-        contactId: result.id,
-        name: _phoneResultName(result),
-        avatarUrl: result.avatarUrl,
-      ),
-    );
-  }
+  void _openPhoneResult(PhoneLookupResult result) =>
+      _openPerson(result.id, _phoneResultName(result), result.avatarUrl);
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final query = _controller.text.trim();
-    final hasResults =
-        _phoneResult != null ||
-        _contacts.isNotEmpty ||
-        _chats.isNotEmpty ||
-        _messages.isNotEmpty ||
-        _public.isNotEmpty;
 
     return Scaffold(
       backgroundColor: cs.surface,
@@ -270,23 +447,38 @@ class _SearchScreenState extends State<SearchScreen> {
               },
             ),
         ],
+        bottom: SearchCategoryBar(
+          selected: _category,
+          onSelected: _selectCategory,
+        ),
       ),
-      body: _buildBody(cs, query, hasResults),
+      body: _category == SearchCategory.files
+          ? SearchDownloads(
+              query: query,
+              highlightCacheName: widget.highlightDownload,
+            )
+          : query.isEmpty
+          ? _buildIdle(cs)
+          : _buildResults(cs, query),
     );
   }
 
-  Widget _buildBody(ColorScheme cs, String query, bool hasResults) {
+  Widget _buildResults(ColorScheme cs, String query) {
     final l10n = AppLocalizations.of(context)!;
-    if (query.isEmpty) {
-      return _buildHint(cs, Symbols.search, l10n.searchScreenStartTyping);
-    }
-    if (!hasResults) {
+    final results = _results.only(_category, isBot: _isBot, peerOf: _peerOf);
+    if (results.isEmpty) {
       if (_loading) {
         return const Center(child: SmallSpinner(size: 36));
       }
-      return _buildHint(cs, Symbols.search_off, l10n.contactsSearchEmpty);
+      return _buildHint(
+        cs,
+        Symbols.search_off,
+        _category == SearchCategory.all || _results.isEmpty
+            ? l10n.contactsSearchEmpty
+            : l10n.searchCategoryEmpty,
+      );
     }
-    final phoneResult = _phoneResult;
+    final phoneResult = results.phone;
     return ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
@@ -295,41 +487,174 @@ class _SearchScreenState extends State<SearchScreen> {
           _sectionHeader(cs, l10n.searchScreenByPhone),
           _ResultTile(
             name: _phoneResultName(phoneResult),
+            colorId: phoneResult.id,
             imageUrl: phoneResult.avatarUrl,
             subtitle: query,
             onTap: () => _openPhoneResult(phoneResult),
           ),
         ],
-        if (_contacts.isNotEmpty) ...[
+        if (results.contacts.isNotEmpty) ...[
           _sectionHeader(cs, l10n.searchScreenContacts),
-          for (final row in _contacts)
+          for (final row in results.contacts)
             _ResultTile(
               name: _contactName(row),
               imageUrl: row['base_url'] as String?,
               contactId: row['id'] as int?,
+              colorId: row['id'] as int?,
               subtitle: _contactLabels(row).subtitle,
               onTap: () => _openContact(row),
             ),
         ],
-        if (_chats.isNotEmpty) ...[
-          _sectionHeader(cs, l10n.searchScreenChats),
-          for (final row in _chats) _localChatTile(row),
+        if (results.chats.isNotEmpty) ...[
+          _sectionHeader(cs, _chatsHeader(l10n)),
+          for (final row in results.chats) _localChatTile(row),
         ],
-        if (_messages.isNotEmpty) ...[
-          _sectionHeader(cs, l10n.authLimitsSignupMessagesTitle),
-          for (final hit in _messages) _messageTile(hit),
+        if (results.messages.isNotEmpty) ...[
+          _sectionHeader(cs, l10n.searchCategoryMessages),
+          for (final hit in results.messages) _messageTile(hit),
         ],
-        if (_public.isNotEmpty) ...[
+        if (results.public.isNotEmpty) ...[
           _sectionHeader(cs, l10n.searchScreenGlobalSearch),
-          for (final hit in _public) _chatTile(hit),
+          for (final hit in results.public) _chatTile(hit),
         ],
         const SizedBox(height: 16),
       ],
     );
   }
 
+  String _chatsHeader(AppLocalizations l10n) => switch (_category) {
+    SearchCategory.channels => l10n.searchCategoryChannels,
+    SearchCategory.bots => l10n.searchCategoryBots,
+    _ => l10n.searchScreenChats,
+  };
+
+  Widget _buildIdle(ColorScheme cs) {
+    final l10n = AppLocalizations.of(context)!;
+    if (_category == SearchCategory.messages) {
+      return _buildHint(cs, Symbols.chat, l10n.searchMessagesHint);
+    }
+    final recent = [
+      for (final entry in _history)
+        if (historyFits(entry, _category, isBot: _isBot, peerOf: _peerOf))
+          entry,
+    ];
+    final listed = _listedFor(_category);
+    if (recent.isEmpty && listed.isEmpty) {
+      return _buildHint(cs, Symbols.search, l10n.searchScreenStartTyping);
+    }
+    final shown = _listedExpanded
+        ? listed
+        : listed.take(_listedPreview).toList();
+    return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      children: [
+        if (recent.isNotEmpty) ...[
+          _sectionHeader(
+            cs,
+            l10n.searchRecent,
+            action: TextButton(
+              onPressed: _clearHistory,
+              child: Text(l10n.searchRecentClear),
+            ),
+          ),
+          for (final entry in recent) _recentTile(entry),
+        ],
+        if (listed.isNotEmpty) ...[
+          _sectionHeader(
+            cs,
+            _category == SearchCategory.bots
+                ? l10n.searchBotsInList
+                : l10n.searchChannelsInList,
+          ),
+          for (final chat in shown) _listedTile(chat),
+          if (listed.length > _listedPreview)
+            _ShowMoreTile(
+              expanded: _listedExpanded,
+              onTap: () => setState(() => _listedExpanded = !_listedExpanded),
+            ),
+        ],
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  List<CachedChat> _listedFor(SearchCategory category) => switch (category) {
+    SearchCategory.channels => [
+      for (final chat in _listedChats())
+        if (isChannelType(chat.type)) chat,
+    ],
+    SearchCategory.bots => [
+      for (final chat in _listedChats())
+        if (chat.type == 'DIALOG' && _isBot(_peerOf(chat.id))) chat,
+    ],
+    _ => const [],
+  };
+
+  Widget _listedTile(CachedChat chat) {
+    final identity = _chatIdentity(
+      chat.id,
+      chat.type,
+      chat.title,
+      chat.iconUrl,
+    );
+    return _ResultTile(
+      key: ValueKey('listed-${chat.id}'),
+      name: identity.name,
+      colorId: _colorIdOf(chat.id, chat.type),
+      imageUrl: identity.avatar,
+      onTap: () =>
+          _openChat(chat.id, identity.name, identity.avatar, identity.type),
+    );
+  }
+
+  Widget _recentTile(SearchHistoryEntry entry) {
+    final l10n = AppLocalizations.of(context)!;
+    final ({String name, String? avatar, String type}) identity =
+        switch (entry.kind) {
+          SearchHistoryKind.contact => (
+            name: ContactCache.get(entry.id) ?? entry.name,
+            avatar: ContactCache.getAvatar(entry.id) ?? entry.avatarUrl,
+            type: 'DIALOG',
+          ),
+          SearchHistoryKind.chat => _chatIdentity(
+            entry.id,
+            entry.chatType,
+            entry.name,
+            entry.avatarUrl,
+          ),
+        };
+    return _ResultTile(
+      key: ValueKey('recent-${entry.kind.name}-${entry.id}'),
+      name: identity.name,
+      colorId: entry.kind == SearchHistoryKind.contact
+          ? entry.id
+          : _colorIdOf(entry.id, identity.type),
+      imageUrl: identity.avatar,
+      contactId: entry.kind == SearchHistoryKind.contact ? entry.id : null,
+      trailing: IconButton(
+        tooltip: l10n.searchRecentForget,
+        icon: const Icon(Symbols.close, size: 20),
+        onPressed: () => _forget(entry),
+      ),
+      onTap: () => switch (entry.kind) {
+        SearchHistoryKind.contact => _openPerson(
+          entry.id,
+          identity.name,
+          identity.avatar,
+        ),
+        SearchHistoryKind.chat => _openChat(
+          entry.id,
+          identity.name,
+          identity.avatar,
+          identity.type,
+        ),
+      },
+    );
+  }
+
   Widget _chatTile(ChatSearchHit hit) => _ResultTile(
     name: hit.title ?? '',
+    colorId: _colorIdOf(hit.id, hit.type),
     imageUrl: hit.avatarUrl,
     subtitle: hit.subtitle,
     onTap: () => _openChat(hit.id, hit.title ?? '', hit.avatarUrl, hit.type),
@@ -345,6 +670,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
     return _ResultTile(
       name: identity.name,
+      colorId: _colorIdOf(chatId, identity.type),
       imageUrl: identity.avatar,
       onTap: () =>
           _openChat(chatId, identity.name, identity.avatar, identity.type),
@@ -364,23 +690,44 @@ class _SearchScreenState extends State<SearchScreen> {
         : identity.name;
     return _ResultTile(
       name: name,
+      colorId: _colorIdOf(hit.chatId, identity.type),
       imageUrl: identity.avatar,
       subtitle: hit.text?.trim(),
-      onTap: () => _openChat(hit.chatId, name, identity.avatar, identity.type),
+      onTap: () => _openChat(
+        hit.chatId,
+        name,
+        identity.avatar,
+        identity.type,
+        remember: false,
+      ),
     );
   }
 
-  Widget _sectionHeader(ColorScheme cs, String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
-    child: Text(
+  Widget _sectionHeader(ColorScheme cs, String title, {Widget? action}) {
+    final label = Text(
       title,
       style: TextStyle(
         color: cs.primary,
         fontSize: 13,
         fontWeight: FontWeight.w600,
       ),
-    ),
-  );
+    );
+    if (action == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+        child: label,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
+      child: Row(
+        children: [
+          Expanded(child: label),
+          action,
+        ],
+      ),
+    );
+  }
 
   Widget _buildHint(ColorScheme cs, IconData icon, String text) => Center(
     child: Column(
@@ -400,13 +747,18 @@ class _ResultTile extends StatelessWidget {
   final String? subtitle;
   final VoidCallback onTap;
   final int? contactId;
+  final Widget? trailing;
+  final int? colorId;
 
   const _ResultTile({
+    super.key,
     required this.name,
     required this.onTap,
     this.imageUrl,
     this.subtitle,
     this.contactId,
+    this.trailing,
+    this.colorId,
   });
 
   @override
@@ -419,7 +771,12 @@ class _ResultTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         child: Row(
           children: [
-            KometAvatar(name: name, size: 48, imageUrl: imageUrl),
+            KometAvatar(
+              name: name,
+              colorId: colorId,
+              size: 48,
+              imageUrl: imageUrl,
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -452,9 +809,127 @@ class _ResultTile extends StatelessWidget {
                 ],
               ),
             ),
+            ?trailing,
           ],
         ),
       ),
     );
   }
+}
+
+class _ShowMoreTile extends StatelessWidget {
+  const _ShowMoreTile({required this.expanded, required this.onTap});
+
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 48,
+              child: AnimatedRotation(
+                turns: expanded ? 0.5 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(Symbols.expand_more, color: cs.primary),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Text(
+              expanded ? l10n.searchShowLess : l10n.searchShowMore,
+              style: TextStyle(
+                color: cs.primary,
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SearchCategoryBar extends StatelessWidget implements PreferredSizeWidget {
+  const SearchCategoryBar({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final SearchCategory selected;
+  final ValueChanged<SearchCategory> onSelected;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(48);
+
+  static String labelOf(AppLocalizations l10n, SearchCategory category) =>
+      switch (category) {
+        SearchCategory.all => l10n.searchCategoryAll,
+        SearchCategory.chats => l10n.searchCategoryChats,
+        SearchCategory.channels => l10n.searchCategoryChannels,
+        SearchCategory.bots => l10n.searchCategoryBots,
+        SearchCategory.messages => l10n.searchCategoryMessages,
+        SearchCategory.files => l10n.searchCategoryFiles,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return SizedBox(
+      height: preferredSize.height,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        children: [
+          for (final category in SearchCategory.values)
+            _RevealOnMount(
+              reveal: category == selected,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ChoiceChip(
+                  key: ValueKey(category),
+                  label: Text(labelOf(l10n, category)),
+                  selected: category == selected,
+                  showCheckmark: false,
+                  onSelected: (_) => onSelected(category),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RevealOnMount extends StatefulWidget {
+  const _RevealOnMount({required this.reveal, required this.child});
+
+  final bool reveal;
+  final Widget child;
+
+  @override
+  State<_RevealOnMount> createState() => _RevealOnMountState();
+}
+
+class _RevealOnMountState extends State<_RevealOnMount> {
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.reveal) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(context, alignment: 0.5);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

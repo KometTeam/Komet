@@ -25,7 +25,7 @@ Future<void> showFolderActionSheet(
   final canEdit = !isAllChats && (folder.canEditTitle || folder.canEditFilters);
   final canDelete = !isAllChats && folder.canDelete;
 
-  final action = await showModalBottomSheet<_FolderAction>(
+  final action = await showAppBottomSheet<_FolderAction>(
     context: context,
     backgroundColor: cs.surfaceContainerHigh,
     shape: kSheetShape,

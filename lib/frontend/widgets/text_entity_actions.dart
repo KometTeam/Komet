@@ -229,7 +229,12 @@ class _OwnerRow extends StatelessWidget {
     final name = (resolved == null || resolved.isEmpty) ? phone : resolved;
     return Row(
       children: [
-        KometAvatar(name: name, size: 36, imageUrl: found.avatarUrl),
+        KometAvatar(
+          name: name,
+          colorId: found.id,
+          size: 36,
+          imageUrl: found.avatarUrl,
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

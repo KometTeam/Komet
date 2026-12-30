@@ -42,6 +42,8 @@ List<CallInfoRow> callParticipantInfo(
       (label: l10n.callInfoClient, value: type),
     if (p.transport case final transport?)
       (label: l10n.callInfoTransport, value: transport),
+    if (!p.isSelf && p.devices.length > 1)
+      (label: l10n.callInfoDevices, value: _devicesLine(l10n, p)),
     if (!p.isSelf)
       if (_clientGuess(l10n, p) case final guess?)
         (label: l10n.callInfoGuess, value: guess),
@@ -91,8 +93,17 @@ List<CallInfoRow> callParticipantInfo(
   ];
 }
 
+String _devicesLine(AppLocalizations l10n, CallParticipant p) => [
+  for (final MapEntry(key: id, value: device) in p.devices.entries)
+    [
+      device.platform ?? l10n.callInfoUnknown,
+      if (device.transport case final transport?) '($transport)',
+      if (id == p.activeDevice) '— ${l10n.callInfoDeviceInCall}',
+    ].join(' '),
+].join(', ');
+
 String? _clientGuess(AppLocalizations l10n, CallParticipant p) {
-  final web = p.platform == 'WEB' || p.transport == 'WEB_TRANSPORT';
+  final web = p.platform == 'WEB';
   final app = switch (p.platform) {
     'ANDROID' => l10n.callGuessAndroidApp,
     'IOS' => l10n.callGuessIosApp,

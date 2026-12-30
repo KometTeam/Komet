@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:komet/core/crypto/chat_crypto_service.dart';
 import 'package:komet/core/crypto/noise_png.dart';
 import 'package:komet_crypto/komet_crypto.dart';
 
@@ -96,6 +97,17 @@ void main() {
     expect(encrypted, contains(' '));
     expect(KometCrypto.decryptMessage(encrypted, key), plaintext);
     expect(KometCrypto.deriveKey('общий ключ'), key);
+  });
+
+  test('the longest allowed plaintext always fits one message', () {
+    final key = KometCrypto.deriveKey('общий ключ');
+    final plaintext = 'a' * kMaxEncryptedPlaintextBytes;
+    for (var i = 0; i < 200; i++) {
+      expect(
+        KometCrypto.encryptMessage(plaintext, key).length,
+        lessThanOrEqualTo(kMaxEncryptedMessageLength),
+      );
+    }
   });
 
   test('rejects a wrong key and plain text', () {

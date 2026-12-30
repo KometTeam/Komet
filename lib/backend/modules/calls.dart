@@ -14,6 +14,76 @@ import '../../models/contact_info.dart';
 // #***! как звонок выглядит в истории
 enum CallStatus { missed, canceled, outgoing, incoming }
 
+// #***! журнал звонков между синхронизациями: reset от сервера заменяет его
+// целиком, иначе записи досливаются по historyId
+class CallHistoryLedger {
+  CallHistoryLedger({DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
+
+  static const Duration fullSyncInterval = Duration(minutes: 10);
+
+  final DateTime Function() _clock;
+  int? accountId;
+  int marker = 0;
+  int _revision = 0;
+  DateTime? _fullAt;
+  final Map<String, Map> _items = {};
+
+  List<Map> get items =>
+      _items.values.toList()..sort((a, b) => _timeOf(b).compareTo(_timeOf(a)));
+
+  int get revision => _revision;
+
+  int get requestMarker {
+    final fullAt = _fullAt;
+    if (fullAt == null || _clock().difference(fullAt) >= fullSyncInterval) {
+      return 0;
+    }
+    return marker;
+  }
+
+  void reset(int account) {
+    accountId = account;
+    marker = 0;
+    _revision++;
+    _fullAt = null;
+    _items.clear();
+  }
+
+  bool apply(
+    Map<dynamic, dynamic> payload, {
+    required int requested,
+    required int revision,
+  }) {
+    if (revision != _revision) return false;
+    final full = requested == 0 || payload['reset'] == true;
+    if (full) {
+      _items.clear();
+      _fullAt = _clock();
+    }
+    final list = payload['callHistoryItems'];
+    if (list is List) {
+      for (final item in list.whereType<Map>()) {
+        final id = item['historyId'];
+        if (id != null) _items['$id'] = item;
+      }
+    }
+    final next = payload['callHistorySync'];
+    if (next is int && (full || next > marker)) marker = next;
+    return true;
+  }
+
+  void remove(Iterable<int> historyIds) {
+    for (final id in historyIds) {
+      _items.remove('$id');
+    }
+    _revision++;
+    _fullAt = null;
+  }
+
+  static int _timeOf(Map item) => (item['time'] as int?) ?? 0;
+}
+
 // #***! всё для медиа сессии, адрес сервера звонков и наши id
 class OutgoingCallParams {
   final String conversationId;
@@ -311,24 +381,49 @@ class CallsModule {
     );
   }
 
-  // #***! журнал звонков
+  static final CallHistoryLedger _history = CallHistoryLedger();
+  static Future<List<Map>>? _historySync;
+
+  // #***! журнал звонков: одновременные запросы делят один, дальше сервер
+  // присылает только изменения с прошлой отметки
   Future<List<CallLogEntry>> fetchHistory(
     int accountId,
     int currentUserId,
   ) async {
-    final payload = await _api.sendRequestMap(Opcode.callHistorySync, {
-      'callHistorySync': 0,
-    });
-    if (payload == null) return [];
-
-    final items = payload['callHistoryItems'];
-    if (items is! List) return [];
+    final items = await _syncHistory(accountId);
     return _entriesFromItems(
-      items.whereType<Map>().toList(),
+      items,
       accountId,
       currentUserId,
       resolver: resolveContacts,
     );
+  }
+
+  Future<List<Map>> _syncHistory(int accountId) {
+    if (_history.accountId != accountId) {
+      _history.reset(accountId);
+      _historySync = null;
+    }
+    final pending = _historySync;
+    if (pending != null) return pending;
+    late final Future<List<Map>> request;
+    request = _requestHistory(accountId).whenComplete(() {
+      if (identical(_historySync, request)) _historySync = null;
+    });
+    return _historySync = request;
+  }
+
+  Future<List<Map>> _requestHistory(int accountId) async {
+    final requested = _history.requestMarker;
+    final revision = _history.revision;
+    final payload = await _api.sendRequestMap(Opcode.callHistorySync, {
+      'callHistorySync': requested,
+    });
+    if (_history.accountId != accountId) return const [];
+    if (payload != null) {
+      _history.apply(payload, requested: requested, revision: revision);
+    }
+    return _history.items;
   }
 
   // #***! имена тех кого нет в контактах
@@ -357,9 +452,14 @@ class CallsModule {
 
   Future<bool> deleteHistory(List<int> historyIds) async {
     if (historyIds.isEmpty) return true;
-    return _api.sendRequestOk(Opcode.videoChatDeleteHistory, {
+    final ok = await _api.sendRequestOk(Opcode.videoChatDeleteHistory, {
       'historyIds': historyIds,
     });
+    if (ok) {
+      _history.remove(historyIds);
+      _historySync = null;
+    }
+    return ok;
   }
 
   // #***! разбор истории, запись это сообщение с вложением CALL
@@ -369,16 +469,10 @@ class CallsModule {
     int currentUserId, {
     Future<Map<int, Map<String, dynamic>>> Function(List<int> ids)? resolver,
   }) async {
-
     final recentContacts = await ContactsModule.getContacts(accountId);
     final contactsMap = {for (final c in recentContacts) c.id: c};
 
-
-
-
-
-
-      // #***! у исходящего собеседник в contactIds, у входящего отправитель
+    // #***! у исходящего собеседник в contactIds, у входящего отправитель
     int peerOf(Map item) {
       final isOutgoing = item['callerId'] == currentUserId;
       return isOutgoing
@@ -425,7 +519,7 @@ class CallsModule {
         name = '${contact.firstName} ${contact.lastName ?? ''}'.trim();
         avatarUrl = contact.baseUrl;
       } else {
-          // #***! имя не нашлось, значит групповой
+        // #***! имя не нашлось, значит групповой
         name = _nameFromInfo(info) ?? '$peerId';
         avatarUrl = (info?['baseUrl'] as String?) ?? contact?.baseUrl;
       }

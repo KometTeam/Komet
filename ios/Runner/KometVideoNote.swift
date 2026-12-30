@@ -47,6 +47,8 @@ final class KometVideoNote: NSObject {
   private var outputURL: URL?
   private var recording = false
   private var sessionStarted = false
+  private let powerLock = NSLock()
+  private var peakPower: Float = -160
 
   init(registry: FlutterTextureRegistry) {
     self.registry = registry
@@ -170,6 +172,71 @@ final class KometVideoNote: NSObject {
         let path: String? = ok ? url?.path : nil
         DispatchQueue.main.async {
           result(path)
+        }
+      }
+    }
+  }
+
+  func takePeakPower() -> Float {
+    powerLock.lock()
+    defer { powerLock.unlock() }
+    let power = peakPower
+    peakPower = -160
+    return power
+  }
+
+  static func merge(inputs: [String], output: String?, result: @escaping FlutterResult) {
+    guard let output = output, !inputs.isEmpty else {
+      fail(result, "BAD_ARGS", "inputs and output required")
+      return
+    }
+    let composition = AVMutableComposition()
+    guard let videoTrack = composition.addMutableTrack(
+      withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+      fail(result, "MERGE_FAILED", "no video track")
+      return
+    }
+    let audioTrack = composition.addMutableTrack(
+      withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+    var cursor = CMTime.zero
+    do {
+      for path in inputs {
+        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        let range = CMTimeRange(start: .zero, duration: asset.duration)
+        if let video = asset.tracks(withMediaType: .video).first {
+          try videoTrack.insertTimeRange(range, of: video, at: cursor)
+          if cursor == .zero { videoTrack.preferredTransform = video.preferredTransform }
+        }
+        if let audio = asset.tracks(withMediaType: .audio).first, let audioTrack = audioTrack {
+          try audioTrack.insertTimeRange(range, of: audio, at: cursor)
+        }
+        cursor = CMTimeAdd(cursor, asset.duration)
+      }
+    } catch {
+      fail(result, "MERGE_FAILED", error.localizedDescription)
+      return
+    }
+    if let audioTrack = audioTrack, audioTrack.segments.isEmpty {
+      composition.removeTrack(audioTrack)
+    }
+    let url = URL(fileURLWithPath: output)
+    try? FileManager.default.removeItem(at: url)
+    guard let export = AVAssetExportSession(
+      asset: composition, presetName: AVAssetExportPresetPassthrough) else {
+      fail(result, "MERGE_FAILED", "export unavailable")
+      return
+    }
+    export.outputURL = url
+    export.outputFileType = .mp4
+    export.shouldOptimizeForNetworkUse = true
+    export.exportAsynchronously {
+      let completed = export.status == .completed
+      let message = export.error?.localizedDescription ?? "export failed"
+      DispatchQueue.main.async {
+        if completed {
+          result(output)
+        } else {
+          result(FlutterError(code: "MERGE_FAILED", message: message, details: nil))
         }
       }
     }
@@ -383,6 +450,9 @@ extension KometVideoNote: AVCaptureVideoDataOutputSampleBufferDelegate,
     from connection: AVCaptureConnection
   ) {
     if output === audioOutput {
+      if let channel = connection.audioChannels.first {
+        notePower(channel.averagePowerLevel)
+      }
       appendAudio(sampleBuffer)
       return
     }
@@ -404,6 +474,12 @@ extension KometVideoNote: AVCaptureVideoDataOutputSampleBufferDelegate,
     }
     guard input.isReadyForMoreMediaData else { return }
     adaptor.append(square, withPresentationTime: timestamp)
+  }
+
+  private func notePower(_ power: Float) {
+    powerLock.lock()
+    peakPower = max(peakPower, power)
+    powerLock.unlock()
   }
 
   private func appendAudio(_ sampleBuffer: CMSampleBuffer) {

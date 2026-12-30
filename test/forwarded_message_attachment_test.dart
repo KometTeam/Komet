@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komet/backend/modules/messages.dart';
 import 'package:komet/core/utils/text_format.dart';
+import 'package:komet/frontend/widgets/avatar_palette.dart';
 import 'package:komet/frontend/widgets/attachment/bubbles/bubble_context.dart';
 import 'package:komet/frontend/widgets/attachment/bubbles/call_bubble.dart';
 import 'package:komet/frontend/widgets/attachment/bubbles/contact_bubble.dart';
@@ -298,10 +299,6 @@ void main() {
       expect(find.text('0'), findsNothing);
       expect(
         tester.getSize(find.byType(ForwardedHeader)).width,
-        closeTo(200, 0.1),
-      );
-      expect(
-        tester.getSize(find.byType(ForwardedHeader)).width,
         closeTo(tester.getSize(find.byType(PhotoBubble)).width, 0.1),
       );
       expect(
@@ -363,7 +360,7 @@ void main() {
       expect(find.text('0:09'), findsOneWidget);
       final forwardedWidth = tester.getSize(find.byType(ForwardedHeader)).width;
       final videoWidth = tester.getSize(find.byType(VideoBubble)).width;
-      expect(forwardedWidth, closeTo(BubbleContext.photoMaxSize, 0.1));
+      expect(videoWidth, greaterThan(BubbleContext.photoMaxSize));
       expect(forwardedWidth, closeTo(videoWidth, 0.1));
       final preview = find.descendant(
         of: find.byType(VideoBubble),
@@ -590,7 +587,9 @@ void main() {
 
     Finder headerAvatar() => find.descendant(
       of: find.byType(ForwardedHeader),
-      matching: find.byType(CircleAvatar),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is CircleAvatar || widget is LetterAvatar,
+      ),
     );
 
     CachedMessage channelForward({String? access}) => CachedMessage(

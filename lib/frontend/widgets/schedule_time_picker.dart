@@ -17,7 +17,7 @@ Future<DateTime?> showScheduleTimePicker(
 }) {
   final sheetTitle =
       title ?? AppLocalizations.of(context)!.scheduleTimePickerTitle;
-  return showModalBottomSheet<DateTime>(
+  return showAppBottomSheet<DateTime>(
     context: context,
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
     shape: kSheetShape,

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:komet/core/utils/text_format.dart';
@@ -171,7 +171,11 @@ class ChatPreviewLine extends StatelessWidget {
           spacing: 2,
           children: [
             for (final thumb in preview.thumbs)
-              _PreviewThumb(thumb: thumb, size: size),
+              _PreviewThumb(
+                thumb: thumb,
+                size: size,
+                round: preview.kind == ChatPreviewKind.videoNote,
+              ),
           ],
         ),
       );
@@ -192,15 +196,20 @@ class ChatPreviewLine extends StatelessWidget {
 class _PreviewThumb extends StatelessWidget {
   final ChatPreviewThumb thumb;
   final double size;
+  final bool round;
 
-  const _PreviewThumb({required this.thumb, required this.size});
+  const _PreviewThumb({
+    required this.thumb,
+    required this.size,
+    required this.round,
+  });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final provider = _provider();
     return ClipRRect(
-      borderRadius: BorderRadius.circular(3),
+      borderRadius: BorderRadius.circular(round ? size / 2 : 3),
       child: SizedBox(
         width: size,
         height: size,
@@ -247,11 +256,11 @@ ImageProvider? _thumbProvider(String source) {
   if (source.startsWith('data:')) {
     provider = _decodeDataUri(source);
   } else if (source.startsWith('http')) {
-    provider = CachedNetworkImageProvider(source, maxWidth: 64, maxHeight: 64);
+    provider = networkThumbnailProvider(source, 64);
   } else if (source.startsWith('file:')) {
-    provider = ResizeImage(
+    provider = thumbnailProvider(
       FileImage(File.fromUri(Uri.parse(source))),
-      width: _localThumbWidth,
+      _localThumbWidth,
     );
   } else {
     provider = null;

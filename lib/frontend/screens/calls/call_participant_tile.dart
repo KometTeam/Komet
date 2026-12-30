@@ -6,7 +6,9 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../core/calls/call_session.dart';
 import '../../../core/config/app_colors.dart';
+import '../../../core/media/dominant_color.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../widgets/avatar_palette.dart';
 import '../../widgets/hint_bubble.dart';
 import '../../widgets/komet_avatar.dart';
 import 'call_participant_info.dart';
@@ -32,6 +34,8 @@ class CallParticipantTile extends StatefulWidget {
   final VoidCallback? onTap;
   final VoidCallback? onExpand;
   final String? expandTooltip;
+  final CallVideoSource? showing;
+  final ValueChanged<CallVideoSource>? onSwapSource;
   final List<CallInfoRow> Function()? info;
 
   const CallParticipantTile({
@@ -50,6 +54,8 @@ class CallParticipantTile extends StatefulWidget {
     this.onTap,
     this.onExpand,
     this.expandTooltip,
+    this.showing,
+    this.onSwapSource,
     this.info,
   });
 
@@ -103,6 +109,26 @@ class _CallParticipantTileState extends State<CallParticipantTile>
     super.dispose();
   }
 
+  Widget _swapButton(AppLocalizations l10n, bool compact) {
+    final showing = widget.showing;
+    final swap = widget.onSwapSource;
+    if (showing == null || swap == null || compact || _infoOpen) {
+      return const SizedBox.shrink(key: ValueKey('no-swap'));
+    }
+    final screen = showing == CallVideoSource.screen;
+    final other = screen ? CallVideoSource.camera : CallVideoSource.screen;
+    return Padding(
+      key: const ValueKey('swap'),
+      padding: const EdgeInsets.only(right: 6),
+      child: CallTileButton(
+        icon: screen ? Symbols.videocam : Symbols.screen_share,
+        compact: compact,
+        tooltip: screen ? l10n.callViewCamera : l10n.callViewScreen,
+        onTap: () => swap(other),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -135,6 +161,12 @@ class _CallParticipantTileState extends State<CallParticipantTile>
             child: Stack(
               fit: StackFit.expand,
               children: [
+                if (media == null)
+                  _AvatarGlow(
+                    name: widget.name,
+                    imageUrl: widget.avatarUrl,
+                    userId: widget.userId,
+                  ),
                 media ?? avatar,
                 _StallVeil(stalled: widget.videoStalled && media != null),
                 Positioned(
@@ -203,6 +235,7 @@ class _CallParticipantTileState extends State<CallParticipantTile>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      _BadgeSwitcher(child: _swapButton(l10n, compact)),
                       _BadgeSwitcher(
                         child: widget.onExpand == null || _infoOpen
                             ? const SizedBox.shrink(key: ValueKey('no-expand'))
@@ -252,6 +285,91 @@ class _CallParticipantTileState extends State<CallParticipantTile>
           ),
         );
       },
+    );
+  }
+}
+
+class _AvatarGlow extends StatefulWidget {
+  final String name;
+  final String? imageUrl;
+  final int? userId;
+
+  const _AvatarGlow({
+    required this.name,
+    required this.imageUrl,
+    required this.userId,
+  });
+
+  @override
+  State<_AvatarGlow> createState() => _AvatarGlowState();
+}
+
+class _AvatarGlowState extends State<_AvatarGlow> {
+  static const double _alpha = 0.42;
+
+  Color? _photoColor;
+
+  bool get _hasPhoto => widget.imageUrl != null && widget.imageUrl!.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(_AvatarGlow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.imageUrl != widget.imageUrl) _resolve();
+  }
+
+  void _resolve() {
+    if (!_hasPhoto) {
+      _photoColor = null;
+      return;
+    }
+    final url = widget.imageUrl!;
+    _photoColor = DominantColorCache.instance.lookup(url);
+    if (_photoColor != null) return;
+    DominantColorCache.instance.request(url, () {
+      if (!mounted || widget.imageUrl != url) return;
+      setState(() => _photoColor = DominantColorCache.instance.lookup(url));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color? base = _hasPhoto
+        ? _photoColor
+        : AvatarPalette.colorFor(
+            widget.userId,
+            widget.name,
+            accent: AvatarPalette.accentOf(context),
+          );
+    final target = base?.withValues(alpha: _alpha) ?? Colors.transparent;
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final shortest = constraints.biggest.shortestSide;
+          final longest = constraints.biggest.longestSide;
+          final radius = shortest <= 0 ? 1.0 : longest / shortest * 0.62;
+          return TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: target),
+            duration: const Duration(milliseconds: 400),
+            builder: (context, color, _) => DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  radius: radius,
+                  colors: [
+                    color ?? Colors.transparent,
+                    (color ?? Colors.transparent).withValues(alpha: 0),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

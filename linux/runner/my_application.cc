@@ -3,6 +3,7 @@
 #include <flutter_linux/flutter_linux.h>
 
 #include "clipboard_media_channel.h"
+#include "desktop_entry.h"
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
@@ -60,6 +61,11 @@ static void my_application_activate(GApplication* application) {
   }
 
   gtk_window_set_default_size(window, 1280, 720);
+
+  const std::string icon = desktop_entry_icon_path();
+  if (!icon.empty()) {
+    gtk_window_set_icon_from_file(window, icon.c_str(), nullptr);
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

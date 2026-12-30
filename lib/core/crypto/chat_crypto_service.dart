@@ -10,6 +10,7 @@ import 'chat_crypto_key_cache.dart';
 import 'noise_png.dart';
 
 const int kMaxEncryptedMessageLength = 1000;
+const int kMaxEncryptedPlaintextBytes = 470;
 
 // #***! почему не вышло
 enum CryptoFailure { noKey, wrongKey, notEncrypted, malformed, unavailable }

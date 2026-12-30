@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:komet/backend/modules/messages.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -30,6 +30,7 @@ import '../../widgets/undo_notification.dart';
 import 'chat_removal_undo.dart';
 import '../contacts/find_user_sheet.dart';
 import '../../widgets/glossy_pill.dart';
+import '../../widgets/horizontal_wheel_scroll.dart';
 import '../../widgets/sheet_helpers.dart';
 import '../../widgets/swipe_route.dart';
 import '../../widgets/route_probe.dart';
@@ -48,7 +49,6 @@ import '../../../core/utils/format.dart';
 import '../../../models/shared_payload.dart';
 import '../../widgets/rich_message_controller.dart';
 import 'share_composer_bar.dart';
-import '../../../core/utils/download_history.dart';
 import '../../../core/utils/link_opener.dart';
 import '../../../core/utils/text_format.dart';
 import '../../../core/utils/update_checker.dart';
@@ -115,8 +115,10 @@ import '../../../main.dart'
         messagesModule,
         storiesModule;
 import '../../widgets/attachment/attachment_sheet.dart';
+import '../../widgets/attachment/photo_pick.dart';
 import '../../widgets/spectrum_background.dart';
 import '../../widgets/spectrum_tint.dart';
+import '../../widgets/split_send_confirm.dart';
 import '../../widgets/update_dialog.dart';
 import '../stories/story_composer_screen.dart';
 import '../stories/story_owner_info.dart';
@@ -127,13 +129,15 @@ import '../stories/story_ring.dart';
 import '../../widgets/attachment/bubbles/bubble_context.dart';
 import '../../widgets/sending_clock_icon.dart';
 import '../stories/story_viewer_screen.dart';
-import '../downloads_screen.dart';
 import '../../widgets/media_playback_pill.dart';
 import '../../../core/config/app_fonts.dart';
 import '../lock/lock_glyph.dart';
 import '../../../core/security/app_lock.dart';
 import '../../widgets/verified_mark.dart';
 import '../../widgets/seasonal_snow.dart';
+import '../../widgets/app_scroll_behavior.dart';
+import '../../widgets/avatar_palette.dart';
+import '../../../core/config/server_limits.dart';
 
 const String _savedWelcomeKey = 'welcome.saved.dialog.message';
 
@@ -380,6 +384,7 @@ class _ChatListScreenState extends State<ChatListScreen>
   late AnimationController _storiesRevealController;
 
   final List<ScrollController> _folderChatScrollControllers = [];
+  final ScrollController _folderStripScrollController = ScrollController();
   final List<VoidCallback> _folderChatScrollListenerFns = [];
   final Set<String> _selectedChats = {};
   final Set<int> _inflightContactIds = {};
@@ -664,6 +669,32 @@ class _ChatListScreenState extends State<ChatListScreen>
       if (id != null) targets.add(id);
     }
     if (targets.isEmpty) return;
+
+    final limits = await ServerLimits.load(myId);
+    if (!mounted || _shareSending) return;
+    final violation = [
+      for (final photo in prepared.photos)
+        limits.checkImage(photo.source.size),
+      for (final document in prepared.documents)
+        limits.checkFile(document.source.name, document.source.size),
+    ].nonNulls.firstOrNull;
+    if (violation != null) {
+      showCustomNotification(
+        context,
+        violation.message(AppLocalizations.of(context)!),
+      );
+      return;
+    }
+
+    if (prepared.isTextOnly) {
+      final parts = ShareSender.textParts(myId, prepared, caption).length;
+      if (needsSplitConfirm(parts) &&
+          (!await confirmSplitSend(context, parts) ||
+              !mounted ||
+              _shareSending)) {
+        return;
+      }
+    }
 
     setState(() => _shareSending = true);
     Haptics.send();
@@ -1053,7 +1084,7 @@ class _ChatListScreenState extends State<ChatListScreen>
     final offerForAll =
         kind == _DeleteKind.personalLike && selected.any((c) => c.id != 0);
     var forAll = false;
-    return showModalBottomSheet<({bool forAll})>(
+    return showAppBottomSheet<({bool forAll})>(
       context: context,
       backgroundColor: cs.surfaceContainerHigh,
       shape: kSheetShape,
@@ -1147,6 +1178,7 @@ class _ChatListScreenState extends State<ChatListScreen>
 
   bool _isInitialLoading = true;
   DateTime _storiesLockdownUntil = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _folderWheelUntil = DateTime.fromMillisecondsSinceEpoch(0);
 
   bool _shouldBlockPositiveScroll() {
     if (_archivePull.revealed) return false;
@@ -2167,6 +2199,7 @@ class _ChatListScreenState extends State<ChatListScreen>
       ..dispose();
     _shimmerController.dispose();
     _folderPageController.dispose();
+    _folderStripScrollController.dispose();
     while (_folderChatScrollControllers.isNotEmpty) {
       final c = _folderChatScrollControllers.removeLast();
       final fn = _folderChatScrollListenerFns.removeLast();
@@ -2528,22 +2561,6 @@ class _ChatListScreenState extends State<ChatListScreen>
                                     if (!widget.forwardMode &&
                                         !widget.archiveMode &&
                                         !_shareMode)
-                                      IconButton(
-                                        key: const ValueKey('downloads-button'),
-                                        tooltip: AppLocalizations.of(
-                                          context,
-                                        )!.downloadsTooltip,
-                                        icon: Icon(
-                                          Symbols.download_for_offline,
-                                          color: cs.outline,
-                                          weight: 400,
-                                        ),
-                                        onPressed: () =>
-                                            unawaited(_openDownloads()),
-                                      ),
-                                    if (!widget.forwardMode &&
-                                        !widget.archiveMode &&
-                                        !_shareMode)
                                       const _LockNowButton(),
                                     PopupMenuButton<int>(
                                       icon: Icon(
@@ -2643,24 +2660,15 @@ class _ChatListScreenState extends State<ChatListScreen>
               curve: Curves.easeOutCubic,
               height: 34,
               color: cs.surface,
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(
-                  dragDevices: {
-                    ui.PointerDeviceKind.touch,
-                    ui.PointerDeviceKind.mouse,
-                    ui.PointerDeviceKind.trackpad,
-                  },
-                ),
-                child: _showFoldersShimmer
-                    ? FolderStripShimmer(shimmer: _shimmerController)
-                    : ListenableBuilder(
-                        listenable: _folderStripChanges,
-                        builder: (context, _) => LayoutBuilder(
-                          builder: (context, constraints) =>
-                              _buildFolderStrip(constraints.maxWidth),
-                        ),
+              child: _showFoldersShimmer
+                  ? FolderStripShimmer(shimmer: _shimmerController)
+                  : ListenableBuilder(
+                      listenable: _folderStripChanges,
+                      builder: (context, _) => LayoutBuilder(
+                        builder: (context, constraints) =>
+                            _buildFolderStrip(constraints.maxWidth),
                       ),
-              ),
+                    ),
             ),
           if (!widget.forwardMode)
             const MediaPlaybackPill(margin: EdgeInsets.fromLTRB(20, 6, 20, 2)),
@@ -2979,8 +2987,22 @@ class _ChatListScreenState extends State<ChatListScreen>
     if (!_archivePull.touching) _settleStoriesDrag();
   }
 
+  void _onFolderStripPointerSignal(PointerSignalEvent signal) {
+    if (signal is! PointerScrollEvent) return;
+    final dy = signal.scrollDelta.dy;
+    if (dy == 0) return;
+    _folderWheelUntil = DateTime.now().add(
+      const Duration(milliseconds: 120),
+    );
+    scrollHorizontallyWithWheel(_folderStripScrollController, signal);
+  }
+
   void _onChatsPointerSignal(PointerSignalEvent signal) {
     if (signal is! PointerScrollEvent) return;
+    if (DateTime.now().isBefore(_folderWheelUntil)) {
+      GestureBinding.instance.pointerSignalResolver.register(signal, (_) {});
+      return;
+    }
     final dy = signal.scrollDelta.dy;
     if (_archiveWheel.active.value) {
       GestureBinding.instance.pointerSignalResolver.register(signal, (_) {});
@@ -3048,6 +3070,7 @@ class _ChatListScreenState extends State<ChatListScreen>
       child: RepaintBoundary(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          supportedDevices: directTouchDevices,
           onHorizontalDragStart: (_) {
             if (_isSelectionMode) return;
             _navPageAnimController.stop();
@@ -3654,6 +3677,7 @@ class _ChatListScreenState extends State<ChatListScreen>
         if (index == 0) {
           return StorySelfTile(
             preview: myIndex >= 0 ? previews[myIndex] : null,
+            selfId: _profile?.id,
             selfInfo: selfInfo == null
                 ? null
                 : StoryOwnerInfo(
@@ -3677,6 +3701,16 @@ class _ChatListScreenState extends State<ChatListScreen>
     await showAttachmentSheet(
       context,
       title: AppLocalizations.of(context)!.chatListNewStory,
+      canSend: (photos) async {
+        final picked = photos.first;
+        if (picked.item.isVideo) return true;
+        final file =
+            picked.editedFile ??
+            picked.item.localFile ??
+            await picked.item.originFile();
+        if (file == null || !mounted) return true;
+        return allowsImageUpload(context, file);
+      },
       onSend: (photos, caption) async {
         if (photos.isEmpty) return;
         final picked = photos.first;
@@ -3801,11 +3835,15 @@ class _ChatListScreenState extends State<ChatListScreen>
       ],
     ];
     if (free < 0) {
-      return ListView(
-        scrollDirection: Axis.horizontal,
-        padding: padding,
-        physics: const BouncingScrollPhysics(),
-        children: chips,
+      return Listener(
+        onPointerSignal: _onFolderStripPointerSignal,
+        child: ListView(
+          controller: _folderStripScrollController,
+          scrollDirection: Axis.horizontal,
+          padding: padding,
+          physics: const BouncingScrollPhysics(),
+          children: chips,
+        ),
       );
     }
     return Padding(
@@ -4025,11 +4063,7 @@ class _ChatListScreenState extends State<ChatListScreen>
     if (imageUrl.isNotEmpty) {
       unawaited(
         precacheImage(
-          CachedNetworkImageProvider(
-            imageUrl,
-            maxWidth: kAvatarThumbSize,
-            maxHeight: kAvatarThumbSize,
-          ),
+          networkThumbnailProvider(imageUrl, kAvatarThumbSize),
           context,
         ),
       );
@@ -4209,43 +4243,40 @@ class _ChatListScreenState extends State<ChatListScreen>
     final isSavedMessages = id == '0';
     final Widget rawAvatar = LocalAvatarBuilder(
       userId: chatType == 'DIALOG' ? presenceUserId : 0,
-      builder: (context, local) => CircleAvatar(
-        radius: avatarRadius,
-        backgroundColor: isSavedMessages
-            ? cs.primary
-            : cs.surfaceContainerHighest,
-        backgroundImage: isSavedMessages
-            ? null
-            : local != null
-            ? ResizeImage(
-                local,
-                width: kAvatarThumbSize,
-                height: kAvatarThumbSize,
-              )
+      builder: (context, local) {
+        if (isSavedMessages) {
+          return CircleAvatar(
+            radius: avatarRadius,
+            backgroundColor: cs.primary,
+            child: Icon(
+              Symbols.bookmark,
+              fill: 1,
+              color: cs.onPrimary,
+              size: story == null ? 26 : 22,
+            ),
+          );
+        }
+        final photo = local != null
+            ? thumbnailProvider(local, kAvatarThumbSize)
             : imageUrl.isNotEmpty
-            ? CachedNetworkImageProvider(
-                imageUrl,
-                maxWidth: kAvatarThumbSize,
-                maxHeight: kAvatarThumbSize,
-              )
-            : null,
-        child: isSavedMessages
-            ? Icon(
-                Symbols.bookmark,
-                fill: 1,
-                color: cs.onPrimary,
-                size: story == null ? 26 : 22,
-              )
-            : (imageUrl.isEmpty && local == null
-                  ? Text(
-                      name.isNotEmpty ? name[0].toUpperCase() : '?',
-                      style: TextStyle(
-                        color: cs.onSurfaceVariant,
-                        fontSize: story == null ? 20 : 17,
-                      ),
-                    )
-                  : null),
-      ),
+            ? networkThumbnailProvider(imageUrl, kAvatarThumbSize)
+            : null;
+        if (photo != null) {
+          return CircleAvatar(
+            radius: avatarRadius,
+            backgroundColor: cs.surfaceContainerHighest,
+            backgroundImage: photo,
+          );
+        }
+        return LetterAvatar(
+          name: name,
+          size: avatarRadius * 2,
+          colorId: chatType == 'DIALOG' && presenceUserId != 0
+              ? presenceUserId
+              : int.tryParse(id),
+          fontSize: story == null ? 20 : 17,
+        );
+      },
     );
 
     final Widget avatarCircle = story == null
@@ -4726,66 +4757,6 @@ class _ChatListScreenState extends State<ChatListScreen>
       case 2:
         unawaited(_markAllChatsRead());
     }
-  }
-
-  Future<void> _openDownloads() async {
-    final record = await pushSwipeable<DownloadRecord>(
-      context,
-      (_) => const DownloadsScreen(),
-      settings: const RouteSettings(name: DownloadsScreen.routeName),
-    );
-    if (record == null || !mounted) return;
-    await _openDownloadedMessage(record);
-  }
-
-  Future<void> _openDownloadedMessage(DownloadRecord record) async {
-    final chatId = record.chatId;
-    final messageId = record.messageId;
-    if (chatId == null || messageId == null || messageId.isEmpty) return;
-    final profile = _profile ?? await AppDatabase.loadActiveProfile();
-    if (profile == null || !mounted) return;
-
-    CachedChat? chat;
-    for (final item in _chats) {
-      if (item.id == chatId) {
-        chat = item;
-        break;
-      }
-    }
-    if (chat == null) {
-      await chats.ensureChatCached(api, profile.id, chatId);
-      final cached = await chats.getChat(profile.id, chatId);
-      if (cached.isNotEmpty) chat = cached.first;
-    }
-    if (!mounted) return;
-
-    final selection = DesktopChatSelection(
-      chatId: chatId,
-      name:
-          chat?.title ??
-          (record.sourceName.trim().isEmpty
-              ? AppLocalizations.of(context)!.hubChatTileTitle
-              : record.sourceName.trim()),
-      imageUrl: chat?.iconUrl ?? '',
-      chatType: chat?.type ?? 'CHAT',
-      initialMessageId: messageId,
-      initialMessageTime: record.messageTime,
-    );
-    if (widget.onChatSelected != null) {
-      widget.onChatSelected!(selection);
-      return;
-    }
-    pushSwipeable(
-      context,
-      (_) => ChatScreen(
-        chatId: selection.chatId,
-        name: selection.name,
-        imageUrl: selection.imageUrl,
-        chatType: selection.chatType,
-        initialMessageId: selection.initialMessageId,
-        initialMessageTime: selection.initialMessageTime,
-      ),
-    );
   }
 
   void _openSearch() =>

@@ -25,6 +25,7 @@ import '../../widgets/small_spinner.dart';
 import '../../widgets/undo_notification.dart';
 import '../../../core/config/app_shape.dart';
 import '../../../core/security/app_lock.dart';
+import '../../../core/config/server_limits.dart';
 
 enum _EnvState { loading, notConfigured, ready }
 
@@ -420,6 +421,16 @@ class _CloudStorageScreenState extends State<CloudStorageScreen>
     if (result == null || result.files.isEmpty) return;
     final picked = result.files.first;
     if (picked.path == null) return;
+    final limits = await ServerLimits.load(accountId);
+    if (!mounted) return;
+    final violation = limits.checkFile(picked.name, picked.size);
+    if (violation != null) {
+      showCustomNotification(
+        context,
+        violation.message(AppLocalizations.of(context)!),
+      );
+      return;
+    }
 
     _uploadProgress.value = 0;
     setState(() => _isUploading = true);
@@ -442,7 +453,7 @@ class _CloudStorageScreenState extends State<CloudStorageScreen>
     final accountId = _accountId;
     if (chatId == null || accountId == null) return;
 
-    showModalBottomSheet(
+    showAppBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -458,7 +469,7 @@ class _CloudStorageScreenState extends State<CloudStorageScreen>
   }
 
   Future<void> _onCardTap(CloudFile file) async {
-    final delete = await showModalBottomSheet<bool>(
+    final delete = await showAppBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,

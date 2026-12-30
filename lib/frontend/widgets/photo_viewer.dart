@@ -37,6 +37,7 @@ import 'chat_menu_overlay.dart';
 import 'custom_notification.dart';
 import 'liquid_glass.dart';
 import 'small_spinner.dart';
+import '../../core/media/video_audio.dart';
 
 Future<void> openAvatarViewer(
   BuildContext context,
@@ -429,7 +430,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen>
     for (final photo in photos)
       _ViewerMedia(
         id: 'avatar:${photo.id ?? photo.url}',
-        attachment: PhotoAttachment(baseUrl: photo.url),
+        attachment: PhotoAttachment(baseUrl: photo.fullUrl),
         messageId: '',
         senderId: widget.avatars!.gallery.contactId,
         time: 0,
@@ -1077,6 +1078,8 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen>
               _step(_leftStep),
           const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
               _step(-_leftStep),
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(context).maybePop(),
         },
         child: Focus(
           autofocus: true,
@@ -1747,6 +1750,7 @@ class _VideoPlaybackSession extends ChangeNotifier {
     final controller = VideoPlayerController.networkUrl(
       uri,
       httpHeaders: headers,
+      videoPlayerOptions: VideoAudio.audible,
     );
     var installed = false;
     _quality = quality;

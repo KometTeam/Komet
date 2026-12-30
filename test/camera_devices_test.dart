@@ -24,4 +24,10 @@ void main() {
       ],
     });
   });
+
+  test('only the rear camera is shown unmirrored', () {
+    expect(CameraFacing.front.mirrored, isTrue);
+    expect(CameraFacing.external.mirrored, isTrue);
+    expect(CameraFacing.back.mirrored, isFalse);
+  });
 }

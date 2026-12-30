@@ -34,23 +34,38 @@ class FkmController {
   // #***! enabled, на него подписан переключатель в настройках
   final ValueNotifier<bool> enabled = ValueNotifier(false);
 
+  final ValueNotifier<bool> dismissed = ValueNotifier(false);
+
   Api? _api;
   StreamSubscription<Packet>? _pushSub;
   StreamSubscription<SessionState>? _stateSub;
   Timer? _unreadTimer;
   int? _sentUnread;
   bool _started = false;
+  Future<void>? _initializing;
 
   bool get isSupported => FkmBridge.instance.isSupported;
 
+  Future<void> get ready => _initializing ?? Future.value();
+
   // #***! подписка на пуши сокета и сессию
-  Future<void> init(Api api) async {
-    if (_started || !isSupported) return;
+  Future<void> init(Api api) {
+    if (_started || !isSupported) return ready;
     _started = true;
+    return _initializing = _init(api);
+  }
+
+  Future<void> _init(Api api) async {
     _api = api;
 
-    FkmBridge.instance.setDisabledCallback(_onDisabledFromNotification);
+    FkmBridge.instance.setCallbacks(
+      onDisabled: _onDisabledFromNotification,
+      onDismissed: _onDismissedFromShade,
+    );
     enabled.value = await FkmBridge.instance.isEnabled();
+    if (enabled.value) {
+      dismissed.value = await FkmBridge.instance.isDismissed();
+    }
 
     _pushSub = api.pushStream
         .where(
@@ -82,6 +97,7 @@ class FkmController {
     if (value) await initLocalNotificationActions();
     await FkmBridge.instance.setEnabled(value);
     enabled.value = value;
+    dismissed.value = false;
     _sentUnread = null;
     if (value) {
       await _pushConnectionState();
@@ -93,7 +109,23 @@ class FkmController {
   // #***! выключили FKM кнопкой в уведомлении
   void _onDisabledFromNotification() {
     enabled.value = false;
+    dismissed.value = false;
     _sentUnread = null;
+  }
+
+  // #***! смахнули постоянное уведомление, сервис живёт, но без него в шторке
+  void _onDismissedFromShade() {
+    if (enabled.value) dismissed.value = true;
+  }
+
+  Future<void> refreshDismissed() async {
+    if (!_started || !enabled.value) return;
+    dismissed.value = await FkmBridge.instance.isDismissed();
+  }
+
+  Future<void> restoreNotification() async {
+    await FkmBridge.instance.restoreNotification();
+    dismissed.value = false;
   }
 
   void _onSessionState(SessionState state) {
@@ -358,5 +390,6 @@ class FkmController {
     _unreadTimer = null;
     _sentUnread = null;
     _started = false;
+    _initializing = null;
   }
 }

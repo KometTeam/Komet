@@ -21,6 +21,11 @@ class GhostRead {
 
   bool get needsReveal => revealedMark < mark;
 
+  bool keptBy({required bool held}) => held || needsReveal;
+
+  bool outranks(int serverMark, {required bool held}) =>
+      serverMark < mark && keptBy(held: held);
+
   int unreadFor(int serverUnread, {int? lastMessageTime}) {
     if (lastMessageTime != null && lastMessageTime <= mark) return 0;
     return (serverUnread - baseUnread + left).clamp(0, serverUnread);

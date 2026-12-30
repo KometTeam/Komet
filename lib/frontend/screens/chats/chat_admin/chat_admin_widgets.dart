@@ -110,6 +110,7 @@ class AdminMemberTile extends StatelessWidget {
         child: Row(
           children: [
             KometAvatar(
+              colorId: id,
               name: title,
               imageUrl: avatarUrl ?? ContactCache.getAvatar(id),
               size: 42,

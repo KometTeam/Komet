@@ -281,6 +281,45 @@ void main() {
     expect(menuTaps, 0);
   });
 
+  testWidgets('the cross around the progress ring cancels the download', (
+    tester,
+  ) async {
+    final runs = <Completer<FileDownloadResult>>[];
+    final cacheName = await _pump(
+      tester,
+      name: 'synthetic-cancel.pdf',
+      openFile: (cacheName, resolveUrl, {onProgress, onReady, download}) {
+        final run = Completer<FileDownloadResult>();
+        runs.add(run);
+        onProgress?.call(0.3);
+        return run.future.whenComplete(() => onReady?.call());
+      },
+    );
+    final ticket = MediaCache.cancellationTicket(cacheName);
+
+    await tester.tap(find.text('synthetic-cancel.pdf'));
+    await tester.pump();
+    expect(find.text('Загрузка 30% · 2.0 КБ'), findsOneWidget);
+
+    await tester.tap(find.byType(CircularProgressIndicator));
+    await tester.pump();
+    expect(MediaCache.isCancelled(cacheName, ticket), isTrue);
+    expect(MediaDownloadProgress.notifier(cacheName).value, isNull);
+    expect(find.text('Скачать · 2.0 КБ'), findsOneWidget);
+
+    runs.single.complete(FileDownloadResult.cancellation);
+    await tester.pumpAndSettle();
+    expect(find.text('Скачать · 2.0 КБ'), findsOneWidget);
+    expect(find.textContaining('Не удалось'), findsNothing);
+
+    await tester.tap(find.text('synthetic-cancel.pdf'));
+    await tester.pump();
+    expect(runs, hasLength(2));
+    expect(find.text('Загрузка 30% · 2.0 КБ'), findsOneWidget);
+    runs.last.complete(const FileDownloadResult(ok: true));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('long press, reply drag and selection remain with the parent', (
     tester,
   ) async {
@@ -357,8 +396,11 @@ void main() {
       matchesSemantics(
         label: 'synthetic-accessibility.pdf',
         value: 'Загрузка 50% · 2.0 КБ',
+        hint: 'Отменить загрузку',
         isButton: true,
         hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
       ),
     );
     semantics.dispose();

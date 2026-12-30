@@ -8,6 +8,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:komet/main.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../contacts/edit_contact_sheet.dart';
@@ -18,6 +19,7 @@ import '../../../core/cache/info_cache.dart';
 import '../../../core/config/app_show_extra_info.dart';
 import '../../../core/config/app_stories.dart';
 import '../../../core/protocol/packet.dart';
+import '../../../core/notifications/tone_picker.dart';
 import '../../../core/storage/app_database.dart';
 import '../../../core/storage/chat_members_store.dart';
 import '../../../core/utils/format.dart';
@@ -33,6 +35,8 @@ import '../../widgets/animated_text_swap.dart';
 import '../../widgets/attachment/photo_hero.dart';
 import '../../widgets/avatar_gallery.dart';
 import '../../widgets/photo_viewer.dart';
+import '../../widgets/chat_info/chat_tones_card.dart';
+import '../../widgets/chat_info/contact_profile_metadata_card.dart';
 import '../../widgets/chat_info/shared_content_tabs.dart';
 import '../../widgets/connection_status.dart';
 import '../../widgets/custom_notification.dart';
@@ -68,6 +72,7 @@ import 'chat_admin/chat_admin_state.dart';
 import 'chat_admin/ownership_transfer.dart';
 import '../../widgets/official_name.dart';
 import '../../widgets/verified_mark.dart';
+import '../../widgets/avatar_palette.dart';
 
 enum ChatInfoTab { media }
 
@@ -409,6 +414,8 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
   int? get _dialogPeerId =>
       widget.chatType == 'DIALOG' ? _otherId ?? widget.dialogPeerId : null;
 
+  int get _avatarColorId => _dialogPeerId ?? widget.chatId;
+
   // #***! человека открыли не видя (упоминание, отправитель) — имя и аву
   // берём из карточки с сервера, заглушка только если её так и не дали
   String get _chatName {
@@ -433,6 +440,13 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
     return (_contactData ?? ContactInfoFetch.peek(peer))?.avatarUrl ??
         ContactCache.getAvatar(peer) ??
         '';
+  }
+
+  String? get _peerRawImageUrl {
+    final peer = _dialogPeerId;
+    if (peer == null) return null;
+    return (_contactData ?? ContactInfoFetch.peek(peer))?.rawAvatarUrl ??
+        _localContact?.baseRawUrl;
   }
 
   Future<void> _loadBlockedState(int peerId) async {
@@ -884,6 +898,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
         contactId: _otherId ?? widget.dialogPeerId ?? 0,
         name: _chatName,
         currentUrl: _chatImageUrl,
+        currentRawUrl: _peerRawImageUrl,
         initialUrl: shown,
       ),
       origin: () => photoHeroRect(_avatarKey),
@@ -1006,14 +1021,10 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
       fadeInDuration: fadeIn
           ? const Duration(milliseconds: 150)
           : Duration.zero,
-      errorWidget: (_, _, _) => ColoredBox(
-        color: cs.surfaceContainerHigh,
-        child: Center(
-          child: Text(
-            _chatName.isNotEmpty ? _chatName[0].toUpperCase() : '?',
-            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 32),
-          ),
-        ),
+      errorWidget: (_, _, _) => LetterAvatarFill(
+        name: _chatName,
+        colorId: _avatarColorId,
+        fontSize: 36,
       ),
     );
   }
@@ -1039,6 +1050,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
     if (url.isEmpty) {
       return KometAvatar(
         name: _chatName,
+        colorId: _avatarColorId,
         size: _headerAvatarSize,
         fontSize: 36,
         fadeIn: false,
@@ -1093,6 +1105,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
   }
 
   Widget _buildBody(ColorScheme cs) {
+    final peerId = _otherId;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -1104,6 +1117,29 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
             _buildActions(cs),
             const SizedBox(height: 16),
             _buildPersistentInfo(cs),
+            if (widget.chatType == 'DIALOG' &&
+                peerId != null &&
+                peerId != 0) ...[
+              Builder(
+                builder: (rowContext) => ContactProfileMetadataCard(
+                  userId: peerId,
+                  registrationTime: _contactData?.raw['registrationTime'],
+                  onCopyId: () =>
+                      unawaited(_copyInfoValue(rowContext, '$peerId')),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (TonePicker.instance.supported &&
+                _myId != 0 &&
+                widget.chatId != 0) ...[
+              ChatTonesCard(
+                accountId: _myId,
+                chatId: widget.chatId,
+                allowCall: widget.chatType == 'DIALOG' && !_isBot,
+              ),
+              const SizedBox(height: 16),
+            ],
             if (_chatAdmin case final admin?
                 when AdminSection.visibleFor(admin))
               AdminSection(
@@ -2165,15 +2201,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
 
   Widget _buildTabBar(ColorScheme cs) {
     return LayoutBuilder(
-      builder: (context, constraints) => ScrollConfiguration(
-        behavior: ScrollConfiguration.of(context).copyWith(
-          dragDevices: {
-            PointerDeviceKind.touch,
-            PointerDeviceKind.mouse,
-            PointerDeviceKind.trackpad,
-          },
-        ),
-        child: Listener(
+      builder: (context, constraints) => Listener(
           onPointerSignal: (event) {
             if (event is PointerScrollEvent) {
               final delta = event.scrollDelta.dy != 0
@@ -2207,7 +2235,6 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -2545,6 +2572,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
                 story: story,
                 radius: avatarRadius,
                 name: name,
+                colorId: member.id,
                 avatarUrl: avatar,
               ),
             const SizedBox(width: 14),
@@ -2606,28 +2634,20 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
     required StoryPreview? story,
     required double radius,
     required String name,
+    required int colorId,
     String? avatarUrl,
   }) {
-    final circle = (avatarUrl != null && avatarUrl.isNotEmpty)
+    final Widget circle = (avatarUrl != null && avatarUrl.isNotEmpty)
         ? CircleAvatar(
             radius: radius,
-            backgroundImage: CachedNetworkImageProvider(
-              avatarUrl,
-              maxWidth: 144,
-              maxHeight: 144,
-            ),
+            backgroundImage: networkThumbnailProvider(avatarUrl, 144),
             backgroundColor: cs.primaryContainer,
           )
-        : CircleAvatar(
-            radius: radius,
-            backgroundColor: cs.primaryContainer,
-            child: Text(
-              name.isNotEmpty ? name[0].toUpperCase() : '?',
-              style: TextStyle(
-                color: cs.onPrimaryContainer,
-                fontSize: radius * 0.72,
-              ),
-            ),
+        : LetterAvatar(
+            name: name,
+            size: radius * 2,
+            colorId: colorId,
+            fontSize: radius * 0.72,
           );
     if (story == null) return circle;
     return Builder(

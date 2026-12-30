@@ -35,6 +35,7 @@ class ComposerArea extends StatelessWidget {
   final Animation<double> selectionAnim;
   final Animation<double> searchAnim;
   final Animation<double> attachAnim;
+  final Animation<double>? trayAnim;
   final StickerPanelController stickers;
 
   final SlashCommand? selectedCommand;
@@ -104,6 +105,7 @@ class ComposerArea extends StatelessWidget {
     required this.selectionAnim,
     required this.searchAnim,
     required this.attachAnim,
+    this.trayAnim,
     required this.stickers,
     required this.selectedCommand,
     required this.commandArgumentControllers,
@@ -269,6 +271,7 @@ class ComposerArea extends StatelessWidget {
                     background: AppComposerBackground.current.value,
                     backdropKey: pillBackdrop,
                     attachAnim: attachAnim,
+                    trayAnim: trayAnim,
                     replyTo: replyTo,
                     forward: forward,
                     myId: myId,

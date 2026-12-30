@@ -16,12 +16,14 @@ import 'package:komet/frontend/widgets/lottie_slash_icon.dart';
 
 import '../../../core/config/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
+import '../message_length_formatter.dart';
 import '../small_spinner.dart';
 import 'editor_common.dart';
 import 'photo_hero.dart';
 import 'preview_chrome.dart';
 import 'video_edit.dart';
 import 'video_editor.dart';
+import '../../../core/media/video_audio.dart';
 
 const int _kStripFrames = 12;
 
@@ -123,7 +125,10 @@ class _VideoPreviewScreenState extends State<VideoPreviewScreen> {
     _sourceBytes = await file.length().catchError((_) => 0);
     _info = await VideoTranscoder.probe(file.path);
     if (!mounted) return;
-    final controller = VideoPlayerController.file(file);
+    final controller = VideoPlayerController.file(
+      file,
+      videoPlayerOptions: VideoAudio.audible,
+    );
     try {
       await controller.initialize();
     } catch (_) {
@@ -722,6 +727,7 @@ class _VideoPreviewScreenState extends State<VideoPreviewScreen> {
           Expanded(
             child: TextField(
               controller: _caption,
+              inputFormatters: const [MessageLengthFormatter()],
               style: const TextStyle(color: Colors.white, fontSize: 15),
               cursorColor: Colors.white,
               decoration: InputDecoration(

@@ -121,6 +121,9 @@ class MainActivity : AudioServiceFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        LabeledProcessTextPlugin.install(flutterEngine)
+        FileOpener.attach(flutterEngine.dartExecutor.binaryMessenger, this)
+        TonePicker.attach(flutterEngine.dartExecutor.binaryMessenger, this)
 
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
 
@@ -285,6 +288,24 @@ class MainActivity : AudioServiceFragmentActivity() {
                     ?: result.error("NOT_READY", "recorder not initialized", null)
                 "stop" -> noteRecorder?.stop(result)
                     ?: result.error("NOT_READY", "recorder not initialized", null)
+                "amplitude" -> result.success(noteRecorder?.amplitude() ?: 0)
+                "merge" -> {
+                    val inputs = call.argument<List<String>>("inputs").orEmpty()
+                    val output = call.argument<String>("output")
+                    if (inputs.isEmpty() || output == null) {
+                        result.error("BAD_ARGS", "inputs and output required", null)
+                    } else {
+                        val main = Handler(Looper.getMainLooper())
+                        Thread {
+                            try {
+                                Mp4Concat.concat(inputs, output)
+                                main.post { result.success(output) }
+                            } catch (e: Exception) {
+                                main.post { result.error("MERGE_FAILED", e.message, null) }
+                            }
+                        }.start()
+                    }
+                }
                 "dispose" -> {
                     noteRecorder?.dispose()
                     noteRecorder = null
@@ -369,12 +390,29 @@ class MainActivity : AudioServiceFragmentActivity() {
                         ),
                     )
                 }
+                "ringIncoming" -> {
+                    CallRinger.start(
+                        applicationContext,
+                        call.argument<String>("conversationId") ?: "",
+                        call.argument<String>("tone")?.let(Uri::parse),
+                    )
+                    result.success(null)
+                }
+                "setRingback" -> {
+                    Ringback.set(call.argument<Boolean>("on") ?: false)
+                    result.success(null)
+                }
+                "setProximity" -> {
+                    ProximityScreen.set(applicationContext, call.argument<Boolean>("enabled") ?: false)
+                    result.success(null)
+                }
                 "dropOngoing" -> {
                     CallForegroundService.stop(applicationContext)
                     result.success(null)
                 }
                 "notifyEnded" -> {
                     CallRinger.stop(call.argument<String>("conversationId"))
+                    Ringback.set(false)
                     NotificationManagerCompat.from(this).cancel(CallConst.NOTIF_ID)
                     CallForegroundService.stop(applicationContext)
                     clearCallWindowFlags()
@@ -544,6 +582,7 @@ class MainActivity : AudioServiceFragmentActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         MediaExport.onActivityResult(this, requestCode, resultCode, data)
+        TonePicker.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

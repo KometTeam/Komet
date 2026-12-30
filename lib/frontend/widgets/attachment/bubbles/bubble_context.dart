@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -11,6 +13,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../models/attachment.dart';
 import '../../../../models/upload_bytes.dart';
 import '../../formatted_message_text.dart';
+import '../../selectable_message_text.dart';
 import '../../sending_clock_icon.dart';
 import '../../photo_viewer.dart';
 import 'meta_marks.dart';
@@ -103,6 +106,9 @@ class BubbleContext {
   final bool metaInFooter;
   final bool likelyForwarded;
   final Widget Function(Widget)? selectable;
+  final Widget Function(Widget)? selectionScope;
+  final double maxMediaWidth;
+  final double mediaMaxHeight;
 
   BubbleContext({
     required this.context,
@@ -133,8 +139,36 @@ class BubbleContext {
     this.metaInFooter = false,
     this.likelyForwarded = false,
     this.selectable,
-  }) : dim = text.withValues(alpha: 0.7),
+    this.selectionScope,
+    this.maxMediaWidth = 560,
+    double? mediaMaxHeight,
+  }) : mediaMaxHeight = mediaMaxHeight ?? maxMediaWidth,
+       dim = text.withValues(alpha: 0.7),
        showsStatus = showsStatus ?? isMe;
+
+  static Size containedSize(Size box, double aspect) {
+    if (aspect <= 0 || box.isEmpty) return box;
+    return box.width / box.height > aspect
+        ? Size(box.height * aspect, box.height)
+        : Size(box.width, box.width / aspect);
+  }
+
+  static Size mediaBoxSize({
+    required double aspect,
+    required bool hasCaption,
+    required double maxWidth,
+    required double maxHeight,
+    bool fitWidth = false,
+  }) {
+    final minWidth = hasCaption ? captionedMediaMinWidth : photoMinSize;
+    final boxWidth = fitWidth
+        ? math.min(maxWidth, math.max(minWidth, maxHeight * aspect))
+        : maxWidth;
+    return Size(
+      boxWidth,
+      math.min(maxHeight, math.max(photoMinSize, boxWidth / aspect)),
+    );
+  }
 
   String? get contentText =>
       presentation == null ? message.text : presentation!.text;
@@ -146,7 +180,26 @@ class BubbleContext {
 
   int get sourceChatId => presentation?.sourceChatId ?? message.chatId;
 
-  BubbleContext withPresentation(BubblePresentation value) => BubbleContext(
+  BubbleContext withPresentation(BubblePresentation value) => _copy(
+    presentation: value,
+    selectable: selectable,
+    selectionScope: selectionScope,
+  );
+
+  BubbleContext insideSelectionScope() => _copy(
+    presentation: presentation,
+    selectable: selectable == null ? null : _markSelectable,
+    selectionScope: null,
+  );
+
+  static Widget _markSelectable(Widget child) =>
+      SelectableTextMark(child: child);
+
+  BubbleContext _copy({
+    required BubblePresentation? presentation,
+    required Widget Function(Widget)? selectable,
+    required Widget Function(Widget)? selectionScope,
+  }) => BubbleContext(
     context: context,
     cs: cs,
     text: text,
@@ -171,10 +224,13 @@ class BubbleContext {
     onForwardedSourceTap: onForwardedSourceTap,
     reactionInfo: reactionInfo,
     views: views,
-    presentation: value,
+    presentation: presentation,
     metaInFooter: metaInFooter,
     likelyForwarded: likelyForwarded,
     selectable: selectable,
+    selectionScope: selectionScope,
+    maxMediaWidth: maxMediaWidth,
+    mediaMaxHeight: mediaMaxHeight,
   );
 
   String get clockText {
@@ -199,6 +255,8 @@ class BubbleContext {
     final typingMs = message.typingMs;
     final views = this.views;
     return [
+      if (message.isPinned)
+        PinMark(forMe: message.isPinnedForMe, color: color, fontSize: fontSize),
       if (likelyForwarded) LikelyForwardedMark(color: color),
       if (typingMs != null) TypingTimeMark(typingMs: typingMs, color: color),
       if (views != null)

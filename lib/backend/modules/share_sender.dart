@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
+import '../../core/config/server_limits.dart';
 import '../../core/media/gallery_source.dart';
 import '../../core/crypto/outgoing_message_policy.dart';
 import '../../core/media/share_thumbnail.dart';
@@ -9,6 +11,7 @@ import '../../core/share/shared_file_usage.dart';
 import '../../core/storage/app_database.dart';
 import '../../core/storage/token_storage.dart';
 import '../../core/utils/logger.dart';
+import '../../core/utils/message_splitter.dart';
 import '../../models/attachment.dart';
 import '../../models/chat_preview_media.dart';
 import '../../models/shared_payload.dart';
@@ -217,6 +220,16 @@ class ShareSender {
     );
   }
 
+  static List<MessagePart> textParts(
+    int accountId,
+    PreparedShare share,
+    String caption,
+  ) => splitMessage(
+    caption.trim().isNotEmpty ? caption : (share.text ?? ''),
+    const [],
+    MessagePartLimit(maxLength: ServerLimits.of(accountId).maxTextLength),
+  );
+
   // #***! фото альбомом, видео и документы по одному
   static Future<int> _sendToChat({
     required int accountId,
@@ -226,12 +239,20 @@ class ShareSender {
   }) async {
     OutgoingMessagePolicy.requireSupported(accountId, chatId);
     if (share.isTextOnly) {
-      final text = caption.trim().isNotEmpty
-          ? caption
-          : (share.text ?? '').trim();
-      if (text.isEmpty) return 0;
-      await _sendText(accountId: accountId, chatId: chatId, text: text);
-      return 1;
+      final parts = textParts(accountId, share, caption);
+      var delivered = true;
+      var time = 0;
+      for (final part in parts) {
+        time = math.max(DateTime.now().millisecondsSinceEpoch, time + 1);
+        delivered = await _sendText(
+          accountId: accountId,
+          chatId: chatId,
+          text: part.text,
+          time: time,
+          reject: !delivered,
+        );
+      }
+      return parts.length;
     }
 
     final photos = share.photos;
@@ -278,13 +299,14 @@ class ShareSender {
   }
 
   // #***! текст уходит сразу, плейсхолдер чтоб сообщение появилось мгновенно
-  static Future<void> _sendText({
+  static Future<bool> _sendText({
     required int accountId,
     required int chatId,
     required String text,
+    required int time,
+    required bool reject,
   }) async {
     final session = api.session;
-    final now = DateTime.now().millisecondsSinceEpoch;
     final tempId = UploadService.instance.newTempId();
     final placeholder = CachedMessage(
       id: tempId,
@@ -292,7 +314,7 @@ class ShareSender {
       chatId: chatId,
       senderId: accountId,
       text: text,
-      time: now,
+      time: time,
       status: 'sending',
     );
     await _persist(placeholder);
@@ -300,7 +322,7 @@ class ShareSender {
       accountId: accountId,
       chatId: chatId,
       messageId: tempId,
-      time: now,
+      time: time,
       text: text,
       preview: null,
       status: 'sending',
@@ -310,6 +332,7 @@ class ShareSender {
     String realId = tempId;
     var status = 'sent';
     try {
+      if (reject) throw StateError('Предыдущая часть текста не ушла');
       final sent = await messagesModule.sendMessage(
         accountId,
         chatId,
@@ -332,7 +355,7 @@ class ShareSender {
       chatId: chatId,
       senderId: accountId,
       text: text,
-      time: now,
+      time: time,
       status: status,
     );
     await _persist(settled, removeId: realId == tempId ? null : tempId);
@@ -340,11 +363,12 @@ class ShareSender {
       accountId: accountId,
       chatId: chatId,
       messageId: realId,
-      time: now,
+      time: time,
       text: text,
       preview: null,
       status: status,
     );
+    return status == 'sent';
   }
 
   // #***! фото одним альбомом, загрузка в фоне

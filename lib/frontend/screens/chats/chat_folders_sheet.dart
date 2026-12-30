@@ -19,7 +19,7 @@ Future<void> showChatFoldersSheet(
 }) async {
   if (chatIds.isEmpty) return;
   final cs = Theme.of(context).colorScheme;
-  final createNew = await showModalBottomSheet<bool>(
+  final createNew = await showAppBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: cs.surfaceContainerHigh,

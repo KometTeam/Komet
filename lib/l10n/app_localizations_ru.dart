@@ -140,18 +140,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get selectCountrySearchHint => 'Поиск страны…';
 
   @override
-  String get codeConfirmationSmsSent =>
-      'Мы отправили SMS с кодом подтверждения на ваш номер телефона.';
-
-  @override
-  String get codeConfirmationCheckMaxChat =>
-      'Проверьте чат «Коды подтверждения» в МАХ.';
-
-  @override
-  String get loginSlowSmsHint =>
-      'Вход с этим способом дольше обычного. Подождите немного, не выходите.';
-
-  @override
   String codeResendInSeconds(int seconds) {
     return 'Отправить повторно через $seconds сек.';
   }
@@ -167,7 +155,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get codeConfirmation2faWarning =>
-      'По умолчанию код приходит в МАХ. Если код не приходит по SMS - не заходите в Komet/MAX 30 минут, и попробуйте заново.';
+      'Если код не приходит по SMS - не заходите в Komet/MAX 30 минут, и попробуйте заново.';
 
   @override
   String get proxySettingsTitle => 'Прокси';
@@ -685,6 +673,100 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pinnedMessageTitle => 'Закреплённое сообщение';
 
   @override
+  String pinnedMessageOfTotal(int total) {
+    return 'из $total';
+  }
+
+  @override
+  String get pinnedMessagesTitle => 'Закреплённые сообщения';
+
+  @override
+  String get pinnedMessagesEmpty => 'Нет закреплённых сообщений';
+
+  @override
+  String get pinnedMessagesUnpinAll => 'Открепить все сообщения';
+
+  @override
+  String get pinnedMessagesBackToChat => 'Вернуться назад';
+
+  @override
+  String get pinnedBarOpenList => 'Показать закреплённые сообщения';
+
+  @override
+  String get pinnedBarUnpinAll => 'Открепить все';
+
+  @override
+  String get pinnedBarViewAll => 'Посмотреть все';
+
+  @override
+  String get pinUnpinAllConfirmTitle => 'Открепить все сообщения?';
+
+  @override
+  String get pinUnpinAllKeep => 'Не откреплять';
+
+  @override
+  String get pinUnpinnedAll => 'Вы открепили все сообщения';
+
+  @override
+  String get pinUnpinnedSome => 'Часть сообщений осталась закреплённой';
+
+  @override
+  String get pinForMe => 'Только для себя';
+
+  @override
+  String get pinForAllNotify => 'Для всех с уведомлением';
+
+  @override
+  String get pinWithNotification => 'С уведомлением';
+
+  @override
+  String get pinWithoutNotification => 'Без уведомления';
+
+  @override
+  String get pinMarkForAll => 'закреплено для всех';
+
+  @override
+  String get pinMarkForMe => 'закреплено для вас';
+
+  @override
+  String get pinMarkForYou => 'для вас';
+
+  @override
+  String pinLimitForAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Закрепить можно только $count сообщения',
+      many: 'Закрепить можно только $count сообщений',
+      few: 'Закрепить можно только $count сообщения',
+      one: 'Закрепить можно только $count сообщение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pinLimitForMe(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Закрепить для себя можно только $count сообщения',
+      many: 'Закрепить для себя можно только $count сообщений',
+      few: 'Закрепить для себя можно только $count сообщения',
+      one: 'Закрепить для себя можно только $count сообщение',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pinDenied => 'У вас нет доступа к этому сообщению';
+
+  @override
+  String get pinInvalidOperation => 'Недопустимое действие';
+
+  @override
+  String get pinFailed => 'Не удалось изменить закрепление';
+
+  @override
   String get msgActionsEditHistory => 'История изменений';
 
   @override
@@ -704,6 +786,18 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get msgActionsDelete => 'Удалить';
+
+  @override
+  String get selectionCopyText => 'Копировать выбранное как текст';
+
+  @override
+  String get selectionForward => 'Переслать выбранное';
+
+  @override
+  String get selectionDelete => 'Удалить выбранное';
+
+  @override
+  String get selectionClear => 'Отменить выбор';
 
   @override
   String get msgActionsRetry => 'Отправить повторно';
@@ -799,11 +893,32 @@ class AppLocalizationsRu extends AppLocalizations {
       'Настройки при ограничениях сети';
 
   @override
-  String get notificationsBackgroundLabel => 'Работа в фоне';
+  String get notificationsBackgroundLabel => 'Уведомления';
 
   @override
   String get notificationsBackgroundSubtitle =>
       'Оставайтесь на связи при перебоях интернета';
+
+  @override
+  String get notificationNudgeTitle => 'Включите уведомления?';
+
+  @override
+  String get notificationNudgeEnable => 'Включить';
+
+  @override
+  String get notificationNudgeNever => 'Не показывать больше';
+
+  @override
+  String get fkmDismissedTitle => 'Вы смахнули сервис уведомлений';
+
+  @override
+  String get fkmDismissedBody => 'Не трогайте его для корректной работы';
+
+  @override
+  String get fkmDismissedDisable => 'Выключить уведомления';
+
+  @override
+  String get fkmDismissedRestore => 'Вернуть сервис';
 
   @override
   String get notificationsBatteryLabel => 'Энергосбережение';
@@ -988,6 +1103,21 @@ class AppLocalizationsRu extends AppLocalizations {
       'Экспериментально — живые полосы под интерфейсом';
 
   @override
+  String get appearanceMessageGradientTitle => 'Тематический градиент';
+
+  @override
+  String get appearanceMessageGradientSubtitle => 'Для сообщений';
+
+  @override
+  String get appearanceMessageGradientTop => 'Верхний цвет';
+
+  @override
+  String get appearanceMessageGradientBottom => 'Нижний цвет';
+
+  @override
+  String get appearanceMessageGradientReset => 'Сбросить цвета';
+
+  @override
   String get appearanceAccentColorTitle => 'Акцентный цвет';
 
   @override
@@ -1117,6 +1247,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get callInfoGuess => 'Похоже на';
+
+  @override
+  String get callInfoDevices => 'Устройства в сети';
+
+  @override
+  String get callInfoDeviceInCall => 'в звонке';
 
   @override
   String get callGuessBrowser => 'браузер';
@@ -1310,6 +1446,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatSettingsAutoplayVideoNote => 'Видеосообщения';
 
   @override
+  String get chatSettingsInputTitle => 'Ввод сообщений';
+
+  @override
+  String get chatSettingsSendOnEnter => 'Отправлять по Enter';
+
+  @override
+  String get chatSettingsSendOnEnterHintTouch =>
+      'Если выключено, Enter переносит строку';
+
+  @override
+  String get chatSettingsSendOnEnterHintDesktop =>
+      'Shift+Enter переносит строку. Если выключено, Enter переносит строку, а Ctrl+Enter отправляет';
+
+  @override
   String get chatSettingsReactionsTitle => 'Реакции';
 
   @override
@@ -1394,6 +1544,21 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get callScreenLabel => 'Экран';
+
+  @override
+  String get callCameraLabel => 'Камера';
+
+  @override
+  String get callViewCamera => 'Показать камеру';
+
+  @override
+  String get callViewScreen => 'Показать трансляцию';
+
+  @override
+  String get callShowParticipants => 'Показать участников';
+
+  @override
+  String get callHideParticipants => 'Скрыть участников';
 
   @override
   String get callUnmute => 'Вкл. звук';
@@ -1539,6 +1704,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get callBadgeAnimoji => 'Анимодзи';
+
+  @override
+  String get callBadgeServerRelay => 'Через сервер';
 
   @override
   String get callInfoNoDataYet => 'Данные появятся после соединения…';
@@ -2101,6 +2269,19 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get chatSendConfirmAction => 'Отправить';
+
+  @override
+  String chatSendSplitConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Текст уйдёт $count сообщениями. Отправить?',
+      many: 'Текст уйдёт $count сообщениями. Отправить?',
+      few: 'Текст уйдёт $count сообщениями. Отправить?',
+      one: 'Текст уйдёт $count сообщением. Отправить?',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get chatInfoRowDisableForward => 'Пересылка запрещена';
@@ -2769,9 +2950,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get attachSheetLimitedAccessInfo => 'Доступны не все фото';
 
   @override
-  String get attachSheetSectionInProgress => 'Раздел в разработке';
-
-  @override
   String get attachSheetContact => 'Контакт';
 
   @override
@@ -3073,15 +3251,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get editContactError => 'Не удалось сохранить изменения';
 
   @override
-  String get downloadsTitle => 'Недавние загрузки';
-
-  @override
-  String get downloadsTooltip => 'Загрузки';
-
-  @override
-  String get downloadsSettings => 'Настройки';
-
-  @override
   String get downloadsEmpty => 'Скачанные файлы появятся здесь';
 
   @override
@@ -3110,9 +3279,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get audioPlaybackFailed => 'Не удалось воспроизвести файл';
-
-  @override
-  String get downloadsClearHistory => 'Очистить историю загрузок';
 
   @override
   String get downloadsClearTitle => 'Очистить историю загрузок?';
@@ -5054,16 +5220,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get maxLinkNavSignInFirst => 'Сначала войдите в аккаунт';
 
   @override
-  String get pollCreateValidationHint => 'Введите вопрос и минимум 2 варианта';
+  String get pollCreateValidationHint =>
+      'Введите вопрос и хотя бы один вариант';
 
   @override
   String get pollCreateAnswersTitle => 'Варианты ответа';
 
   @override
   String get pollCreateMultipleAnswers => 'Несколько вариантов ответа';
-
-  @override
-  String get pollCreateAnonymous => 'Анонимное голосование';
 
   @override
   String get pollCreateTitle => 'Новый опрос';
@@ -5140,6 +5304,58 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get voiceRecordEncodeFailed => 'Не удалось закодировать запись';
+
+  @override
+  String get voiceDraftPauseRecording => 'Приостановить запись';
+
+  @override
+  String get voiceDraftResumeRecording => 'Продолжить запись';
+
+  @override
+  String get voiceDraftDelete => 'Удалить запись';
+
+  @override
+  String get voiceDraftListen => 'Прослушать запись';
+
+  @override
+  String get voiceDraftStopListening => 'Остановить прослушивание';
+
+  @override
+  String get voiceDraftTrimStart => 'Начало записи';
+
+  @override
+  String get voiceDraftTrimEnd => 'Конец записи';
+
+  @override
+  String get recordingDurationTitle => 'Параметры запроса';
+
+  @override
+  String recordingDurationRecorded(String clock, int ms) {
+    return 'Записано $clock ($ms мс)';
+  }
+
+  @override
+  String get recordingDurationUnit => 'мс';
+
+  @override
+  String recordingDurationRange(int min, int max) {
+    return 'От $min до $max';
+  }
+
+  @override
+  String get recordingDurationAsRecorded => 'Как записано';
+
+  @override
+  String get recordingDurationMax => 'Максимум';
+
+  @override
+  String get recordingDurationCancel => 'Отмена';
+
+  @override
+  String get recordingDurationSend => 'Отправить';
+
+  @override
+  String get recordingFlagsTitle => 'Флаги сообщения';
 
   @override
   String get spoofScreenFullWarningTitle => 'Могут быть последствия.';
@@ -5497,14 +5713,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get codeConfirmationNewCodeSent => 'Выслали новый код';
 
   @override
-  String get codeConfirmationSmsNoToken => 'SMS-вход: сервер не вернул токен';
-
-  @override
   String get codeConfirmationCodeExpired => 'Код устарел — выслали новый';
 
   @override
   String get codeConfirmationIncomingCall =>
-      'Звоним на ваш номер. Введите последние 6 цифр входящего номера. Если звонка нет, проверьте SMS и чат «Коды подтверждения» в МАХ.';
+      'Звоним на ваш номер. Введите последние 6 цифр входящего номера. Если звонка нет, проверьте SMS.';
 
   @override
   String get callOutDescription =>
@@ -5571,6 +5784,90 @@ class AppLocalizationsRu extends AppLocalizations {
       many: '$count голосов',
       few: '$count голоса',
       one: '$count голос',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pollViewEnded => 'Итоги опроса';
+
+  @override
+  String pollViewVotedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count проголосовали',
+      one: '$count проголосовал',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pollViewNoVotes => 'Пока никто не голосовал';
+
+  @override
+  String get pollEnd => 'Завершить опрос';
+
+  @override
+  String get pollEndConfirmTitle => 'Завершить опрос?';
+
+  @override
+  String get pollEndConfirmMessage =>
+      'Голосовать больше не получится, результаты останутся видны.';
+
+  @override
+  String get pollEndFailed => 'Не удалось завершить опрос';
+
+  @override
+  String pollVotersAnswerShare(int count, int percent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count голоса',
+      many: '$count голосов',
+      few: '$count голоса',
+      one: '$count голос',
+    );
+    return '$_temp0 · $percent%';
+  }
+
+  @override
+  String get pollVotersAnonymous => 'Голоса анонимные';
+
+  @override
+  String get pollCreateAppearance => 'Оформление';
+
+  @override
+  String get pollCreateAddCover => 'Добавить обложку';
+
+  @override
+  String get pollCreateCover => 'Обложка';
+
+  @override
+  String get pollCreateRemoveCover => 'Убрать обложку';
+
+  @override
+  String get pollCreateDescriptionHint => 'Описание опроса';
+
+  @override
+  String get pollCreateSettingsTitle => 'Настройки опроса';
+
+  @override
+  String get pollCreateShowVoters => 'Показывать участников';
+
+  @override
+  String get pollCreateAllowChange => 'Можно изменить ответ';
+
+  @override
+  String pollCreateAnswersLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Можно добавить ещё $count варианта',
+      many: 'Можно добавить ещё $count вариантов',
+      few: 'Можно добавить ещё $count варианта',
+      one: 'Можно добавить ещё $count вариант',
+      zero: 'Больше вариантов добавить нельзя',
     );
     return '$_temp0';
   }
@@ -5915,19 +6212,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Фотография пропадёт из профиля и из истории аватарок.';
 
   @override
-  String loginScreenReconnectFailed(String error) {
-    return 'Не удалось переподключиться: $error';
-  }
-
-  @override
-  String get loginScreenSmsWarningTitle =>
-      'ЕСЛИ НА ВАШЕМ АККАУНТЕ НЕТ 2FA ВСЕ СЕССИИ БУДУТ СБРОШЕНЫ';
-
-  @override
-  String get loginScreenSmsWarningBody =>
-      'Способ экспериментальный, его использование на ваш страх и риск.';
-
-  @override
   String get loginScreenOfflineWait =>
       'Нет соединения с сервером. Подождите подключения.';
 
@@ -5937,9 +6221,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get loginScreenConnecting => 'Подключаемся к серверу, секунду…';
-
-  @override
-  String get loginScreenAlwaysSendSms => 'Всегда слать СМС (ЭКСПЕРИМЕНТАЛЬНО)';
 
   @override
   String get editProfileNameEmpty => 'Имя не может быть пустым';
@@ -6247,6 +6528,34 @@ class AppLocalizationsRu extends AppLocalizations {
       'Каждые ~10 секунд сверяет, когда вы были онлайн. Полезно для проверки ghost mode';
 
   @override
+  String get kometSettingsCallsHeader => 'Звонки';
+
+  @override
+  String get kometSettingsCallExtrasLabel => 'Доп. функции в звонках';
+
+  @override
+  String get kometSettingsCallExtrasSubtitle =>
+      'Картинка или GIF вместо камеры и фейковое выключение микрофона. Включаются долгим нажатием на кнопки камеры и микрофона в звонке';
+
+  @override
+  String get callFakeMute => 'Фейковый мьют';
+
+  @override
+  String get callFakeMuteSubtitle =>
+      'Собеседники видят выключенный микрофон, но продолжают вас слышать';
+
+  @override
+  String get callImageCamera => 'Изображение или GIF';
+
+  @override
+  String get callImageCameraSubtitle => 'Уходит в звонок вместо камеры';
+
+  @override
+  String callImageCameraFailed(Object error) {
+    return 'Не удалось показать изображение: $error';
+  }
+
+  @override
   String get kometSettingsDebugHeader => 'Отладка';
 
   @override
@@ -6337,6 +6646,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get fileBubbleDownloadFailedReason => 'не удалось загрузить';
+
+  @override
+  String get fileBubbleCancelDownload => 'Отменить загрузку';
 
   @override
   String get storyComposerUploadUrlFailed =>
@@ -7553,4 +7865,118 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get storyShowFailed => 'Не удалось вернуть истории';
+
+  @override
+  String get storyViewersTooltip => 'Кто посмотрел историю';
+
+  @override
+  String get storyViewersEmpty => 'Пока никто не посмотрел';
+
+  @override
+  String get storyViewersFailed => 'Не удалось загрузить список';
+
+  @override
+  String get storyReactionsTooltip => 'Кто поставил реакцию';
+
+  @override
+  String get storyReactionsEmpty => 'Пока никто не поставил реакцию';
+
+  @override
+  String get mentionSelfLabel => 'это вы';
+
+  @override
+  String get searchCategoryAll => 'Все';
+
+  @override
+  String get searchCategoryChats => 'Чаты';
+
+  @override
+  String get searchCategoryChannels => 'Каналы';
+
+  @override
+  String get searchCategoryBots => 'Боты';
+
+  @override
+  String get searchCategoryMessages => 'Сообщения';
+
+  @override
+  String get searchCategoryFiles => 'Файлы';
+
+  @override
+  String get searchFilesDownloaded => 'Скачанные';
+
+  @override
+  String get searchFilesNotFound => 'Среди скачанных файлов такого нет';
+
+  @override
+  String get searchRecent => 'Недавние';
+
+  @override
+  String get searchRecentClear => 'Очистить';
+
+  @override
+  String get searchRecentForget => 'Убрать из недавних';
+
+  @override
+  String get searchChannelsInList => 'Каналы в списке чатов';
+
+  @override
+  String get searchBotsInList => 'Боты в списке чатов';
+
+  @override
+  String get searchShowMore => 'Показать больше';
+
+  @override
+  String get searchShowLess => 'Свернуть';
+
+  @override
+  String get searchMessagesHint => 'Введите запрос, чтобы найти сообщения';
+
+  @override
+  String get searchCategoryEmpty => 'В этой категории ничего не нашлось';
+
+  @override
+  String get chatTonesTitle => 'Мелодии';
+
+  @override
+  String get chatTonesMessage => 'Звук сообщений';
+
+  @override
+  String get chatTonesCall => 'Мелодия звонка';
+
+  @override
+  String get chatTonesDefault => 'По умолчанию';
+
+  @override
+  String get chatTonesCustom => 'Своя мелодия';
+
+  @override
+  String get chatTonesReset => 'Сбросить';
+
+  @override
+  String get limitUploadDisabled => 'Отправка файлов отключена.';
+
+  @override
+  String get limitBlockedExtension =>
+      'Файлы такого расширения нельзя отправлять.';
+
+  @override
+  String limitFileTooLarge(String size) {
+    return 'Файл слишком большой. Максимум $size.';
+  }
+
+  @override
+  String limitImageTooLarge(String size) {
+    return 'Картинка слишком большая. Максимум $size.';
+  }
+
+  @override
+  String limitAudioLength(String duration) {
+    return 'Максимальная длина записи $duration.';
+  }
+
+  @override
+  String limitMessageLength(int count) {
+    return 'В сообщении может быть не больше $count символов.';
+  }
 }

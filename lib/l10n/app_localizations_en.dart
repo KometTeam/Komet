@@ -139,18 +139,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectCountrySearchHint => 'Search countries…';
 
   @override
-  String get codeConfirmationSmsSent =>
-      'We sent an SMS with a verification code to your phone number.';
-
-  @override
-  String get codeConfirmationCheckMaxChat =>
-      'Check the “Verification codes” chat in MAX.';
-
-  @override
-  String get loginSlowSmsHint =>
-      'Signing in this way takes longer than usual. Please wait and don\'t leave.';
-
-  @override
   String codeResendInSeconds(int seconds) {
     return 'Resend in $seconds s.';
   }
@@ -682,6 +670,96 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pinnedMessageTitle => 'Pinned message';
 
   @override
+  String pinnedMessageOfTotal(int total) {
+    return 'of $total';
+  }
+
+  @override
+  String get pinnedMessagesTitle => 'Pinned messages';
+
+  @override
+  String get pinnedMessagesEmpty => 'No pinned messages';
+
+  @override
+  String get pinnedMessagesUnpinAll => 'Unpin all messages';
+
+  @override
+  String get pinnedMessagesBackToChat => 'Back to chat';
+
+  @override
+  String get pinnedBarOpenList => 'Show pinned messages';
+
+  @override
+  String get pinnedBarUnpinAll => 'Unpin all';
+
+  @override
+  String get pinnedBarViewAll => 'View all';
+
+  @override
+  String get pinUnpinAllConfirmTitle => 'Unpin all messages?';
+
+  @override
+  String get pinUnpinAllKeep => 'Keep pinned';
+
+  @override
+  String get pinUnpinnedAll => 'You unpinned all messages';
+
+  @override
+  String get pinUnpinnedSome => 'Some messages are still pinned';
+
+  @override
+  String get pinForMe => 'Only for me';
+
+  @override
+  String get pinForAllNotify => 'For everyone, with notification';
+
+  @override
+  String get pinWithNotification => 'With notification';
+
+  @override
+  String get pinWithoutNotification => 'Without notification';
+
+  @override
+  String get pinMarkForAll => 'pinned for everyone';
+
+  @override
+  String get pinMarkForMe => 'pinned for you';
+
+  @override
+  String get pinMarkForYou => 'for you';
+
+  @override
+  String pinLimitForAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can pin only $count messages',
+      one: 'You can pin only $count message',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String pinLimitForMe(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can pin only $count messages for yourself',
+      one: 'You can pin only $count message for yourself',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pinDenied => 'You have no access to this message';
+
+  @override
+  String get pinInvalidOperation => 'This action is not allowed';
+
+  @override
+  String get pinFailed => 'Could not change the pin';
+
+  @override
   String get msgActionsEditHistory => 'Edit history';
 
   @override
@@ -701,6 +779,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get msgActionsDelete => 'Delete';
+
+  @override
+  String get selectionCopyText => 'Copy selected as text';
+
+  @override
+  String get selectionForward => 'Forward selected';
+
+  @override
+  String get selectionDelete => 'Delete selected';
+
+  @override
+  String get selectionClear => 'Clear selection';
 
   @override
   String get msgActionsRetry => 'Send again';
@@ -795,11 +885,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'When the network is restricted';
 
   @override
-  String get notificationsBackgroundLabel => 'Run in background';
+  String get notificationsBackgroundLabel => 'Notifications';
 
   @override
   String get notificationsBackgroundSubtitle =>
       'Stay connected when the internet is unreliable';
+
+  @override
+  String get notificationNudgeTitle => 'Turn on notifications?';
+
+  @override
+  String get notificationNudgeEnable => 'Turn on';
+
+  @override
+  String get notificationNudgeNever => 'Don’t show again';
+
+  @override
+  String get fkmDismissedTitle => 'You swiped away the notification service';
+
+  @override
+  String get fkmDismissedBody =>
+      'Leave it in the shade so notifications keep working';
+
+  @override
+  String get fkmDismissedDisable => 'Turn off notifications';
+
+  @override
+  String get fkmDismissedRestore => 'Bring the service back';
 
   @override
   String get notificationsBatteryLabel => 'Battery saving';
@@ -985,6 +1097,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Experimental — living bars beneath the interface';
 
   @override
+  String get appearanceMessageGradientTitle => 'Theme gradient';
+
+  @override
+  String get appearanceMessageGradientSubtitle => 'For messages';
+
+  @override
+  String get appearanceMessageGradientTop => 'Top color';
+
+  @override
+  String get appearanceMessageGradientBottom => 'Bottom color';
+
+  @override
+  String get appearanceMessageGradientReset => 'Reset colors';
+
+  @override
   String get appearanceAccentColorTitle => 'Accent color';
 
   @override
@@ -1113,6 +1240,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callInfoGuess => 'Looks like';
+
+  @override
+  String get callInfoDevices => 'Devices online';
+
+  @override
+  String get callInfoDeviceInCall => 'in the call';
 
   @override
   String get callGuessBrowser => 'browser';
@@ -1306,6 +1439,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatSettingsAutoplayVideoNote => 'Video messages';
 
   @override
+  String get chatSettingsInputTitle => 'Message input';
+
+  @override
+  String get chatSettingsSendOnEnter => 'Send with Enter';
+
+  @override
+  String get chatSettingsSendOnEnterHintTouch =>
+      'When off, Enter starts a new line';
+
+  @override
+  String get chatSettingsSendOnEnterHintDesktop =>
+      'Shift+Enter starts a new line. When off, Enter starts a new line and Ctrl+Enter sends';
+
+  @override
   String get chatSettingsReactionsTitle => 'Reactions';
 
   @override
@@ -1391,6 +1538,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callScreenLabel => 'Screen';
+
+  @override
+  String get callCameraLabel => 'Camera';
+
+  @override
+  String get callViewCamera => 'Show camera';
+
+  @override
+  String get callViewScreen => 'Show screen';
+
+  @override
+  String get callShowParticipants => 'Show participants';
+
+  @override
+  String get callHideParticipants => 'Hide participants';
 
   @override
   String get callUnmute => 'Unmute';
@@ -1536,6 +1698,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callBadgeAnimoji => 'Animoji';
+
+  @override
+  String get callBadgeServerRelay => 'Via server';
 
   @override
   String get callInfoNoDataYet => 'Data will appear after connecting…';
@@ -2093,6 +2258,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatSendConfirmAction => 'Send';
+
+  @override
+  String chatSendSplitConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The text will be sent as $count messages. Send it?',
+      one: 'The text will be sent as $count message. Send it?',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get chatInfoRowDisableForward => 'Forwarding disabled';
@@ -2754,9 +2930,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get attachSheetLimitedAccessInfo => 'Not all photos are accessible';
 
   @override
-  String get attachSheetSectionInProgress => 'Section under development';
-
-  @override
   String get attachSheetContact => 'Contact';
 
   @override
@@ -3058,15 +3231,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editContactError => 'Couldn\'t save changes';
 
   @override
-  String get downloadsTitle => 'Recent downloads';
-
-  @override
-  String get downloadsTooltip => 'Downloads';
-
-  @override
-  String get downloadsSettings => 'Settings';
-
-  @override
   String get downloadsEmpty => 'Downloaded files will appear here';
 
   @override
@@ -3095,9 +3259,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioPlaybackFailed => 'Couldn\'t play the file';
-
-  @override
-  String get downloadsClearHistory => 'Clear download history';
 
   @override
   String get downloadsClearTitle => 'Clear download history?';
@@ -5014,16 +5175,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pollCreateValidationHint =>
-      'Enter a question and at least 2 options';
+      'Enter a question and at least one answer';
 
   @override
   String get pollCreateAnswersTitle => 'Answer options';
 
   @override
   String get pollCreateMultipleAnswers => 'Multiple answers';
-
-  @override
-  String get pollCreateAnonymous => 'Anonymous voting';
 
   @override
   String get pollCreateTitle => 'New poll';
@@ -5100,6 +5258,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceRecordEncodeFailed => 'Couldn\'t encode the recording';
+
+  @override
+  String get voiceDraftPauseRecording => 'Pause recording';
+
+  @override
+  String get voiceDraftResumeRecording => 'Continue recording';
+
+  @override
+  String get voiceDraftDelete => 'Delete recording';
+
+  @override
+  String get voiceDraftListen => 'Listen to the recording';
+
+  @override
+  String get voiceDraftStopListening => 'Stop listening';
+
+  @override
+  String get voiceDraftTrimStart => 'Trim start';
+
+  @override
+  String get voiceDraftTrimEnd => 'Trim end';
+
+  @override
+  String get recordingDurationTitle => 'Request parameters';
+
+  @override
+  String recordingDurationRecorded(String clock, int ms) {
+    return 'Recorded $clock ($ms ms)';
+  }
+
+  @override
+  String get recordingDurationUnit => 'ms';
+
+  @override
+  String recordingDurationRange(int min, int max) {
+    return 'From $min to $max';
+  }
+
+  @override
+  String get recordingDurationAsRecorded => 'As recorded';
+
+  @override
+  String get recordingDurationMax => 'Maximum';
+
+  @override
+  String get recordingDurationCancel => 'Cancel';
+
+  @override
+  String get recordingDurationSend => 'Send';
+
+  @override
+  String get recordingFlagsTitle => 'Message flags';
 
   @override
   String get spoofScreenFullWarningTitle => 'There may be consequences.';
@@ -5454,16 +5664,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get codeConfirmationNewCodeSent => 'We sent a new code';
 
   @override
-  String get codeConfirmationSmsNoToken =>
-      'SMS sign-in: the server didn\'t return a token';
-
-  @override
   String get codeConfirmationCodeExpired =>
       'The code expired — we sent a new one';
 
   @override
   String get codeConfirmationIncomingCall =>
-      'We\'re calling your number. Enter the last 6 digits of the incoming number. If there\'s no call, check SMS and the “Verification codes” chat in MAX.';
+      'We\'re calling your number. Enter the last 6 digits of the incoming number. If there\'s no call, check SMS.';
 
   @override
   String get callOutDescription =>
@@ -5527,6 +5733,80 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count votes',
       one: '$count vote',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pollViewEnded => 'Final results';
+
+  @override
+  String pollViewVotedCount(int count) {
+    return '$count voted';
+  }
+
+  @override
+  String get pollViewNoVotes => 'No votes yet';
+
+  @override
+  String get pollEnd => 'End poll';
+
+  @override
+  String get pollEndConfirmTitle => 'End the poll?';
+
+  @override
+  String get pollEndConfirmMessage =>
+      'Nobody will be able to vote anymore. The results stay visible.';
+
+  @override
+  String get pollEndFailed => 'Couldn\'t end the poll';
+
+  @override
+  String pollVotersAnswerShare(int count, int percent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count votes',
+      one: '$count vote',
+    );
+    return '$_temp0 · $percent%';
+  }
+
+  @override
+  String get pollVotersAnonymous => 'Votes are anonymous';
+
+  @override
+  String get pollCreateAppearance => 'Appearance';
+
+  @override
+  String get pollCreateAddCover => 'Add cover';
+
+  @override
+  String get pollCreateCover => 'Cover';
+
+  @override
+  String get pollCreateRemoveCover => 'Remove cover';
+
+  @override
+  String get pollCreateDescriptionHint => 'Poll description';
+
+  @override
+  String get pollCreateSettingsTitle => 'Poll settings';
+
+  @override
+  String get pollCreateShowVoters => 'Show participants';
+
+  @override
+  String get pollCreateAllowChange => 'Allow to change answer';
+
+  @override
+  String pollCreateAnswersLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can add $count more answers',
+      one: 'You can add 1 more answer',
+      zero: 'You can\'t add more answers',
     );
     return '$_temp0';
   }
@@ -5872,19 +6152,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The photo will be removed from your profile and avatar history.';
 
   @override
-  String loginScreenReconnectFailed(String error) {
-    return 'Couldn\'t reconnect: $error';
-  }
-
-  @override
-  String get loginScreenSmsWarningTitle =>
-      'IF YOUR ACCOUNT HAS NO 2FA, ALL SESSIONS WILL BE RESET';
-
-  @override
-  String get loginScreenSmsWarningBody =>
-      'This method is experimental, use it at your own risk.';
-
-  @override
   String get loginScreenOfflineWait =>
       'No connection to the server. Please wait until it connects.';
 
@@ -5895,9 +6162,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get loginScreenConnecting =>
       'Connecting to the server, just a moment…';
-
-  @override
-  String get loginScreenAlwaysSendSms => 'Always send SMS (EXPERIMENTAL)';
 
   @override
   String get editProfileNameEmpty => 'Name can\'t be empty';
@@ -6200,6 +6464,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'Checks every ~10 seconds when you were last online. Useful for testing ghost mode';
 
   @override
+  String get kometSettingsCallsHeader => 'Calls';
+
+  @override
+  String get kometSettingsCallExtrasLabel => 'Call extras';
+
+  @override
+  String get kometSettingsCallExtrasSubtitle =>
+      'An image or GIF instead of the camera, and a fake mic mute. Long-press the camera and microphone buttons during a call';
+
+  @override
+  String get callFakeMute => 'Fake mute';
+
+  @override
+  String get callFakeMuteSubtitle =>
+      'Others see your mic as off but can still hear you';
+
+  @override
+  String get callImageCamera => 'Image or GIF';
+
+  @override
+  String get callImageCameraSubtitle =>
+      'Sent to the call instead of the camera';
+
+  @override
+  String callImageCameraFailed(Object error) {
+    return 'Couldn\'t show the image: $error';
+  }
+
+  @override
   String get kometSettingsDebugHeader => 'Debugging';
 
   @override
@@ -6289,6 +6582,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fileBubbleDownloadFailedReason => 'couldn\'t download';
+
+  @override
+  String get fileBubbleCancelDownload => 'Cancel download';
 
   @override
   String get storyComposerUploadUrlFailed => 'Couldn\'t get the upload address';
@@ -7500,4 +7796,118 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storyShowFailed => 'Couldn\'t show the stories';
+
+  @override
+  String get storyViewersTooltip => 'Who viewed the story';
+
+  @override
+  String get storyViewersEmpty => 'No views yet';
+
+  @override
+  String get storyViewersFailed => 'Couldn\'t load the list';
+
+  @override
+  String get storyReactionsTooltip => 'Who reacted to the story';
+
+  @override
+  String get storyReactionsEmpty => 'No reactions yet';
+
+  @override
+  String get mentionSelfLabel => 'you';
+
+  @override
+  String get searchCategoryAll => 'All';
+
+  @override
+  String get searchCategoryChats => 'Chats';
+
+  @override
+  String get searchCategoryChannels => 'Channels';
+
+  @override
+  String get searchCategoryBots => 'Bots';
+
+  @override
+  String get searchCategoryMessages => 'Messages';
+
+  @override
+  String get searchCategoryFiles => 'Files';
+
+  @override
+  String get searchFilesDownloaded => 'Downloaded';
+
+  @override
+  String get searchFilesNotFound => 'No downloaded files match your search';
+
+  @override
+  String get searchRecent => 'Recent';
+
+  @override
+  String get searchRecentClear => 'Clear';
+
+  @override
+  String get searchRecentForget => 'Remove from recent';
+
+  @override
+  String get searchChannelsInList => 'Channels in your chat list';
+
+  @override
+  String get searchBotsInList => 'Bots in your chat list';
+
+  @override
+  String get searchShowMore => 'Show more';
+
+  @override
+  String get searchShowLess => 'Show less';
+
+  @override
+  String get searchMessagesHint => 'Type to search messages';
+
+  @override
+  String get searchCategoryEmpty => 'Nothing found in this category';
+
+  @override
+  String get chatTonesTitle => 'Sounds';
+
+  @override
+  String get chatTonesMessage => 'Message sound';
+
+  @override
+  String get chatTonesCall => 'Ringtone';
+
+  @override
+  String get chatTonesDefault => 'Default';
+
+  @override
+  String get chatTonesCustom => 'Custom sound';
+
+  @override
+  String get chatTonesReset => 'Reset';
+
+  @override
+  String get limitUploadDisabled => 'Sending files is disabled.';
+
+  @override
+  String get limitBlockedExtension =>
+      'Files with this extension cannot be sent.';
+
+  @override
+  String limitFileTooLarge(String size) {
+    return 'File is too large. Maximum $size.';
+  }
+
+  @override
+  String limitImageTooLarge(String size) {
+    return 'Image is too large. Maximum $size.';
+  }
+
+  @override
+  String limitAudioLength(String duration) {
+    return 'Maximum recording length is $duration.';
+  }
+
+  @override
+  String limitMessageLength(int count) {
+    return 'A message can have at most $count characters.';
+  }
 }

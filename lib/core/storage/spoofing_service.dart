@@ -12,8 +12,8 @@ import '../utils/logger.dart';
 // #***! подмена устройства, профиль свой у каждого аккаунта
 class SpoofingService {
   // #***! версия которой представляемся, от неё зависит функционал
-  static const String hardcodedAppVersion = '26.31.0';
-  static const int hardcodedBuildNumber = 6822;
+  static const String hardcodedAppVersion = '26.45.0';
+  static const int hardcodedBuildNumber = 6960;
   // #***! до логина (сокет без токена) прикидываемся прошлой версией целиком —
   // версия, сборка и отпечаток от неё должны совпадать, иначе сервер спалит рассинхрон
   static const String preLoginAppVersion = '26.23.2';

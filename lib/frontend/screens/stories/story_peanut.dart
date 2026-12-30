@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 
 import '../../../core/media/preview_image.dart';
 import '../../../models/story.dart';
@@ -11,7 +11,7 @@ ImageProvider? storyThumbProvider(Story story) {
   if (media == null) return null;
   final url = media.isVideo ? (media.thumbnailUrl ?? media.url) : media.url;
   if (url != null && url.isNotEmpty) {
-    return CachedNetworkImageProvider(url, maxWidth: 160, maxHeight: 160);
+    return networkThumbnailProvider(url, 160);
   }
   return dataUriImage(story, media.previewData);
 }

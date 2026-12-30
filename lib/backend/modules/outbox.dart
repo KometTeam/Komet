@@ -15,10 +15,30 @@ class OutboxService {
 
   static final OutboxService instance = OutboxService._();
 
+  static const List<Duration> retryDelays = [
+    Duration(seconds: 3),
+    Duration(seconds: 10),
+    Duration(seconds: 30),
+    Duration(minutes: 1),
+  ];
+
+  static Duration retryDelay(int attempt) =>
+      retryDelays[attempt.clamp(0, retryDelays.length - 1)];
+
   Api? _api;
   MessagesModule? _messages;
   bool _flushing = false;
   bool _flushRequested = false;
+  bool _retryNeeded = false;
+  int _retryAttempt = 0;
+  Timer? _retryTimer;
+
+  void retrySoon() {
+    if (_retryTimer?.isActive ?? false) return;
+    final delay = retryDelay(_retryAttempt);
+    _retryAttempt++;
+    _retryTimer = Timer(delay, () => unawaited(flush()));
+  }
 
   // #***! подписка на сессию, онлайн значит пробуем разослать
   void init(Api api, MessagesModule messages) {
@@ -26,7 +46,10 @@ class OutboxService {
     _api = api;
     _messages = messages;
     api.stateStream.listen((state) {
-      if (state == SessionState.online) unawaited(flush());
+      if (state != SessionState.online) return;
+      _retryTimer?.cancel();
+      _retryAttempt = 0;
+      unawaited(flush());
     });
     if (api.state == SessionState.online) unawaited(flush());
   }
@@ -43,6 +66,7 @@ class OutboxService {
     if (api.state != SessionState.online) return;
 
     _flushing = true;
+    _retryNeeded = false;
     try {
       do {
         _flushRequested = false;
@@ -50,6 +74,11 @@ class OutboxService {
       } while (_flushRequested && api.state == SessionState.online);
     } finally {
       _flushing = false;
+    }
+    if (_retryNeeded && api.state == SessionState.online) {
+      retrySoon();
+    } else if (!_retryNeeded) {
+      _retryAttempt = 0;
     }
   }
 
@@ -71,11 +100,26 @@ class OutboxService {
 
       // #***! берём из базы pending и шлём по очереди
       final rows = await AppDatabase.loadPendingMessages(accountId);
+      final heldSplits = <int>{};
+      final rejectedSplits = <int>{};
       for (final row in rows) {
         if (!await _ownsSession(api, epoch, accountId)) return;
         final pending = CachedMessage.fromDbRow(row);
         final text = pending.text;
         if (text == null || text.isEmpty) continue;
+        final current = await AppDatabase.loadMessage(
+          accountId,
+          pending.chatId,
+          pending.id,
+        );
+        if (current == null || current['status'] != 'pending') continue;
+
+        final splitId = pending.splitId;
+        if (heldSplits.contains(splitId)) continue;
+        if (rejectedSplits.contains(splitId)) {
+          await _reject(api, epoch, pending);
+          continue;
+        }
 
         final payload = pending.payload;
         final replyToMessageId = _replyIdFromPayload(payload);
@@ -95,6 +139,7 @@ class OutboxService {
             replyToMessageId: replyToMessageId,
             replySourceChatId: replySourceChatId,
             elements: elements,
+            clientId: pending.clientId,
           );
           final sentText = encrypted ? text : (accepted.text ?? text);
           final sentPayload = encrypted
@@ -139,27 +184,34 @@ class OutboxService {
           if (!await _ownsSession(api, epoch, accountId)) return;
           if (!isPermanentSendFailure(e)) {
             logger.w('Outbox: отправка ${pending.id} не удалась: $e');
+            _retryNeeded = true;
+            if (splitId != null) heldSplits.add(splitId);
             continue;
           }
           logger.w('Outbox: ${pending.id} отклонено сервером: $e');
-          final failed = pending.copyWith(status: 'error');
-          await AppDatabase.saveMessages([failed.toDbRow()]);
-          if (!await _ownsSession(api, epoch, accountId)) return;
-          chats.emitMessageSent(pending.chatId, pending.id, failed);
-          await chats.applyOutgoing(
-            accountId,
-            pending.chatId,
-            messageId: failed.id,
-            time: failed.time,
-            text: text,
-            status: 'error',
-            elements: elements.isEmpty ? null : elements,
-          );
+          if (splitId != null) rejectedSplits.add(splitId);
+          await _reject(api, epoch, pending);
         }
       }
     } catch (e) {
       logger.e('Outbox flush: $e');
     }
+  }
+
+  Future<void> _reject(Api api, int epoch, CachedMessage pending) async {
+    final failed = pending.copyWith(status: 'error');
+    await AppDatabase.saveMessages([failed.toDbRow()]);
+    if (!await _ownsSession(api, epoch, pending.accountId)) return;
+    chats.emitMessageSent(pending.chatId, pending.id, failed);
+    await chats.applyOutgoing(
+      pending.accountId,
+      pending.chatId,
+      messageId: failed.id,
+      time: failed.time,
+      text: failed.text ?? '',
+      status: 'error',
+      elements: _elementsFromPayload(failed.payload),
+    );
   }
 
   // #***! детали и форматирование в сыром payload, вытаскиваем при переотправке

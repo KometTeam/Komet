@@ -733,7 +733,7 @@ class _SecurityScreenState extends State<SecurityScreen>
     required List<(String, String)> options,
     required void Function(String) onSelect,
   }) {
-    showModalBottomSheet(
+    showAppBottomSheet(
       context: context,
       backgroundColor: cs.surface,
       shape: kSheetShape,

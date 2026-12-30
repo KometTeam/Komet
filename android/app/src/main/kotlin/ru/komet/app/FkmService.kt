@@ -18,6 +18,7 @@ object FkmState {
     private const val PREFS = "komet_fkm"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_UNREAD = "unread"
+    private const val KEY_DISMISSED = "dismissed"
 
     @Volatile
     var enabled = false
@@ -32,6 +33,10 @@ object FkmState {
     var unread = 0
         private set
 
+    @Volatile
+    var dismissed = false
+        private set
+
     private fun prefs(ctx: Context) =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -39,6 +44,15 @@ object FkmState {
         val p = prefs(ctx)
         enabled = p.getBoolean(KEY_ENABLED, false)
         unread = p.getInt(KEY_UNREAD, 0)
+        dismissed = p.getBoolean(KEY_DISMISSED, false)
+    }
+
+    fun wasEverEnabled(ctx: Context): Boolean = prefs(ctx).contains(KEY_ENABLED)
+
+    fun applyDismissed(ctx: Context, value: Boolean) {
+        if (dismissed == value) return
+        dismissed = value
+        prefs(ctx).edit().putBoolean(KEY_DISMISSED, value).apply()
     }
 
     fun applyEnabled(ctx: Context, value: Boolean) {
@@ -48,9 +62,11 @@ object FkmState {
             unread = 0
             connected = false
         }
+        dismissed = false
         prefs(ctx).edit()
             .putBoolean(KEY_ENABLED, value)
             .putInt(KEY_UNREAD, unread)
+            .putBoolean(KEY_DISMISSED, false)
             .apply()
     }
 
@@ -103,6 +119,14 @@ object FkmNotification {
             },
             immutable,
         )
+        val dismiss = PendingIntent.getBroadcast(
+            ctx,
+            2,
+            Intent(ctx, FkmDisableReceiver::class.java).apply {
+                action = FkmDisableReceiver.ACTION_DISMISSED
+            },
+            immutable,
+        )
 
         return NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -115,6 +139,7 @@ object FkmNotification {
                     .bigText("$text\n\n${ctx.getString(R.string.fkm_explain)}"),
             )
             .setContentIntent(open)
+            .setDeleteIntent(dismiss)
             .addAction(0, ctx.getString(R.string.fkm_disable), disable)
             .setOngoing(true)
             .setSilent(true)
@@ -167,7 +192,7 @@ class FkmService : Service() {
 
         // Перерисовка уже висящего уведомления, без перезапуска сервиса.
         fun refresh(ctx: Context) {
-            if (!FkmState.enabled) return
+            if (!FkmState.enabled || FkmState.dismissed) return
             try {
                 FkmNotification.manager(ctx)
                     .notify(FkmNotification.NOTIFICATION_ID, FkmNotification.build(ctx))
@@ -215,12 +240,14 @@ class FkmService : Service() {
     }
 
     private fun goForeground() {
-        val notification = FkmNotification.build(this)
         if (inForeground) {
+            if (FkmState.dismissed) return
             FkmNotification.manager(this)
-                .notify(FkmNotification.NOTIFICATION_ID, notification)
+                .notify(FkmNotification.NOTIFICATION_ID, FkmNotification.build(this))
             return
         }
+        FkmState.applyDismissed(applicationContext, false)
+        val notification = FkmNotification.build(this)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
@@ -242,14 +269,24 @@ class FkmService : Service() {
 class FkmDisableReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_DISABLE = "ru.komet.app.FKM_DISABLE"
+        const val ACTION_DISMISSED = "ru.komet.app.FKM_DISMISSED"
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action != ACTION_DISABLE) return
         val app = ctx.applicationContext
-        FkmState.applyEnabled(app, false)
-        FkmService.stop(app)
-        FkmChannel.notifyDisabled()
+        when (intent.action) {
+            ACTION_DISABLE -> {
+                FkmState.applyEnabled(app, false)
+                FkmService.stop(app)
+                FkmChannel.notifyDisabled()
+            }
+            ACTION_DISMISSED -> {
+                FkmState.restore(app)
+                if (!FkmState.enabled) return
+                FkmState.applyDismissed(app, true)
+                FkmChannel.notifyDismissed()
+            }
+        }
     }
 }
 

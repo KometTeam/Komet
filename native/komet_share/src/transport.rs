@@ -36,8 +36,6 @@ pub struct SessionOptions {
     #[serde(default)]
     pub trust_mincifry_ca: bool,
     pub proxy: Option<String>,
-    pub is_pwa: Option<bool>,
-    pub header_user_agent: Option<String>,
     pub fingerprint_digests: Option<FingerprintDigests>,
 }
 
@@ -109,8 +107,8 @@ impl Connection {
                 build_number: options.build_number,
                 device_name: options.device_name.clone(),
                 device_locale: options.device_locale.clone(),
-                is_pwa: options.is_pwa,
-                header_user_agent: options.header_user_agent.clone(),
+                is_pwa: None,
+                header_user_agent: None,
             },
         };
         let mut config = SessionConfig::new(client, handshake);
@@ -521,7 +519,7 @@ mod tests {
     }
 
     #[test]
-    fn web_options_omit_native_fingerprint_and_session_id() {
+    fn options_without_digests_omit_fingerprint_and_session_id() {
         let directory = tempfile::tempdir().unwrap();
         let mut input = crate::engine::tests::input(directory.path(), vec![]);
         input.session.fingerprint_digests = None;

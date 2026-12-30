@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../core/config/whats_new.dart';
+import '../../core/push/notification_nudge.dart';
 import '../../core/storage/app_database.dart';
 import '../../main.dart' show bannersModule;
+import '../../l10n/app_localizations.dart';
 import '../../models/informer_banner.dart';
 import '../screens/auth/login_needs_2fa_screen.dart';
 import '../screens/calls/call_screen.dart';
 import '../widgets/auth_limits_sheet.dart';
 import '../widgets/login_success_screen.dart';
+import '../widgets/notification_prompts.dart';
 import 'dev_menu_widgets.dart';
 
 const InformerBanner _serverBannerPreview = InformerBanner(
@@ -40,8 +43,30 @@ class DebugPreviewsSection extends StatelessWidget {
     );
   }
 
+  void _previewNotificationNudge(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    showNotificationPromptSheet(
+      context,
+      title: l10n.notificationNudgeTitle,
+      primaryLabel: l10n.notificationNudgeEnable,
+      secondaryLabel: l10n.notificationNudgeNever,
+    );
+  }
+
+  void _previewServiceDismissed(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    showNotificationPromptSheet(
+      context,
+      title: l10n.fkmDismissedTitle,
+      body: l10n.fkmDismissedBody,
+      primaryLabel: l10n.fkmDismissedRestore,
+      secondaryLabel: l10n.fkmDismissedDisable,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final nudge = NotificationNudge.instance;
     return Column(
       children: [
         DevGroup(
@@ -109,6 +134,33 @@ class DebugPreviewsSection extends StatelessWidget {
                     'шторка «Что нового». Как после обновления из магазина',
                 value: version != null,
                 onChanged: (on) => WhatsNew.preview(on),
+              ),
+            ),
+          ],
+        ),
+        DevGroup(
+          children: [
+            DevRow(
+              icon: Symbols.notifications_active,
+              caption: 'Уведомления, ничего не меняет',
+              title: '«Включите уведомления?»',
+              onTap: () => _previewNotificationNudge(context),
+            ),
+            DevRow(
+              icon: Symbols.notifications_off,
+              caption: 'Уведомления, ничего не меняет',
+              title: '«Вы смахнули сервис уведомлений»',
+              onTap: () => _previewServiceDismissed(context),
+            ),
+            ValueListenableBuilder<bool>(
+              valueListenable: nudge.dotPreview,
+              builder: (context, on, _) => DevSwitchRow(
+                title: 'Красная точка у «Уведомлений»',
+                description:
+                    'Показывает точку в настройках, как при выключенных '
+                    'уведомлениях. Само напоминание не трогает',
+                value: on,
+                onChanged: nudge.previewDot,
               ),
             ),
           ],

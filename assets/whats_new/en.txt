@@ -4,10 +4,10 @@
 // #name starts a scenario, its steps follow indented. Commands and targets: CLAUDE.md, "What's new".
 // Check the file and get the Google Play text: dart run tool/whats_new.dart
 
-• Audio files now play directly in chats with title, artist and artwork, while the player stays above the chat list.
-• Voice transcription and top audio-player controls are larger and easier to tap.
-• Failed messages now have a dedicated retry button and no longer duplicate their text.
-• Stories can be saved to the gallery, and videos can be scrubbed by holding and sliding, like in Telegram.
-• Ghost Mode no longer leaves messages unread. Anti read marks them locally but withholds the server receipt until you take an action.
-• Komet checks microphone access before calls, and group calls are more reliable.
-• From December 1 through January 3, chats get lightweight seasonal snow; developers can force it on from feature toggles.
+• Pin several messages in a chat, for yourself or for everyone.
+• Pause, listen to and trim voice messages before sending.
+• Long messages are split into parts automatically.
+• Polls with a cover, a description and a list of voters.
+• See who viewed your story and who reacted.
+• Search with history and categories; downloads are in the Files tab.
+• Video messages send again, and photos keep their order.

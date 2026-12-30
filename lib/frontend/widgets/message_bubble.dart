@@ -2,10 +2,10 @@ import 'dart:async';
 import 'story_reply_quote.dart';
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:komet/main.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import '../../backend/modules/messages.dart';
@@ -20,6 +20,7 @@ import '../../core/utils/emoji_keyword_index.dart';
 import '../../core/utils/text_format.dart';
 import '../../core/utils/webview_support.dart';
 import '../../core/config/app_link_preview.dart';
+import '../../core/config/app_message_gradient.dart';
 import '../../l10n/app_localizations.dart';
 import 'custom_notification.dart';
 import 'hint_bubble.dart';
@@ -30,6 +31,7 @@ import 'sender_badge.dart';
 import 'text_entity_actions.dart';
 import 'photo_viewer.dart';
 import 'selectable_message_text.dart';
+import 'avatar_palette.dart';
 import '../../models/attachment.dart';
 import '../../models/animoji.dart';
 import '../../models/reaction_info.dart';
@@ -50,6 +52,7 @@ import 'attachment/bubbles/forwarded_bubble.dart';
 import 'lottie_image.dart';
 import 'message_animoji.dart';
 import 'bubble_geometry.dart';
+import 'message_gradient.dart';
 import 'text_with_meta.dart';
 import 'official_name.dart';
 import 'sending_clock_icon.dart';
@@ -1006,13 +1009,25 @@ class MessageBubble extends StatelessWidget {
   final String? peerAvatarUrl;
   final String? senderNameOverride;
   final String? senderAvatarOverride;
-  final ValueListenable<({String id, Offset pos})?>? textSelection;
+  final ValueListenable<
+    ({
+      String id,
+      Offset pos,
+      MessageTextSelectionGranularity granularity,
+      bool showHandles,
+      bool suppressed,
+    })?
+  >?
+  textSelection;
   final ValueListenable<Offset?>? textSelectionDrag;
-  final VoidCallback? onExitTextSelection;
+  final MessageTextSelectionController? textSelectionController;
+  final bool Function(Offset globalPosition)? textSelectionExitTest;
+  final void Function(String messageId)? onExitTextSelection;
   final String? commentsLabel;
   final VoidCallback? onCommentsTap;
   final CachedMessage? Function(String messageId)? resolveLocalMessage;
   final double? listWidth;
+  final double? listHeight;
   final BubbleGeometry? geometry;
 
   const MessageBubble({
@@ -1048,11 +1063,14 @@ class MessageBubble extends StatelessWidget {
     this.senderAvatarOverride,
     this.textSelection,
     this.textSelectionDrag,
+    this.textSelectionController,
+    this.textSelectionExitTest,
     this.onExitTextSelection,
     this.commentsLabel,
     this.onCommentsTap,
     this.resolveLocalMessage,
     this.listWidth,
+    this.listHeight,
     this.geometry,
   });
 
@@ -1134,7 +1152,7 @@ class MessageBubble extends StatelessWidget {
 
   bool get _stretchesTextRow => message.replyInfo != null || _showsSenderName;
 
-  bool get _likelyForwarded =>
+  bool get likelyForwarded =>
       !message.isControl &&
       (_sentInOneBurstWith(prevMessage) || _sentInOneBurstWith(nextMessage));
 
@@ -1368,23 +1386,15 @@ class MessageBubble extends StatelessWidget {
     if (senderAvatar != null && senderAvatar.isNotEmpty) {
       avatar = CircleAvatar(
         radius: _groupAvatarSize / 2,
-        backgroundImage: CachedNetworkImageProvider(
-          senderAvatar,
-          maxWidth: 96,
-          maxHeight: 96,
-        ),
+        backgroundImage: networkThumbnailProvider(senderAvatar, 96),
         backgroundColor: cs.primaryContainer,
       );
     } else {
-      avatar = CircleAvatar(
-        radius: _groupAvatarSize / 2,
-        backgroundColor: cs.primaryContainer,
-        child: Text(
-          displaySender != null && displaySender.isNotEmpty
-              ? displaySender[0].toUpperCase()
-              : '?',
-          style: TextStyle(fontSize: 9, color: cs.onPrimaryContainer),
-        ),
+      avatar = LetterAvatar(
+        name: displaySender ?? '',
+        size: _groupAvatarSize,
+        colorId: message.senderId,
+        fontSize: 12,
       );
     }
 
@@ -1403,19 +1413,31 @@ class MessageBubble extends StatelessWidget {
       geometry: _reportedGeometry(context),
       slot: BubbleSlot.root,
       bubble: this,
-      child: _hasShareAttachment
-          ? ValueListenableBuilder<bool>(
-              valueListenable: AppLinkPreview.current,
-              builder: (context, _, _) => _buildBubble(context),
+      child: _outgoing
+          ? ValueListenableBuilder<MessageGradientColors?>(
+              valueListenable: AppMessageGradient.active,
+              builder: (context, gradient, _) =>
+                  _buildLinkAware(context, gradient),
             )
-          : _buildBubble(context),
+          : _buildLinkAware(context, null),
+    );
+  }
+
+  Widget _buildLinkAware(
+    BuildContext context,
+    MessageGradientColors? gradient,
+  ) {
+    if (!_hasShareAttachment) return _buildBubble(context, gradient);
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppLinkPreview.current,
+      builder: (context, _, _) => _buildBubble(context, gradient),
     );
   }
 
   BubbleGeometry? _reportedGeometry(BuildContext context) =>
       BubbleChrome.hiddenOf(context) ? null : geometry;
 
-  Widget _buildBubble(BuildContext context) {
+  Widget _buildBubble(BuildContext context, MessageGradientColors? gradient) {
     final cs = Theme.of(context).colorScheme;
     final contentType = _contentType;
 
@@ -1428,12 +1450,33 @@ class MessageBubble extends StatelessWidget {
     }
 
     final width = listWidth;
-    if (width != null) {
-      return _buildBubbleContent(context, cs, contentType, width);
+    final height = listHeight;
+    if (width != null && height != null) {
+      return _buildBubbleContent(
+        context,
+        cs,
+        contentType,
+        Size(width, height),
+        gradient,
+      );
     }
     return LayoutBuilder(
-      builder: (context, constraints) =>
-          _buildBubbleContent(context, cs, contentType, constraints.maxWidth),
+      builder: (context, constraints) {
+        final position = Scrollable.maybeOf(
+          context,
+          axis: Axis.vertical,
+        )?.position;
+        final viewportHeight = position != null && position.hasViewportDimension
+            ? math.min(constraints.maxHeight, position.viewportDimension)
+            : constraints.maxHeight;
+        return _buildBubbleContent(
+          context,
+          cs,
+          contentType,
+          Size(width ?? constraints.maxWidth, height ?? viewportHeight),
+          gradient,
+        );
+      },
     );
   }
 
@@ -1457,10 +1500,21 @@ class MessageBubble extends StatelessWidget {
 
   Widget _buildBubbleContent(
     BuildContext context,
-    ColorScheme cs,
+    ColorScheme themeScheme,
     MessageType contentType,
-    double availableWidth,
+    Size viewport,
+    MessageGradientColors? gradient,
   ) {
+    if (viewport.isEmpty) return const SizedBox.shrink();
+    final jumboAnimoji = _jumboAnimojiUrls;
+    final noBubbleBackground =
+        _isVideoNote || _isSticker || jumboAnimoji != null;
+    final tint = noBubbleBackground ? null : gradient;
+    final tintedTheme = tint == null
+        ? null
+        : MessageGradientTheme.of(Theme.of(context), tint);
+    final cs = tintedTheme?.colorScheme ?? themeScheme;
+    final chromeHidden = BubbleChrome.hiddenOf(context);
     final shape = _computeShape();
     final hasReactions = _hasReactions();
     final hasPhotoCap =
@@ -1471,7 +1525,7 @@ class MessageBubble extends StatelessWidget {
             !_isVideoNote &&
             _jumboAnimojiUrls == null);
     final hasMultiPhotos = _computeHasMultiplePhotosNoCaption();
-    final textColor = bubbleTextColor(context);
+    final textColor = tint?.textColor ?? bubbleTextColor(context);
 
     final topMargin = _marginFor(
       shape == BubbleShape.singleBottom || shape == BubbleShape.groupedMiddle,
@@ -1479,7 +1533,6 @@ class MessageBubble extends StatelessWidget {
     final bottomMargin = _marginFor(
       shape == BubbleShape.singleTop || shape == BubbleShape.groupedMiddle,
     );
-    final jumboAnimoji = _jumboAnimojiUrls;
     final padding = jumboAnimoji != null
         ? EdgeInsets.zero
         : _paddingFor(contentType, shape);
@@ -1494,13 +1547,11 @@ class MessageBubble extends StatelessWidget {
 
     final keyboard = _inlineKeyboard;
     final isVideoNote = _isVideoNote;
-    final screenWidth = availableWidth;
+    final postSize = viewport * 0.75;
     final maxBubbleWidth = isVideoNote
-        ? math.min(screenWidth - 24, 560.0)
-        : math.min(screenWidth * 0.75, 760.0);
-    final noBubbleBackground =
-        isVideoNote || _isSticker || jumboAnimoji != null;
-    final bubbleColor = noBubbleBackground || BubbleChrome.hiddenOf(context)
+        ? (viewport.width - 24).clamp(0.0, 560.0).toDouble()
+        : math.min(postSize.width, 640.0);
+    final bubbleColor = noBubbleBackground || chromeHidden || tint != null
         ? Colors.transparent
         : (_outgoing ? cs.primaryContainer : cs.surfaceContainerHighest);
 
@@ -1509,7 +1560,7 @@ class MessageBubble extends StatelessWidget {
       cs: cs,
       text: textColor,
       metaInFooter: metaInFooter,
-      likelyForwarded: _likelyForwarded,
+      likelyForwarded: likelyForwarded,
       shape: shape,
       contentType: contentType,
       hasPhotoWithCaption: hasPhotoCap,
@@ -1520,6 +1571,8 @@ class MessageBubble extends StatelessWidget {
       myId: myId,
       chatType: chatType,
       chatId: chatId,
+      maxMediaWidth: maxBubbleWidth,
+      mediaMaxHeight: math.min(maxBubbleWidth, postSize.height),
       chatName: peerName,
       photoActions: photoActions,
       overrideStatus: overrideStatus,
@@ -1532,6 +1585,7 @@ class MessageBubble extends StatelessWidget {
       reactionInfo: _resolveReactionInfo(),
       views: views,
       selectable: _wrapSelectable,
+      selectionScope: _selectionScope,
     );
 
     final reactionsInside = contentType != MessageType.text;
@@ -1637,32 +1691,39 @@ class MessageBubble extends StatelessWidget {
         AppBubbleShape.current,
         AppBubbleBehavior.current,
       ]),
-      builder: (context, child) => BubbleGeometryReporter(
-        geometry: _reportedGeometry(context),
-        slot: BubbleSlot.background,
-        child: Container(
+      builder: (context, child) {
+        final radius = noBubbleBackground
+            ? null
+            : _borderRadiusFor(
+                AppBubbleShape.current.value,
+                AppBubbleBehavior.current.value,
+                shape,
+                hasPhotoCap,
+                hasMultiPhotos,
+              );
+        final Widget box = Container(
           constraints: BoxConstraints(
             maxWidth: maxBubbleWidth,
             minHeight: showAvatarSlot && chatType == "CHAT"
                 ? _groupAvatarSize
                 : 0,
           ),
-          decoration: BoxDecoration(
-            color: bubbleColor,
-            borderRadius: noBubbleBackground
-                ? null
-                : _borderRadiusFor(
-                    AppBubbleShape.current.value,
-                    AppBubbleBehavior.current.value,
-                    shape,
-                    hasPhotoCap,
-                    hasMultiPhotos,
-                  ),
-          ),
+          decoration: BoxDecoration(color: bubbleColor, borderRadius: radius),
           padding: containerPadding,
           child: child,
-        ),
-      ),
+        );
+        return BubbleGeometryReporter(
+          geometry: _reportedGeometry(context),
+          slot: BubbleSlot.background,
+          child: tint == null || chromeHidden
+              ? box
+              : MessageGradientBackground(
+                  colors: tint,
+                  borderRadius: radius,
+                  child: box,
+                ),
+        );
+      },
       child: hasCommentsFooter
           ? _StackMatchTopWidth(
               growForBottom: true,
@@ -1672,7 +1733,7 @@ class MessageBubble extends StatelessWidget {
           : innerContent,
     );
 
-    return Padding(
+    final Widget row = Padding(
       padding: EdgeInsets.only(
         left: 8,
         right: 8,
@@ -1691,24 +1752,20 @@ class MessageBubble extends StatelessWidget {
               _buildLeadingAvatar(cs)
             else if (showAvatarSlot && chatType == "CHAT")
               const SizedBox(width: _groupAvatarSize),
-            Column(
-              crossAxisAlignment: _outgoing
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
-              children: [
-                if (keyboard != null)
-                  _StackMatchTopWidth(
-                    top: bubbleBox,
-                    bottom: _buildInlineKeyboard(context, cs, keyboard),
-                  )
-                else
-                  bubbleBox,
-              ],
+            Flexible(
+              child: keyboard == null
+                  ? bubbleBox
+                  : _StackMatchTopWidth(
+                      top: bubbleBox,
+                      bottom: _buildInlineKeyboard(context, cs, keyboard),
+                    ),
             ),
           ],
         ),
       ),
     );
+    if (tintedTheme == null) return row;
+    return Theme(data: tintedTheme, child: row);
   }
 
   Widget _buildCommentsFooter(BuildContext context, ColorScheme cs) {
@@ -2196,11 +2253,21 @@ class MessageBubble extends StatelessWidget {
       if (isDialog) {
         final peerReacted = (c.count - (isYours ? 1 : 0)) >= 1;
         avatar = peerReacted
-            ? _reactionAvatar(cs, peerAvatarUrl, peerName)
+            ? _reactionAvatar(
+                cs,
+                peerAvatarUrl,
+                peerName,
+                AvatarPalette.chatColorId(
+                  chatId: chatId ?? 0,
+                  chatType: chatType,
+                  myId: myId,
+                ),
+              )
             : _reactionAvatar(
                 cs,
                 ContactCache.getAvatar(myId),
                 ContactCache.get(myId),
+                myId,
               );
       }
 
@@ -2261,29 +2328,25 @@ class MessageBubble extends StatelessWidget {
   Animoji? _resolveReactionAnimoji(String emoji) =>
       reactionAnimojiResolver?.call(emoji) ?? animojiModule.findByEmoji(emoji);
 
-  Widget _reactionAvatar(ColorScheme cs, String? url, String? name) {
+  Widget _reactionAvatar(
+    ColorScheme cs,
+    String? url,
+    String? name,
+    int colorId,
+  ) {
     const double diameter = 17;
     if (url != null && url.isNotEmpty) {
       return CircleAvatar(
         radius: diameter / 2,
         backgroundColor: cs.primaryContainer,
-        backgroundImage: CachedNetworkImageProvider(
-          url,
-          maxWidth: 64,
-          maxHeight: 64,
-        ),
+        backgroundImage: networkThumbnailProvider(url, 64),
       );
     }
-    final letter = (name != null && name.isNotEmpty)
-        ? name[0].toUpperCase()
-        : '?';
-    return CircleAvatar(
-      radius: diameter / 2,
-      backgroundColor: cs.primaryContainer,
-      child: Text(
-        letter,
-        style: TextStyle(fontSize: 9, color: cs.onPrimaryContainer),
-      ),
+    return LetterAvatar(
+      name: name ?? '',
+      size: diameter,
+      colorId: colorId,
+      fontSize: 9,
     );
   }
 
@@ -2294,23 +2357,20 @@ class MessageBubble extends StatelessWidget {
     onUserTap: onAvatarTap,
   );
 
-  Widget _wrapSelectable(Widget textWidget) {
+  Widget _wrapSelectable(Widget textWidget) =>
+      _selectionScope(SelectableTextMark(child: textWidget));
+
+  Widget _selectionScope(Widget child) {
     final listenable = textSelection;
-    if (listenable == null || message.selectableText == null) {
-      return textWidget;
-    }
-    return ValueListenableBuilder<({String id, Offset pos})?>(
-      valueListenable: listenable,
-      builder: (context, req, child) {
-        if (req == null || req.id != message.id) return child!;
-        return SelectableMessageText(
-          initialGlobalPosition: req.pos,
-          dragPosition: textSelectionDrag,
-          onExit: onExitTextSelection ?? () {},
-          child: child!,
-        );
-      },
-      child: textWidget,
+    if (listenable == null || !message.hasSelectableContent) return child;
+    return _MessageSelectionScope(
+      messageId: message.id,
+      request: listenable,
+      drag: textSelectionDrag,
+      controller: textSelectionController,
+      shouldExitAt: textSelectionExitTest,
+      onExit: onExitTextSelection,
+      child: child,
     );
   }
 
@@ -2714,7 +2774,12 @@ class MessageBubble extends StatelessWidget {
 
     final polls = attachments.whereType<PollAttachment>().toList();
     if (polls.isNotEmpty) {
-      return PollBubble(ctx: ctx, poll: polls.first);
+      return PollBubble(
+        ctx: ctx,
+        poll: polls.first,
+        cover: attachments.whereType<PhotoAttachment>().toList(),
+        hasContentAbove: hasContentAbove,
+      );
     }
 
     final shares = attachments.whereType<ShareAttachment>().toList();
@@ -2814,6 +2879,8 @@ class MessageBubble extends StatelessWidget {
       time: message.time,
       showMeta: !ctx.metaInFooter,
       likelyForwarded: ctx.likelyForwarded,
+      pinned: message.isPinned,
+      pinnedForMe: message.isPinnedForMe,
       cs: ctx.cs,
       waveData: audio?.waveform,
       chatId: message.chatId,
@@ -2824,6 +2891,64 @@ class MessageBubble extends StatelessWidget {
       audioId: audio?.audioId,
       preloadedText: cachedTranscription?.text,
       uploadProgress: ctx.uploadProgress,
+    );
+  }
+}
+
+typedef _SelectionRequest = ({
+  String id,
+  Offset pos,
+  MessageTextSelectionGranularity granularity,
+  bool showHandles,
+  bool suppressed,
+});
+
+class _MessageSelectionScope extends StatefulWidget {
+  const _MessageSelectionScope({
+    required this.messageId,
+    required this.request,
+    required this.drag,
+    required this.controller,
+    required this.shouldExitAt,
+    required this.onExit,
+    required this.child,
+  });
+
+  final String messageId;
+  final ValueListenable<_SelectionRequest?> request;
+  final ValueListenable<Offset?>? drag;
+  final MessageTextSelectionController? controller;
+  final bool Function(Offset globalPosition)? shouldExitAt;
+  final void Function(String messageId)? onExit;
+  final Widget child;
+
+  @override
+  State<_MessageSelectionScope> createState() => _MessageSelectionScopeState();
+}
+
+class _MessageSelectionScopeState extends State<_MessageSelectionScope> {
+  final GlobalKey _contentKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<_SelectionRequest?>(
+      valueListenable: widget.request,
+      builder: (context, req, content) {
+        if (req == null || req.id != widget.messageId) return content!;
+        return SelectableMessageText(
+          key: ValueKey((req.id, req.pos, req.granularity, req.showHandles)),
+          initialGlobalPosition: req.pos,
+          granularity: req.granularity,
+          showHandles: req.showHandles,
+          suppressed: req.suppressed,
+          shouldExitAt: widget.shouldExitAt,
+          controller: widget.controller,
+          dragPosition: widget.drag,
+          onExit: () => widget.onExit?.call(widget.messageId),
+          child: content!,
+        );
+      },
+      child: KeyedSubtree(key: _contentKey, child: widget.child),
     );
   }
 }

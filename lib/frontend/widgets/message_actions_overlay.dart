@@ -21,6 +21,27 @@ import 'small_spinner.dart';
 
 export 'reaction_picker.dart' show ReactionEmoji;
 
+class MessageActionItem {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool destructive;
+
+  const MessageActionItem(
+    this.icon,
+    this.label,
+    this.onTap, {
+    this.destructive = false,
+  });
+}
+
+class MessageActionNote {
+  final IconData icon;
+  final String text;
+
+  const MessageActionNote(this.icon, this.text);
+}
+
 class MessageReader {
   final int id;
   final String name;
@@ -117,9 +138,15 @@ void showMessageActions({
   VoidCallback? onForward,
   VoidCallback? onMarkUnread,
   VoidCallback? onPin,
+  List<MessageActionItem> pinChoices = const [],
+  VoidCallback? onShowInChat,
   VoidCallback? onCopyLink,
   VoidCallback? onSave,
   VoidCallback? onSaveAs,
+  VoidCallback? onCopySelection,
+  VoidCallback? onSelectAllText,
+  List<MessageActionItem> extraActions = const [],
+  List<MessageActionNote> notes = const [],
   bool isPinned = false,
   VoidCallback? onPinSticker,
   bool isStickerPinned = false,
@@ -138,7 +165,6 @@ void showMessageActions({
       MessageActionsInteraction.dragAndRelease,
 }) {
   final overlay = Overlay.of(context, rootOverlay: true);
-  final route = ModalRoute.of(context);
   final layerKey = GlobalKey<_MessageActionsLayerState>();
   final backEntry = CloseOnBack(() => layerKey.currentState?._close());
   late OverlayEntry entry;
@@ -170,9 +196,15 @@ void showMessageActions({
       onForward: onForward,
       onMarkUnread: onMarkUnread,
       onPin: onPin,
+      pinChoices: pinChoices,
+      onShowInChat: onShowInChat,
       onCopyLink: onCopyLink,
       onSave: onSave,
       onSaveAs: onSaveAs,
+      onCopySelection: onCopySelection,
+      onSelectAllText: onSelectAllText,
+      extraActions: extraActions,
+      notes: notes,
       isPinned: isPinned,
       onPinSticker: onPinSticker,
       isStickerPinned: isStickerPinned,
@@ -181,15 +213,14 @@ void showMessageActions({
       quickReactions: quickReactions,
       loadReactionEmojis: loadReactionEmojis,
       onDismiss: () {
-        route?.unregisterPopEntry(backEntry);
-        backEntry.canPopNotifier.dispose();
+        backEntry.detach();
         if (entry.mounted) entry.remove();
         onDispose();
       },
     ),
   );
   overlay.insert(entry);
-  route?.registerPopEntry(backEntry);
+  backEntry.attach(context);
 }
 
 class _MessageActionsLayer extends StatefulWidget {
@@ -222,9 +253,15 @@ class _MessageActionsLayer extends StatefulWidget {
   final VoidCallback? onForward;
   final VoidCallback? onMarkUnread;
   final VoidCallback? onPin;
+  final List<MessageActionItem> pinChoices;
+  final VoidCallback? onShowInChat;
   final VoidCallback? onCopyLink;
   final VoidCallback? onSave;
   final VoidCallback? onSaveAs;
+  final VoidCallback? onCopySelection;
+  final VoidCallback? onSelectAllText;
+  final List<MessageActionItem> extraActions;
+  final List<MessageActionNote> notes;
   final bool isPinned;
   final VoidCallback? onPinSticker;
   final bool isStickerPinned;
@@ -261,9 +298,15 @@ class _MessageActionsLayer extends StatefulWidget {
     this.onForward,
     this.onMarkUnread,
     this.onPin,
+    this.pinChoices = const [],
+    this.onShowInChat,
     this.onCopyLink,
     this.onSave,
     this.onSaveAs,
+    this.onCopySelection,
+    this.onSelectAllText,
+    this.extraActions = const [],
+    this.notes = const [],
     this.isPinned = false,
     this.onPinSticker,
     this.isStickerPinned = false,
@@ -308,6 +351,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   bool _showReport = false;
   bool _showReadBy = false;
   bool _showInfo = false;
+  bool _showPinChoices = false;
   bool _reportLoading = false;
   bool _reportSending = false;
   bool _readByLoading = false;
@@ -315,7 +359,11 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   List<MessageReader>? _readers;
 
   bool get _panelOpen =>
-      _showHistory || _showReport || _showReadBy || _showInfo;
+      _showHistory ||
+      _showReport ||
+      _showReadBy ||
+      _showInfo ||
+      _showPinChoices;
 
   @override
   void initState() {
@@ -357,9 +405,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   }
 
   bool get _reactionsEnabled =>
-      widget.onReact != null &&
-      widget.quickReactions.isNotEmpty &&
-      widget.interaction != MessageActionsInteraction.click;
+      widget.onReact != null && widget.quickReactions.isNotEmpty;
 
   @override
   void didChangeDependencies() {
@@ -494,10 +540,13 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
 
   void _computeListGeometry(Size screenSize) {
     final n = _actions.length;
-    const menuWidth = 220.0;
+    const menuWidth = _ListMenuNotes.menuWidth;
     const itemHeight = 42.0;
     const vPad = 6.0;
-    final menuHeight = n * itemHeight + vPad * 2;
+    final menuHeight =
+        n * itemHeight +
+        vPad * 2 +
+        _ListMenuNotes.measure(context, widget.notes);
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final bottomLimit =
         screenSize.height - math.max(keyboardInset, widget.bottomReservedSpace);
@@ -551,15 +600,27 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   List<_Action> _buildActions() {
     final l10n = AppLocalizations.of(context)!;
     final copyText = widget.copyText;
-    final canCopy = widget.allowCopy && copyText != null && copyText.isNotEmpty;
+    final copySelection = widget.onCopySelection;
+    final canCopy =
+        widget.allowCopy &&
+        copyText != null &&
+        copyText.isNotEmpty &&
+        copySelection == null;
     return <_Action>[
+      if (widget.onShowInChat != null)
+        _Action(Symbols.chat, l10n.sharedGoToMessage, _showInChat),
       if (widget.onRetry != null)
         _Action(Symbols.refresh, l10n.msgActionsRetry, _retry),
       if (widget.onReply != null)
         _Action(Symbols.reply, l10n.msgActionsReply, _reply),
       if (widget.onForward != null)
         _Action(Symbols.forward, l10n.msgActionsForward, _forward),
-      if (canCopy) _Action(Symbols.content_copy, l10n.msgActionsCopy, _copy),
+      if (copySelection != null)
+        _Action(Symbols.content_copy, l10n.msgActionsCopy, _copySelection)
+      else if (canCopy)
+        _Action(Symbols.content_copy, l10n.msgActionsCopy, _copy),
+      if (widget.onSelectAllText != null)
+        _Action(Symbols.select_all, l10n.msgActionsSelectAll, _selectAllText),
       if (widget.onCopyLink != null)
         _Action(Symbols.link, l10n.msgActionsCopyLink, _copyLink),
       if (widget.onSave != null)
@@ -572,7 +633,9 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
         _Action(
           widget.isPinned ? Symbols.keep_off : Symbols.push_pin,
           widget.isPinned ? l10n.msgActionsUnpin : l10n.msgActionsPin,
-          _pin,
+          widget.isPinned || widget.pinChoices.isEmpty
+              ? _pin
+              : _showPinChoicesView,
         ),
       if (widget.onPinSticker != null)
         _Action(
@@ -608,12 +671,24 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
           _delete,
           destructive: true,
         ),
+      for (final action in widget.extraActions)
+        _Action(
+          action.icon,
+          action.label,
+          () => _runExtraAction(action.onTap),
+          destructive: action.destructive,
+        ),
     ];
   }
 
   void _showHistoryView() {
     if (!mounted) return;
     setState(() => _showHistory = true);
+  }
+
+  void _showPinChoicesView() {
+    if (!mounted) return;
+    setState(() => _showPinChoices = true);
   }
 
   void _showInfoView() {
@@ -671,6 +746,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
       _showReport = false;
       _showReadBy = false;
       _showInfo = false;
+      _showPinChoices = false;
     });
   }
 
@@ -731,6 +807,23 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
     await _close();
   }
 
+  Future<void> _runExtraAction(VoidCallback action) async {
+    await _close();
+    action();
+  }
+
+  Future<void> _copySelection() async {
+    final copy = widget.onCopySelection;
+    await _close();
+    copy?.call();
+  }
+
+  Future<void> _selectAllText() async {
+    final selectAll = widget.onSelectAllText;
+    await _close();
+    selectAll?.call();
+  }
+
   Future<void> _delete() async {
     final onDelete = widget.onDelete;
     await _close();
@@ -773,6 +866,12 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
     onPin?.call();
   }
 
+  Future<void> _showInChat() async {
+    final onShowInChat = widget.onShowInChat;
+    await _close();
+    onShowInChat?.call();
+  }
+
   Future<void> _pinSticker() async {
     final onPinSticker = widget.onPinSticker;
     await _close();
@@ -801,7 +900,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final isClick = widget.interaction == MessageActionsInteraction.click;
-    final showReactions = _reactionsEnabled && !isClick;
+    final showReactions = _reactionsEnabled;
     return AnimatedBuilder(
       animation: Listenable.merge([_animation, _expandController]),
       builder: (ctx, _) {
@@ -812,6 +911,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
 
         return GestureDetector(
           onTap: _close,
+          onSecondaryTapDown: (_) => _close(),
           behavior: HitTestBehavior.opaque,
           child: Stack(
             children: [
@@ -876,7 +976,9 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
                         else if (_showInfo)
                           _buildInfoMenu()
                         else if (_showReadBy)
-                          _buildReadByMenu(),
+                          _buildReadByMenu()
+                        else if (_showPinChoices)
+                          _buildPinMenu(),
                       ],
                     ),
                   ),
@@ -1464,6 +1566,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
           child: Row(
             children: [
               KometAvatar(
+                colorId: reader.id,
                 name: reader.name,
                 imageUrl: reader.avatarUrl,
                 size: 30,
@@ -1536,6 +1639,44 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
         ),
       );
 
+  Widget _buildPinMenu() {
+    final cs = Theme.of(context).colorScheme;
+    return _buildAnchoredPanel(
+      title: AppLocalizations.of(context)!.msgActionsPin,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (index, choice) in widget.pinChoices.indexed) ...[
+            if (index > 0) _historyDivider(cs),
+            _pinChoiceRow(cs, choice),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _pinChoiceRow(ColorScheme cs, MessageActionItem choice) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: () => _runExtraAction(choice.onTap),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        child: Row(
+          spacing: 12,
+          children: [
+            Icon(choice.icon, color: cs.onSurface, size: 20),
+            Expanded(
+              child: Text(
+                choice.label,
+                style: TextStyle(color: cs.onSurface, fontSize: 14),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
   Widget _historyDivider(ColorScheme cs) =>
       Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.25));
 
@@ -1589,7 +1730,6 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
       left: _menuRect.left,
       top: _menuRect.top,
       width: _menuRect.width,
-      height: _menuRect.height,
       child: Opacity(
         opacity: eased,
         child: Transform.scale(
@@ -1626,6 +1766,8 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
                           }
                         : null,
                   ),
+                if (widget.notes.isNotEmpty)
+                  _ListMenuNotes(notes: widget.notes),
                 const SizedBox(height: 6),
               ],
             ),
@@ -1676,6 +1818,48 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
     ];
   }
 
+  Widget _buildNotesBanner(Size size, double t) {
+    final notes = widget.notes;
+    if (notes.isEmpty) {
+      return const SizedBox(key: ValueKey('empty'), height: 0);
+    }
+    const color = Colors.white70;
+    return ConstrainedBox(
+      key: const ValueKey('notes'),
+      constraints: BoxConstraints(maxWidth: math.max(0.0, size.width - 48)),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.6 * t),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final note in notes)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(note.icon, size: 15, fill: 1, color: color),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        note.text,
+                        style: const TextStyle(color: color, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildLabelBanner(Size size, double t) {
     final label = _hoveredIndex == -1 ? null : _actions[_hoveredIndex].label;
     final bottomInset = math.max(
@@ -1698,7 +1882,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
               ),
             ),
             child: label == null
-                ? const SizedBox(key: ValueKey('empty'), height: 0)
+                ? _buildNotesBanner(size, t)
                 : Container(
                     key: ValueKey('label_$label'),
                     padding: const EdgeInsets.symmetric(
@@ -1721,6 +1905,87 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ListMenuNotes extends StatelessWidget {
+  static const double menuWidth = 220.0;
+  static const double _hPad = 18.0;
+  static const double _iconBox = 20.0;
+  static const double _iconSize = 16.0;
+  static const double _gap = 12.0;
+  static const double _rowVPad = 4.0;
+  static const double _dividerHeight = 9.0;
+  static const double _textWidth = menuWidth - _hPad * 2 - _iconBox - _gap;
+  static const TextStyle _style = TextStyle(fontSize: 12.5, height: 1.3);
+
+  final List<MessageActionNote> notes;
+
+  const _ListMenuNotes({required this.notes});
+
+  static TextStyle _textStyle(BuildContext context) =>
+      (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).merge(
+        _style.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      );
+
+  static double measure(BuildContext context, List<MessageActionNote> notes) {
+    if (notes.isEmpty) return 0;
+    final style = _textStyle(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    var height = _dividerHeight;
+    for (final note in notes) {
+      final painter = TextPainter(
+        text: TextSpan(text: note.text, style: style),
+        textDirection: direction,
+        textScaler: scaler,
+      )..layout(maxWidth: _textWidth);
+      height += math.max(painter.height, _iconSize) + _rowVPad * 2;
+      painter.dispose();
+    }
+    return height;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final style = _textStyle(context);
+    final color = style.color;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Divider(
+          height: _dividerHeight,
+          thickness: 1,
+          indent: 12,
+          endIndent: 12,
+          color: cs.outlineVariant.withValues(alpha: 0.5),
+        ),
+        for (final note in notes)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: _hPad,
+              vertical: _rowVPad,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: _iconBox,
+                  child: Icon(
+                    note.icon,
+                    size: _iconSize,
+                    fill: 1,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(width: _gap),
+                Expanded(child: Text(note.text, style: style)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

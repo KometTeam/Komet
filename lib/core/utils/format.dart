@@ -106,8 +106,12 @@ String formatCompactCount(int count) {
 
 // #***! дальше время и даты в разных видах
 String formatDurationMmSs(Duration d, {bool padMinutes = false}) {
+  if (d.isNegative) d = Duration.zero;
+  final h = d.inHours;
+  final sec = pad2(d.inSeconds % 60);
+  if (h > 0) return '$h:${pad2(d.inMinutes % 60)}:$sec';
   final m = d.inMinutes;
-  return '${padMinutes ? pad2(m) : m}:${pad2(d.inSeconds % 60)}';
+  return '${padMinutes ? pad2(m) : m}:$sec';
 }
 
 String formatSecondsMmSs(int seconds, {bool padMinutes = false}) =>

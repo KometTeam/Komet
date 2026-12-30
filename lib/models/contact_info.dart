@@ -95,6 +95,8 @@ class ContactInfo {
 
   String? get avatarUrl => raw['baseUrl'] as String?;
 
+  String? get rawAvatarUrl => raw['baseRawUrl'] as String?;
+
   // #***! флаги аккаунта, BOT и прочее
   List<String> get options {
     final o = raw['options'];

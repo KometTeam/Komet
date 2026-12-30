@@ -23,9 +23,7 @@ Future<void> showTemporaryPasswordRecovery(
     message: l10n.temporaryPasswordRecoveryMessage,
     confirmLabel: l10n.temporaryPasswordRecoveryShow,
   );
-  if (!confirmed || !await authorized()) return;
-  final current = await TemporaryPasswordRecovery.read(accountId);
-  if (current?.operationId != recovery.operationId || !context.mounted) return;
+  if (!confirmed || !await authorized() || !context.mounted) return;
   await showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(

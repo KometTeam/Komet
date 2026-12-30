@@ -1,3 +1,4 @@
+import '../../../../backend/modules/messages.dart' show SendFlags;
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -5,9 +6,11 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show PlatformException, rootBundle;
 import 'package:lottie/lottie.dart' show AssetLottie;
 import 'package:path_provider/path_provider.dart';
+import 'package:video_player/video_player.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../widgets/glossy_pill.dart';
@@ -21,27 +24,31 @@ import '../../../../core/utils/logger.dart';
 import '../../../../core/utils/screen_wake.dart';
 import '../../../widgets/custom_notification.dart';
 import '../../../widgets/lottie_slash_icon.dart';
+import 'video_draft_player.dart';
+import 'view/voice_draft.dart';
 import 'voice_record_controller.dart';
 import '../../../../core/config/app_frost.dart';
 
 const String _flashIcon = 'assets/lottie/ic_flash_on_to_off.json';
 
-class VideoNoteController {
+class VideoNoteController implements DraftRecorder {
   VideoNoteController({
     required this.contextOf,
     required this.isMounted,
     required this.onRecorded,
     required this.formatElapsed,
     required this.bottomInset,
-  });
+    NativeVideoNoteRecorder? recorder,
+  }) : _rec = recorder ?? NativeVideoNoteRecorder();
 
   final BuildContext Function() contextOf;
   final bool Function() isMounted;
-  final Future<void> Function(File file, int durationMs) onRecorded;
+  final Future<void> Function(File file, int durationMs, SendFlags flags)
+  onRecorded;
   final String Function(int ms) formatElapsed;
   final double Function() bottomInset;
 
-  final NativeVideoNoteRecorder _rec = NativeVideoNoteRecorder();
+  final NativeVideoNoteRecorder _rec;
   final ValueNotifier<bool> _videoNoteMode = ValueNotifier(false);
   final ValueNotifier<int?> _textureId = ValueNotifier(null);
   final ValueNotifier<bool> _camReady = ValueNotifier(false);
@@ -51,8 +58,21 @@ class VideoNoteController {
   final ValueNotifier<bool> _locked = ValueNotifier(false);
   final ValueNotifier<double> _lockDrag = ValueNotifier(0);
   final ValueNotifier<bool> _flashOn = ValueNotifier(false);
+  final ValueNotifier<bool> _paused = ValueNotifier(false);
+  final ValueNotifier<VideoDraftPlayer?> _preview = ValueNotifier(null);
+  final ValueNotifier<VoiceTrim> _trim = ValueNotifier(VoiceTrim.full);
   final Stopwatch _stopwatch = Stopwatch();
+  final List<String> _segments = [];
+  final List<double> _amps = [];
+  @override
+  final VoiceDraftStage stage = VoiceDraftStage();
   Timer? _timer;
+  Timer? _ampTimer;
+  bool _ampBusy = false;
+  String? _draftPath;
+  int _baseMs = 0;
+  Future<void> _lane = Future.value();
+  bool _disposed = false;
   bool _cancelled = false;
   bool _stopRequested = false;
   bool? _frontOverride;
@@ -65,10 +85,38 @@ class VideoNoteController {
 
   ValueListenable<bool> get videoNoteMode => _videoNoteMode;
   ValueListenable<bool> get camReady => _camReady;
+  @override
   ValueListenable<bool> get isRecording => _isRecording;
+  @override
   ValueListenable<int> get elapsedMs => _elapsedMs;
   ValueListenable<double> get cancelDrag => _cancelDrag;
+  @override
   ValueListenable<bool> get locked => _locked;
+  @override
+  ValueListenable<bool> get paused => _paused;
+  @override
+  ValueListenable<VideoDraftPlayer?> get preview => _preview;
+  @override
+  ValueListenable<VoiceTrim> get trim => _trim;
+  @override
+  List<double> get amps => _amps;
+  @override
+  bool get canPause => !_stub;
+  @override
+  bool get supportsTrim => false;
+  @override
+  bool get canTrim => false;
+  @override
+  double get trimStartSeconds => 0;
+  @override
+  double get trimEndSeconds => _preview.value?.duration.value ?? _baseMs / 1000;
+  @override
+  double clampToTrim(double seconds) =>
+      seconds.clamp(0.0, trimEndSeconds).toDouble();
+  @override
+  void setTrim(VoiceTrim trim) {}
+  @override
+  Future<void> togglePreview() async => _preview.value?.toggle();
   ValueListenable<double> get lockDrag => _lockDrag;
   ValueListenable<bool> get flashOn => _flashOn;
   ValueListenable<int?> get textureId => _textureId;
@@ -188,6 +236,10 @@ class VideoNoteController {
         if (!_stub) await _rec.stop();
         return;
       }
+      _discardSegments();
+      _amps.clear();
+      _baseMs = 0;
+      _paused.value = false;
       _stopwatch
         ..reset()
         ..start();
@@ -199,11 +251,7 @@ class VideoNoteController {
       _isRecording.value = true;
       FocusManager.instance.primaryFocus?.unfocus();
       Haptics.send();
-      _timer = Timer.periodic(const Duration(milliseconds: 50), (_) {
-        final ms = _stopwatch.elapsedMilliseconds;
-        _elapsedMs.value = ms >= maxMs ? maxMs : ms;
-        if (ms >= maxMs) unawaited(stop(cancel: false));
-      });
+      _startMeters();
       if (_stopRequested) {
         _stopRequested = false;
         await stop(cancel: false);
@@ -213,6 +261,188 @@ class VideoNoteController {
       _isRecording.value = false;
       _notify((l10n) => _failureMessage(l10n, e, l10n.videoNoteStartFailed));
     }
+  }
+
+  int get _elapsed => _baseMs + _stopwatch.elapsedMilliseconds;
+
+  void _startMeters() {
+    _timer = Timer.periodic(const Duration(milliseconds: 50), (_) {
+      final ms = _elapsed;
+      _elapsedMs.value = ms >= maxMs ? maxMs : ms;
+      if (ms >= maxMs) unawaited(stop(cancel: false));
+    });
+    if (_stub) return;
+    _ampTimer = Timer.periodic(const Duration(milliseconds: 70), (_) async {
+      if (_ampBusy) return;
+      _ampBusy = true;
+      try {
+        final level = await _rec.amplitude();
+        if (_isRecording.value && !_paused.value) _amps.add(level);
+      } finally {
+        _ampBusy = false;
+      }
+    });
+  }
+
+  void _stopMeters() {
+    _timer?.cancel();
+    _timer = null;
+    _ampTimer?.cancel();
+    _ampTimer = null;
+    _stopwatch.stop();
+    _elapsedMs.value = math.min(_elapsed, maxMs);
+  }
+
+  Future<void> _serial(Future<void> Function() task) {
+    final next = _lane.then((_) => task());
+    _lane = next.then((_) {}, onError: (Object _) {});
+    return next;
+  }
+
+  @override
+  Future<void> pause() => _serial(() async {
+    if (!canPause || !_isRecording.value || !_locked.value || _paused.value) {
+      return;
+    }
+    _paused.value = true;
+    Haptics.selection();
+    _stopMeters();
+    _baseMs = _elapsed;
+    _stopwatch.reset();
+    await _closeSegment();
+    if (_segments.isEmpty) {
+      _notify((l10n) => l10n.videoNoteSaveFailed);
+      await _finish(cancel: true);
+      return;
+    }
+    final draft = await _mergedDraft();
+    if (draft == null) {
+      _notify((l10n) => l10n.videoNoteSaveFailed);
+      return;
+    }
+    final player = await VideoDraftPlayer.open(File(draft));
+    if (player == null) return;
+    if (_disposed || !_isRecording.value || !_paused.value) {
+      unawaited(player.dispose());
+      return;
+    }
+    if (player.durationMs > 0) {
+      _baseMs = player.durationMs;
+      _elapsedMs.value = math.min(_baseMs, maxMs);
+    }
+    _preview.value = player;
+  });
+
+  @override
+  Future<void> resume() => _serial(() async {
+    if (!_isRecording.value || !_paused.value) return;
+    if (_baseMs >= maxMs) return;
+    await _preview.value?.pause();
+    try {
+      await _restartCamera();
+    } catch (e) {
+      logger.w('resumeNoteRecording: $e');
+      _notify((l10n) => _failureMessage(l10n, e, l10n.videoNoteStartFailed));
+      return;
+    }
+    if (_disposed) return;
+    _dropPreview();
+    _paused.value = false;
+    _stopwatch
+      ..reset()
+      ..start();
+    _startMeters();
+    Haptics.send();
+  });
+
+  Future<void> suspend() async {
+    if (!_isRecording.value) return;
+    if (_paused.value) {
+      await _preview.value?.pause();
+      return;
+    }
+    if (_locked.value && canPause) {
+      await pause();
+      return;
+    }
+    await stop(cancel: true);
+  }
+
+  Future<void> _restartCamera() async {
+    if (_rec.textureId == null) await _initCamera();
+    try {
+      await _rec.start();
+    } on PlatformException catch (e) {
+      if (e.code != 'NOT_READY' && e.code != 'START_FAILED') rethrow;
+      await _disposeCamera();
+      await _initCamera();
+      await _rec.start();
+    }
+  }
+
+  Future<void> _closeSegment() async {
+    String? path;
+    try {
+      path = _stub ? await _stubClip() : await _rec.stop();
+    } catch (e) {
+      logger.w('stopNoteRecording: $e');
+    }
+    if (path != null) _segments.add(path);
+  }
+
+  Future<String?> _mergedDraft() async {
+    if (_segments.length == 1) return _segments.single;
+    final merged = await _merge(_segments);
+    _draftPath = merged;
+    return merged;
+  }
+
+  Future<String?> _merge(List<String> segments) async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final out =
+          '${dir.path}/note_${DateTime.now().microsecondsSinceEpoch}.mp4';
+      return await _rec.merge(List.of(segments), out);
+    } catch (e) {
+      logger.w('mergeNoteSegments: $e');
+      return null;
+    }
+  }
+
+  void _dropPreview() {
+    final player = _preview.value;
+    _preview.value = null;
+    if (player != null) {
+      unawaited(player.pause());
+      SchedulerBinding.instance.endOfFrame.then((_) => player.dispose());
+    }
+    final draft = _draftPath;
+    _draftPath = null;
+    if (draft != null) unawaited(_deleteQuietly(draft));
+  }
+
+  void _restoreDraft(List<String> segments, List<double> amps, int elapsed) {
+    _segments.addAll(segments);
+    _amps.addAll(amps);
+    _baseMs = elapsed;
+    _stopwatch.reset();
+    _elapsedMs.value = elapsed;
+    _locked.value = true;
+    _paused.value = true;
+    _isRecording.value = true;
+  }
+
+  void _discardSegments() {
+    for (final path in _segments) {
+      unawaited(_deleteQuietly(path));
+    }
+    _segments.clear();
+  }
+
+  static Future<void> _deleteQuietly(String path) async {
+    try {
+      await File(path).delete();
+    } catch (_) {}
   }
 
   Future<String?> _stubClip() async {
@@ -276,16 +506,32 @@ class VideoNoteController {
     stop(cancel: false);
   }
 
-  Future<void> stop({required bool cancel}) async {
+  @override
+  Future<void> stop({
+    required bool cancel,
+    int? reportedMs,
+    SendFlags flags = SendFlags.standard,
+  }) async {
     if (!_isRecording.value) {
       _stopRequested = true;
       return;
     }
-    _timer?.cancel();
-    _timer = null;
-    _stopwatch.stop();
-    final elapsed = _stopwatch.elapsedMilliseconds;
+    await _serial(
+      () => _finish(cancel: cancel, reportedMs: reportedMs, flags: flags),
+    );
+  }
+
+  Future<void> _finish({
+    required bool cancel,
+    int? reportedMs,
+    SendFlags flags = SendFlags.standard,
+  }) async {
+    if (!_isRecording.value) return;
+    final wasPaused = _paused.value;
+    _stopMeters();
+    final elapsed = math.min(wasPaused ? _baseMs : _elapsed, maxMs);
     _isRecording.value = false;
+    _paused.value = false;
     _cancelDrag.value = 0;
     _lockDrag.value = 0;
     _locked.value = false;
@@ -293,34 +539,65 @@ class VideoNoteController {
       _flashOn.value = false;
       unawaited(_rec.setTorch(false));
     }
+    final baked = wasPaused ? _draftPath : null;
+    _draftPath = null;
+    _dropPreview();
 
     final shouldCancel =
         cancel || _cancelled || elapsed < VoiceRecordController.minMs;
 
-    String? path;
-    try {
-      path = _stub ? await _stubClip() : await _rec.stop();
-    } catch (e) {
-      logger.w('stopNoteRecording: $e');
-    }
+    if (!wasPaused) await _closeSegment();
+    final segments = List<String>.from(_segments);
+    _segments.clear();
+    final amps = List<double>.from(_amps);
+    _amps.clear();
+    _baseMs = 0;
 
-    if (shouldCancel || path == null) {
-      if (path != null) {
-        try {
-          await File(path).delete();
-        } catch (_) {}
-      } else if (!shouldCancel) {
-        _notify((l10n) => l10n.videoNoteSaveFailed);
+    if (shouldCancel || segments.isEmpty) {
+      for (final path in segments) {
+        await _deleteQuietly(path);
       }
+      if (baked != null) await _deleteQuietly(baked);
+      if (!shouldCancel) _notify((l10n) => l10n.videoNoteSaveFailed);
       return;
     }
 
-    await onRecorded(File(path), elapsed);
+    final path = segments.length == 1
+        ? segments.single
+        : baked ?? await _merge(segments);
+    if (path == null && !_disposed && !_isRecording.value) {
+      _restoreDraft(segments, amps, elapsed);
+      _notify((l10n) => l10n.videoNoteSaveFailed);
+      return;
+    }
+    if (segments.length > 1) {
+      for (final segment in segments) {
+        await _deleteQuietly(segment);
+      }
+    }
+    if (path == null) {
+      _notify((l10n) => l10n.videoNoteSaveFailed);
+      return;
+    }
+
+    await onRecorded(File(path), reportedMs ?? elapsed, flags);
   }
 
   void dispose() {
+    _disposed = true;
     unawaited(ScreenWake.instance.release(this));
     _timer?.cancel();
+    _ampTimer?.cancel();
+    final player = _preview.value;
+    _preview.value = null;
+    if (player != null) unawaited(player.dispose());
+    final draft = _draftPath;
+    _draftPath = null;
+    if (draft != null) unawaited(_deleteQuietly(draft));
+    _discardSegments();
+    _paused.dispose();
+    _preview.dispose();
+    _trim.dispose();
     _rec.dispose();
     _textureId.dispose();
     _videoNoteMode.dispose();
@@ -412,8 +689,9 @@ class _VideoNoteRecordingLayerState extends State<VideoNoteRecordingLayer>
         child: Stack(
           children: [
             Positioned.fill(
-              child: IgnorePointer(
-                child: Center(
+              child: Center(
+                child: _DraftTapTarget(
+                  controller: controller,
                   child: ValueListenableBuilder<int>(
                     valueListenable: controller.elapsedMs,
                     builder: (context, ms, child) => CustomPaint(
@@ -432,11 +710,17 @@ class _VideoNoteRecordingLayerState extends State<VideoNoteRecordingLayer>
                       child: Padding(
                         padding: const EdgeInsets.all(5),
                         child: ClipOval(
-                          child: ValueListenableBuilder<int?>(
-                            valueListenable: controller.textureId,
-                            builder: (context, texId, _) => texId == null
-                                ? _StubPreview(controller: controller)
-                                : Texture(textureId: texId),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ValueListenableBuilder<int?>(
+                                valueListenable: controller.textureId,
+                                builder: (context, texId, _) => texId == null
+                                    ? _StubPreview(controller: controller)
+                                    : Texture(textureId: texId),
+                              ),
+                              _DraftVideo(controller: controller),
+                            ],
                           ),
                         ),
                       ),
@@ -459,6 +743,57 @@ class _VideoNoteRecordingLayerState extends State<VideoNoteRecordingLayer>
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DraftTapTarget extends StatelessWidget {
+  const _DraftTapTarget({required this.controller, required this.child});
+
+  final VideoNoteController controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<VideoDraftPlayer?>(
+      valueListenable: controller.preview,
+      builder: (context, player, child) => IgnorePointer(
+        ignoring: player == null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: controller.togglePreview,
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _DraftVideo extends StatelessWidget {
+  const _DraftVideo({required this.controller});
+
+  final VideoNoteController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<VideoDraftPlayer?>(
+      valueListenable: controller.preview,
+      builder: (context, player, _) => AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200),
+        child: player == null || player.controller.value.size.isEmpty
+            ? const SizedBox.expand(key: ValueKey('draft-video-none'))
+            : FittedBox(
+                key: ValueKey(player),
+                fit: BoxFit.cover,
+                clipBehavior: Clip.hardEdge,
+                child: SizedBox(
+                  width: player.controller.value.size.width,
+                  height: player.controller.value.size.height,
+                  child: VideoPlayer(player.controller),
+                ),
+              ),
       ),
     );
   }

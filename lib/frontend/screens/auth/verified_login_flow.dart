@@ -12,8 +12,6 @@ import 'password_2fa_screen.dart';
 import 'registration_screen.dart';
 
 mixin VerifiedLoginFlow<T extends StatefulWidget> on State<T> {
-  String get verifiedRawPhone;
-
   String get verifiedPhoneNumber;
 
   void showVerificationError(String message);
@@ -73,11 +71,8 @@ mixin VerifiedLoginFlow<T extends StatefulWidget> on State<T> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => Password2FAScreen(
-            trackId: trackId,
-            hint: result.challengeHint,
-            rawPhone: verifiedRawPhone,
-          ),
+          builder: (context) =>
+              Password2FAScreen(trackId: trackId, hint: result.challengeHint),
         ),
       );
       return;
@@ -94,35 +89,6 @@ mixin VerifiedLoginFlow<T extends StatefulWidget> on State<T> {
           ),
         ),
       );
-      return;
-    }
-
-    logger.d(
-      '[${api.debugTag}] вход подтверждён: '
-      '${api.webHandshake ? 'SMS-вход через веб' : 'обычный вход'}',
-    );
-    // #***! эксперим. SMS-вход через веб: получаем сокетовый токен хитрой схемой
-    if (api.webHandshake) {
-      final token = result.loginToken;
-      final accountId = result.accountId;
-      if (token == null || accountId == null) {
-        showVerificationError(l10n.codeConfirmationSmsNoToken);
-        return;
-      }
-      await accountModule.completeWebSmsSocketLogin(
-        phone: verifiedRawPhone,
-        accountId: accountId,
-        webToken: token,
-        existingPassword: null,
-      );
-      if (!mounted) return;
-      await showTemporaryPasswordRecovery(
-        context,
-        accountId,
-        verifiedAccountId: accountId,
-      );
-      if (!mounted) return;
-      await completeLogin(null);
       return;
     }
 

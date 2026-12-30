@@ -50,7 +50,7 @@ Future<bool> showInfoActionSheet(
   if (!context.mounted) return false;
 
   final cs = Theme.of(context).colorScheme;
-  final confirmed = await showModalBottomSheet<bool>(
+  final confirmed = await showAppBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     backgroundColor: cs.surfaceContainerHigh,

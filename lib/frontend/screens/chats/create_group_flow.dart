@@ -20,7 +20,7 @@ import 'chat_screen.dart';
 
 Future<void> showCreateGroupFlow(BuildContext context) async {
   final cs = Theme.of(context).colorScheme;
-  await showModalBottomSheet<void>(
+  await showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: cs.surfaceContainerHigh,
@@ -326,6 +326,7 @@ class _CreateGroupFlowState extends State<_CreateGroupFlow> {
                         child: Row(
                           children: [
                             KometAvatar(
+                              colorId: c.id,
                               name: c.firstName,
                               size: 40,
                               imageUrl: c.baseUrl,
@@ -542,6 +543,7 @@ class _SelectedChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             KometAvatar(
+              colorId: contact.id,
               name: contact.firstName,
               size: 24,
               imageUrl: contact.baseUrl,

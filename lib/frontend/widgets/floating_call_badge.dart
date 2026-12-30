@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:ui' show lerpDouble;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart'
     show MediaStream, RTCVideoRenderer, RTCVideoViewObjectFit;
@@ -22,6 +21,8 @@ import 'draggable_floating_layer.dart';
 import 'glossy_pill.dart';
 import 'lottie_slash_icon.dart';
 import 'small_spinner.dart';
+import 'thumbnail_provider.dart';
+import 'avatar_palette.dart';
 
 class FloatingCallBadgeLayer extends StatelessWidget {
   const FloatingCallBadgeLayer({super.key});
@@ -520,31 +521,19 @@ class _CallBadgeState extends State<_CallBadge>
   Widget _avatar(ColorScheme cs) {
     final url = widget.call.avatarUrl;
     if (url == null || url.isEmpty) return _avatarFallback(cs);
-    return CachedNetworkImage(
-      imageUrl: url,
-      fit: BoxFit.cover,
-      memCacheWidth: 192,
-      memCacheHeight: 192,
-      errorWidget: (_, _, _) => _avatarFallback(cs),
+    return NetworkThumbnail(
+      url: url,
+      size: 192,
+      errorBuilder: (_, _, _) => _avatarFallback(cs),
     );
   }
 
   Widget _avatarFallback(ColorScheme cs) {
-    final name = widget.call.name;
-    final letter = (name.isEmpty ? '?' : name[0]).toUpperCase();
-    return ColoredBox(
-      color: cs.primaryContainer,
-      child: Center(
-        child: Text(
-          letter,
-          style: TextStyle(
-            color: cs.onPrimaryContainer,
-            fontSize: _avatarSize * 0.38,
-            fontWeight: FontWeight.w600,
-            fontFamily: displayFontOf(context),
-          ),
-        ),
-      ),
+    return LetterAvatarFill(
+      name: widget.call.name,
+      colorId: widget.call.session.peerUserId,
+      fontSize: _avatarSize * 0.38,
+      fontFamily: displayFontOf(context),
     );
   }
 

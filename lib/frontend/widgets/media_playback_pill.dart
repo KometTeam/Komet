@@ -10,7 +10,8 @@ import '../../core/media/media_playback.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/haptics.dart';
 import '../../l10n/app_localizations.dart';
-import '../screens/downloads_screen.dart';
+import '../screens/chats/search/search_results.dart' show SearchCategory;
+import '../screens/chats/search_screen.dart';
 import 'max_link_nav.dart';
 import 'swipe_route.dart';
 
@@ -115,8 +116,10 @@ class _AudioFilePill extends StatelessWidget {
         if (track.origin == AudioFileOrigin.downloads) {
           pushSwipeable<void>(
             context,
-            (_) => DownloadsScreen(highlightCacheName: track.cacheName),
-            settings: const RouteSettings(name: DownloadsScreen.routeName),
+            (_) => SearchScreen(
+              initialCategory: SearchCategory.files,
+              highlightDownload: track.cacheName,
+            ),
           );
           return;
         }

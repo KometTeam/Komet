@@ -3,7 +3,13 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../utils/logger.dart';
 
-enum CameraFacing { front, back, external }
+enum CameraFacing {
+  front,
+  back,
+  external;
+
+  bool get mirrored => this != CameraFacing.back;
+}
 
 class VideoInputDevice {
   const VideoInputDevice({
@@ -42,6 +48,16 @@ class CameraDevices {
       logger.w('[media] enumerate cameras: $e');
       return const [];
     }
+  }
+
+  static Future<CameraFacing> facingOfTrack(MediaStreamTrack track) async {
+    final deviceId = track.getSettings()['deviceId'];
+    final cameras = await CameraDevices.cameras();
+    for (final camera in cameras) {
+      if (camera.id == deviceId) return camera.facing;
+    }
+    final label = track.label;
+    return label == null ? CameraFacing.front : facingOf(label);
   }
 
   static CameraFacing facingOf(String label) {

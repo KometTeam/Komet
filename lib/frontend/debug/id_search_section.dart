@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../widgets/alert_note.dart';
+import '../widgets/avatar_palette.dart';
 import '../widgets/hint_bubble.dart';
 import '../widgets/glossy_pill.dart';
 import '../widgets/small_spinner.dart';
@@ -315,26 +316,8 @@ class _HitAvatar extends StatelessWidget {
     return _fallback();
   }
 
-  Widget _fallback() {
-    final initial = hit.title.isNotEmpty ? hit.title[0].toUpperCase() : '?';
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: cs.primaryContainer,
-        shape: BoxShape.circle,
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        initial,
-        style: TextStyle(
-          color: cs.onPrimaryContainer,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
+  Widget _fallback() =>
+      LetterAvatar(name: hit.title, size: 44, colorId: hit.id, fontSize: 18);
 }
 
 class _BadgeChip extends StatelessWidget {

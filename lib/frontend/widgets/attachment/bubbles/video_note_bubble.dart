@@ -19,12 +19,15 @@ import '../../../../core/utils/format.dart';
 import '../../../../core/utils/haptics.dart';
 import '../../../../core/utils/logger.dart';
 import '../../../../core/utils/media_cache.dart';
+import '../../../../core/utils/media_cache_names.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../backend/modules/messages.dart' show TranscriptionCache;
 import '../../../../models/attachment.dart';
 import '../../../../models/upload_bytes.dart';
+import '../../pinch_peek.dart';
 import '../../small_spinner.dart';
 import '../../upload_progress_ring.dart';
+import '../../../../core/media/video_audio.dart';
 
 class VideoNoteBubble extends StatefulWidget {
   final VideoAttachment attachment;
@@ -72,6 +75,7 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble>
   static _VideoNoteBubbleState? _playingNote;
 
   late final AnimationController _expand;
+  final PinchPeekController _peek = PinchPeekController();
   final ValueNotifier<double> _ringProgress = ValueNotifier(0);
   Uint8List? _preview;
   Size _frameSize = Size.zero;
@@ -100,7 +104,7 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble>
   int get _sourceChatId => widget.sourceChatId ?? widget.chatId;
 
   int? get _videoId => widget.attachment.videoId;
-  String get _cacheName => 'videonote_$_videoId.mp4';
+  String get _cacheName => videoNoteCacheName(_videoId);
   int get _attachmentDurationMs => widget.attachment.duration ?? 0;
   String? get _localPath => widget.attachment.localPath;
 
@@ -162,6 +166,7 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble>
     if (_playingNote == this) _playingNote = null;
     _PreviewPool.unregister(this);
     _expand.dispose();
+    _peek.dispose();
     _ringProgress.dispose();
     _dropLocalPreview();
     final controller = _controller;
@@ -174,7 +179,10 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble>
   }
 
   Future<void> _openLocalPreview(File file) async {
-    final controller = VideoPlayerController.file(file);
+    final controller = VideoPlayerController.file(
+      file,
+      videoPlayerOptions: VideoAudio.silent,
+    );
     try {
       await controller.initialize();
     } catch (e) {
@@ -305,7 +313,10 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble>
       return _controller;
     }
 
-    final controller = VideoPlayerController.file(file);
+    final controller = VideoPlayerController.file(
+      file,
+      videoPlayerOptions: VideoAudio.silent,
+    );
     final future = controller.initialize();
     _initializing = future;
     try {
@@ -785,79 +796,86 @@ class _VideoNoteBubbleState extends State<VideoNoteBubble>
     final local = _local;
     final uploading = widget.uploadProgress;
 
-    return GestureDetector(
-      onTap: uploading == null ? _toggle : null,
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            RepaintBoundary(
-              child: ClipOval(
-                child: SizedBox(
-                  width: size,
-                  height: size,
-                  child: AnimatedSwitcher(
-                    duration: _swapDuration,
-                    child: ready
-                        ? _videoSurface(
-                            _controller!,
-                            const ValueKey('note-video'),
-                            size,
-                          )
-                        : local != null && local.value.isInitialized
-                        ? _videoSurface(
-                            local,
-                            const ValueKey('note-local'),
-                            size,
-                          )
-                        : _buildPoster(preview),
-                  ),
-                ),
-              ),
-            ),
-            if (uploading != null) ...[
-              Positioned.fill(
+    return PinchPeekDetector(
+      controller: _peek,
+      enabled: uploading == null,
+      child: GestureDetector(
+        onTap: uploading == null ? _toggle : null,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              RepaintBoundary(
                 child: ClipOval(
-                  child: ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.35),
+                  child: SizedBox(
+                    width: size,
+                    height: size,
+                    child: PinchPeekTransform(
+                      controller: _peek,
+                      child: AnimatedSwitcher(
+                        duration: _swapDuration,
+                        child: ready
+                            ? _videoSurface(
+                                _controller!,
+                                const ValueKey('note-video'),
+                                size,
+                              )
+                            : local != null && local.value.isInitialized
+                            ? _videoSurface(
+                                local,
+                                const ValueKey('note-local'),
+                                size,
+                              )
+                            : _buildPoster(preview),
+                      ),
+                    ),
                   ),
                 ),
               ),
-              UploadProgressRing(
-                progress: uploading,
-                color: Colors.white,
-                trackColor: Colors.white24,
-                onCancel: widget.onCancelUpload,
-              ),
-            ] else ...[
-              if (ready && !muted) _buildRing(size),
-              if (muted && playing)
-                Positioned(bottom: 12, child: _buildMutedBadge()),
-              if (_videoId != null && _local == null)
-                Positioned(top: 0, right: 0, child: _buildTranscribeButton()),
-              if (!playing)
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: const BoxDecoration(
-                    color: Colors.black45,
-                    shape: BoxShape.circle,
+              if (uploading != null) ...[
+                Positioned.fill(
+                  child: ClipOval(
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.35),
+                    ),
                   ),
-                  child: _loading
-                      ? const Padding(
-                          padding: EdgeInsets.all(14),
-                          child: SmallSpinner(size: 36, color: Colors.white),
-                        )
-                      : Icon(
-                          _error ? Symbols.error : Symbols.play_arrow,
-                          color: Colors.white,
-                          size: 30,
-                        ),
                 ),
+                UploadProgressRing(
+                  progress: uploading,
+                  color: Colors.white,
+                  trackColor: Colors.white24,
+                  onCancel: widget.onCancelUpload,
+                ),
+              ] else ...[
+                if (ready && !muted) _buildRing(size),
+                if (muted && playing)
+                  Positioned(bottom: 12, child: _buildMutedBadge()),
+                if (_videoId != null && _local == null)
+                  Positioned(top: 0, right: 0, child: _buildTranscribeButton()),
+                if (!playing)
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: const BoxDecoration(
+                      color: Colors.black45,
+                      shape: BoxShape.circle,
+                    ),
+                    child: _loading
+                        ? const Padding(
+                            padding: EdgeInsets.all(14),
+                            child: SmallSpinner(size: 36, color: Colors.white),
+                          )
+                        : Icon(
+                            _error ? Symbols.error : Symbols.play_arrow,
+                            color: Colors.white,
+                            size: 30,
+                          ),
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

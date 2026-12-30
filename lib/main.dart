@@ -37,8 +37,10 @@ import 'core/config/app_language.dart';
 import 'core/config/app_amoled.dart';
 import 'core/config/app_badge.dart';
 import 'core/config/app_notifications.dart';
+import 'core/config/app_send_on_enter.dart';
 import 'core/config/app_show_extra_info.dart';
 import 'core/config/app_spectrum_background.dart';
+import 'core/config/app_message_gradient.dart';
 import 'core/config/app_bubble_behavior.dart';
 import 'core/config/app_camera.dart';
 import 'core/config/komet_settings.dart';
@@ -53,6 +55,7 @@ import 'core/config/app_message_actions_style.dart';
 import 'core/config/app_microphone.dart';
 import 'core/config/app_swipe_back_desktop.dart';
 import 'core/config/app_pranks.dart';
+import 'core/config/server_limits.dart';
 import 'core/config/app_stories.dart';
 import 'core/config/app_commands.dart';
 import 'core/config/app_phonebook_names.dart';
@@ -80,6 +83,7 @@ import 'backend/modules/file_uploader.dart';
 import 'backend/modules/folders.dart';
 import 'backend/modules/messages.dart';
 import 'backend/modules/outbox.dart';
+import 'backend/modules/pins.dart';
 import 'backend/modules/polls.dart';
 import 'backend/modules/stickers.dart';
 import 'backend/modules/animoji.dart';
@@ -89,6 +93,8 @@ import 'backend/modules/shared_content.dart';
 import 'backend/modules/webapp.dart';
 import 'backend/modules/digital_id.dart';
 import 'core/calls/call_bridge.dart';
+import 'core/calls/call_proximity.dart';
+import 'core/calls/ringback_tone.dart';
 import 'core/calls/call_controller.dart';
 import 'core/media/audio_playback_controller.dart';
 import 'core/media/media_kit_video_platform.dart';
@@ -96,6 +102,7 @@ import 'core/links/deep_link_service.dart';
 import 'frontend/screens/calls/call_screen.dart';
 import 'frontend/screens/lock/app_lock_layer.dart';
 import 'core/push/fkm_controller.dart';
+import 'core/push/notification_nudge.dart';
 import 'core/push/launcher_badge.dart';
 import 'core/push/notification_bridge.dart';
 import 'core/share/share_intent_bridge.dart';
@@ -116,6 +123,7 @@ import 'frontend/debug/fps_overlay_layer.dart';
 import 'frontend/debug/performance_monitor.dart';
 import 'frontend/screens/auth/login_screen.dart';
 import 'frontend/widgets/adaptive_shell.dart';
+import 'frontend/widgets/app_scroll_behavior.dart';
 import 'frontend/widgets/chat_wallpaper_view.dart' show WallpaperImages;
 import 'frontend/widgets/theme_wallpaper.dart' show precacheWallpaperTheme;
 import 'frontend/widgets/custom_notification.dart';
@@ -135,7 +143,8 @@ final messagesModule = MessagesModule(api);
 final chatAdminModule = ChatAdminModule(api);
 final commentsModule = CommentsModule(api);
 final sharedContentModule = SharedContentModule(api);
-final pollsModule = PollsModule(api);
+final pollsModule = PollsModule(api, messagesModule);
+final pinsModule = PinsModule(api, messagesModule);
 final stickersModule = StickersModule(api);
 final animojiModule = AnimojiModule(api);
 final webAppModule = WebAppModule(api);
@@ -230,7 +239,8 @@ void main(List<String> args) async {
     );
   } else if (LaunchFlags.callDebug) {
     logger.i(
-      '[call] запуск с ${LaunchFlags.callDebugFlag}: в лог идут только звонки',
+      '[call] запуск с ${LaunchFlags.callDebugFlag}: в лог идут только звонки, '
+      'с полными пакетами звонка и data channel сервера (там токены звонка)',
     );
   }
   MediaKitVideoPlatform.registerOnDesktop();
@@ -247,10 +257,12 @@ void main(List<String> args) async {
   if (activeAccountId != null) {
     await ContactsModule.primeCacheFromDb(activeAccountId);
     await ChatScrollMemory.prime(activeAccountId);
+    await ServerLimits.load(activeAccountId);
   }
   attachInfoCacheApi(api);
   chats.attachGlobalPushHandlers(api);
   unawaited(FkmController.instance.init(api));
+  unawaited(NotificationNudge.instance.load());
   FoldersModule.attachGlobalPushHandlers(api);
   TranscriptionPushHandler.attach(api);
   commentsModule.attachPushHandlers(api);
@@ -288,6 +300,7 @@ void main(List<String> args) async {
   final phonebookNamesFuture = AppPhonebookNames.load();
   final linkPreviewFuture = AppLinkPreview.load();
   final uncheckedLinksFuture = AppUncheckedLinks.load();
+  final sendOnEnterFuture = AppSendOnEnter.load();
   final cacheLimitFuture = AppCacheLimit.load();
   final videoNoteResolutionFuture = AppVideoNoteResolution.load();
   final videoNoteFpsFuture = AppVideoNoteFps.load();
@@ -295,6 +308,7 @@ void main(List<String> args) async {
   final digitalIdNativeFuture = AppDigitalIdNative.load();
   final showExtraInfoFuture = AppShowExtraInfo.load();
   final spectrumBackgroundFuture = AppSpectrumBackground.load();
+  final messageGradientFuture = AppMessageGradient.load();
   final badgeFuture = AppBadge.load();
   final notificationsFuture = AppNotifications.load();
   final trafficCaptureFuture = TrafficMonitor.instance.load();
@@ -369,6 +383,7 @@ void main(List<String> args) async {
     phonebookNamesFuture,
     linkPreviewFuture,
     uncheckedLinksFuture,
+    sendOnEnterFuture,
     cacheLimitFuture,
     videoNoteResolutionFuture,
     videoNoteFpsFuture,
@@ -376,6 +391,7 @@ void main(List<String> args) async {
     digitalIdNativeFuture,
     showExtraInfoFuture,
     spectrumBackgroundFuture,
+    messageGradientFuture,
   ]);
   debugPrint('KOMET-STARTUP: DeviceContactsService.loadFromStartup...');
   unawaited(DeviceContactsService.loadFromStartup());
@@ -497,7 +513,7 @@ class KometAppState extends State<KometApp>
         final accountId = await TokenStorage.getActiveAccountId();
         if (accountId != null) {
           final token = await TokenStorage.readToken(accountId);
-          if (token != null) {
+          if (token != null && token.isNotEmpty) {
             await accountModule.login(accountId: accountId, token: token);
           }
         }
@@ -530,6 +546,8 @@ class KometAppState extends State<KometApp>
     );
     CallController.instance.appResumed = true;
     CallBridge.instance.init();
+    CallProximity.instance.start();
+    RingbackTone.instance.start();
     NotificationBridge.instance.init();
     unawaited(LauncherBadge.instance.init());
     ShareIntentBridge.instance.init();
@@ -546,26 +564,37 @@ class KometAppState extends State<KometApp>
       if (_isLoggingOut) return;
       _isLoggingOut = true;
 
-      await PushService.instance.unregister();
-
-      final accountId = await TokenStorage.getActiveAccountId();
-      if (accountId != null) {
-        await accountModule.removeAccount(accountId);
+      try {
+        await PushService.instance.unregister();
+      } catch (error, stack) {
+        logger.w('Unable to unregister notifications: $error\n$stack');
       }
 
-      final navState = KometApp.navigatorKey.currentState;
-      if (navState != null) {
+      try {
+        final accountId = await TokenStorage.getActiveAccountId();
+        if (accountId != null) {
+          await accountModule.removeAccount(accountId);
+        }
+      } catch (error, stack) {
+        logger.w('Unable to clear expired session: $error\n$stack');
+      }
+
+      try {
+        final navState = KometApp.navigatorKey.currentState;
+        if (navState == null) return;
         final overlay = navState.overlay;
         if (overlay != null) {
           showCustomNotificationOnOverlay(overlay, e.message);
         }
-
-        await navState.pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
+        unawaited(
+          navState.pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const LoginScreen()),
+            (route) => false,
+          ),
         );
+      } finally {
+        _isLoggingOut = false;
       }
-      _isLoggingOut = false;
     });
 
     _vpnBypassSub = VpnBypassService.instance.events.listen((r) {
@@ -727,7 +756,8 @@ class KometAppState extends State<KometApp>
       state,
       external: AppLock.instance.inExternal,
     );
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       unawaited(PerChatJsonStore.flushAll());
     }
     final background =
@@ -1164,6 +1194,7 @@ class KometAppState extends State<KometApp>
             return MaterialApp(
               title: 'Komet',
               debugShowCheckedModeBanner: false,
+              scrollBehavior: const AppScrollBehavior(),
               locale: _locale,
               themeMode: _effectiveThemeMode,
               themeAnimationDuration: Duration.zero,
@@ -1196,7 +1227,8 @@ class KometAppState extends State<KometApp>
                         final gradientWallpaper = _globalGradientActive
                             ? _globalWallpaper
                             : null;
-                        final gradientColors = gradientWallpaper?.gradientColors;
+                        final gradientColors =
+                            gradientWallpaper?.gradientColors;
                         final brightness = Theme.of(context).brightness;
                         final overlayStyle = brightness == Brightness.dark
                             ? SystemUiOverlayStyle.light
@@ -1206,47 +1238,58 @@ class KometAppState extends State<KometApp>
                             statusBarColor: Colors.transparent,
                           ),
                           child: Listener(
-                          behavior: HitTestBehavior.translucent,
-                          onPointerDown: (_) =>
-                              AppLock.instance.noteInteraction(),
-                          child: AppLockLayer(
-                          child: Stack(
-                          fit: StackFit.expand,
-                          clipBehavior: Clip.none,
-                          children: [
-                            if (gradientColors != null && gradientColors.isNotEmpty)
-                              Positioned.fill(
-                                child: MeshGradientBackground(
-                                  colors: gradientColors,
-                                  animate: gradientWallpaper!.gradientAnimated,
-                                  rotation: gradientWallpaper.gradientRotation,
-                                ),
+                            behavior: HitTestBehavior.translucent,
+                            onPointerDown: (_) =>
+                                AppLock.instance.noteInteraction(),
+                            child: AppLockLayer(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                clipBehavior: Clip.none,
+                                children: [
+                                  if (gradientColors != null &&
+                                      gradientColors.isNotEmpty)
+                                    Positioned.fill(
+                                      child: MeshGradientBackground(
+                                        colors: gradientColors,
+                                        animate:
+                                            gradientWallpaper!.gradientAnimated,
+                                        rotation:
+                                            gradientWallpaper.gradientRotation,
+                                      ),
+                                    ),
+                                  RepaintBoundary(
+                                    key: _captureBoundaryKey,
+                                    child:
+                                        NotificationListener<
+                                          ScrollNotification
+                                        >(
+                                          onNotification: (notification) {
+                                            if (notification
+                                                is ScrollEndNotification) {
+                                              PerformanceMonitor.instance
+                                                  .markActivityEnd();
+                                            } else {
+                                              PerformanceMonitor.instance.mark(
+                                                'scroll',
+                                              );
+                                            }
+                                            return false;
+                                          },
+                                          child: KeyboardDismissal(
+                                            child: sChild!,
+                                          ),
+                                        ),
+                                  ),
+                                  const Positioned.fill(
+                                    child: FloatingVideoNoteLayer(),
+                                  ),
+                                  const Positioned.fill(
+                                    child: FloatingCallBadgeLayer(),
+                                  ),
+                                  if (fpsOn) const FpsOverlayLayer(),
+                                ],
                               ),
-                            RepaintBoundary(
-                              key: _captureBoundaryKey,
-                              child: NotificationListener<ScrollNotification>(
-                                onNotification: (notification) {
-                                  if (notification is ScrollEndNotification) {
-                                    PerformanceMonitor.instance
-                                        .markActivityEnd();
-                                  } else {
-                                    PerformanceMonitor.instance.mark('scroll');
-                                  }
-                                  return false;
-                                },
-                                child: KeyboardDismissal(child: sChild!),
-                              ),
                             ),
-                            const Positioned.fill(
-                              child: FloatingVideoNoteLayer(),
-                            ),
-                            const Positioned.fill(
-                              child: FloatingCallBadgeLayer(),
-                            ),
-                            if (fpsOn) const FpsOverlayLayer(),
-                          ],
-                          ),
-                          ),
                           ),
                         );
                       },

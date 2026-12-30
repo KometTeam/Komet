@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -319,6 +320,64 @@ void main() {
       }
     },
   );
+  test('https plugin fetch goes through TLS, not plaintext port 443', () async {
+    final context = SecurityContext()
+      ..useCertificateChainBytes(
+        File('test/fixtures/tls/test_cert.pem').readAsBytesSync(),
+      )
+      ..usePrivateKeyBytes(
+        File('test/fixtures/tls/test_key.pem').readAsBytesSync(),
+      );
+    final server = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      0,
+      context,
+      backlog: 1,
+    );
+    server.listen((request) {
+      request.response
+        ..statusCode = HttpStatus.ok
+        ..write('tls ok')
+        ..close();
+    });
+    final original = HttpOverrides.current;
+    HttpOverrides.global = null;
+    Object? failure;
+    try {
+      final trust = SecurityContext()
+        ..setTrustedCertificatesBytes(
+          File('test/fixtures/tls/test_cert.pem').readAsBytesSync(),
+        );
+      final client = PluginNetworkPolicy.createClient(
+        allowHttpForTesting: true,
+        lookup: (host) async => [InternetAddress('127.0.0.1')],
+        context: trust,
+      );
+      try {
+        final request = await client.getUrl(
+          Uri(
+            scheme: 'https',
+            host: 'synthetic.example.invalid',
+            port: server.port,
+            path: '/',
+          ),
+        );
+        final response = await request.close().timeout(
+          const Duration(seconds: 10),
+        );
+        expect(response.statusCode, HttpStatus.ok);
+        expect(await response.transform(utf8.decoder).join(), 'tls ok');
+      } catch (error) {
+        failure = error;
+      } finally {
+        client.close(force: true);
+      }
+    } finally {
+      HttpOverrides.global = original;
+      server.close(force: true);
+    }
+    expect(failure, isNull, reason: 'TLS-соединение не установлено: $failure');
+  });
   test('mini-app bridge refuses plain http origins', () {
     for (final url in [
       'http://mini.example.invalid/start',

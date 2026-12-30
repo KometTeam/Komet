@@ -30,6 +30,7 @@ class KometSettings {
   static const _kHideChannelRecommendations =
       'komet_hide_channel_recommendations';
   static const _kRecommendationsHiddenIn = 'komet_recommendations_hidden_in';
+  static const _kCallExtras = 'komet_call_extras';
 
   // #***! каждая настройка это ValueNotifier, юишка подписана напрямую
   static final ValueNotifier<bool> viewDeleted = ValueNotifier(false);
@@ -40,6 +41,7 @@ class KometSettings {
   static final ValueNotifier<bool> ghostMode = ValueNotifier(false);
   static final ValueNotifier<bool> antiRead = ValueNotifier(false);
   static bool get readReceiptsStayLocal => antiRead.value;
+  static bool get readsHeldLocally => ghostMode.value || antiRead.value;
   static final ValueNotifier<bool> antiStoryView = ValueNotifier(false);
   static final ValueNotifier<bool> selfOnlineCheck = ValueNotifier(true);
   static final ValueNotifier<bool> hideAllChatsFolder = ValueNotifier(false);
@@ -61,6 +63,7 @@ class KometSettings {
   static final ValueNotifier<Set<int>> recommendationsHiddenIn = ValueNotifier(
     const {},
   );
+  static final ValueNotifier<bool> callExtras = ValueNotifier(false);
 
   // #***! читаем всё разом на старте
   static Future<void> load() async {
@@ -99,6 +102,8 @@ class KometSettings {
     debugSnow.value = prefs.getBool(_kDebugSnow) ?? false;
     hideChannelRecommendations.value =
         prefs.getBool(_kHideChannelRecommendations) ?? false;
+    callExtras.value =
+        BuildProfile.callExtras && (prefs.getBool(_kCallExtras) ?? false);
     recommendationsHiddenIn.value = {
       for (final raw
           in prefs.getStringList(_kRecommendationsHiddenIn) ?? const [])
@@ -225,6 +230,9 @@ class KometSettings {
 
   static Future<void> setHideChannelRecommendations(bool value) =>
       _setFlag(hideChannelRecommendations, _kHideChannelRecommendations, value);
+
+  static Future<void> setCallExtras(bool value) =>
+      _setFlag(callExtras, _kCallExtras, value);
 
   static Future<void> hideRecommendationsIn(int chatId) async {
     final hidden = recommendationsHiddenIn.value;

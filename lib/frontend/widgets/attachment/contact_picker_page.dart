@@ -187,7 +187,12 @@ class _ContactPickerPageState extends State<ContactPickerPage> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             child: Row(
               children: [
-                KometAvatar(name: name, imageUrl: contact.baseUrl, size: 44),
+                KometAvatar(
+                  name: name,
+                  colorId: contact.id,
+                  imageUrl: contact.baseUrl,
+                  size: 44,
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

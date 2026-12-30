@@ -65,7 +65,7 @@ Future<void> saveAvatarPhoto(BuildContext context, String url) async {
 Future<bool> confirmAvatarDeletion(BuildContext context) async {
   final cs = Theme.of(context).colorScheme;
   final l10n = AppLocalizations.of(context)!;
-  final confirmed = await showModalBottomSheet<bool>(
+  final confirmed = await showAppBottomSheet<bool>(
     context: context,
     backgroundColor: cs.surfaceContainerHigh,
     shape: kSheetShape,

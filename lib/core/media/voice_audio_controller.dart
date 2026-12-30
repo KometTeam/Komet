@@ -11,6 +11,7 @@ import '../utils/download_progress.dart';
 import '../utils/logger.dart';
 import '../utils/media_cache.dart';
 import 'opus_ogg_index.dart';
+import 'seekable_playback.dart';
 import 'voice_playback_session.dart';
 import '../utils/media_cache_names.dart';
 
@@ -46,17 +47,31 @@ class _PrefetchSlots {
 
 final _PrefetchSlots _prefetchSlots = _PrefetchSlots(2);
 
-class VoiceAudioController {
+class VoiceAudioController implements SeekablePlayback {
   VoiceAudioController({
     required this.cacheName,
     required this.resolveUrl,
     required Duration fallbackDuration,
   }) : duration = ValueNotifier(
          fallbackDuration.inMicroseconds / Duration.microsecondsPerSecond,
-       );
+       ),
+       _localFile = null;
+
+  VoiceAudioController.local(File file, {required Duration duration})
+    : cacheName = 'local:${file.path}',
+      resolveUrl = _noUrl,
+      duration = ValueNotifier(
+        duration.inMicroseconds / Duration.microsecondsPerSecond,
+      ),
+      _localFile = file;
+
+  static Future<String?> _noUrl() async => null;
+
+  static final ValueListenable<bool> _present = ValueNotifier(true);
 
   final String cacheName;
   final Future<String?> Function() resolveUrl;
+  final File? _localFile;
 
   // #***! один ключ кэша у пузыря, сохранения и вкладки голосовых
   static String cacheNameFor({int? audioId, required String messageId}) =>
@@ -71,8 +86,11 @@ class VoiceAudioController {
   static Directory? _sliceDir;
 
   // #***! состояние наружу, пузырь подписан
+  @override
   final ValueNotifier<bool> playing = ValueNotifier(false);
+  @override
   final ValueNotifier<double> position = ValueNotifier(0);
+  @override
   final ValueNotifier<double> duration;
   final ValueNotifier<VoiceAudioFailure> failure = ValueNotifier(
     VoiceAudioFailure.none,
@@ -81,8 +99,10 @@ class VoiceAudioController {
   ValueListenable<double?> get downloadProgress =>
       MediaDownloadProgress.notifier(cacheName);
 
-  ValueListenable<bool> get downloaded => MediaCache.presence(cacheName);
+  ValueListenable<bool> get downloaded =>
+      _localFile == null ? MediaCache.presence(cacheName) : _present;
 
+  @override
   bool get scrubbing => _scrubbing;
 
   File? _file;
@@ -175,6 +195,7 @@ class VoiceAudioController {
   }
 
   // #***! перемотка тапом по волне
+  @override
   Future<void> seekTo(double seconds) async {
     scrubStart();
     scrubTo(seconds);
@@ -182,6 +203,7 @@ class VoiceAudioController {
   }
 
   // #***! тащим пальцем по волне, обычную перемотку в это время не делаем
+  @override
   void scrubStart() {
     if (_scrubbing) return;
     _scrubbing = true;
@@ -190,11 +212,13 @@ class VoiceAudioController {
     if (playing.value) pause();
   }
 
+  @override
   void scrubTo(double seconds) {
     final total = duration.value;
     position.value = total <= 0 ? 0 : seconds.clamp(0.0, total);
   }
 
+  @override
   Future<void> scrubEnd() async {
     if (!_scrubbing) return;
     _scrubbing = false;
@@ -213,21 +237,24 @@ class VoiceAudioController {
   Future<void> prefetch() async {
     await _prefetchSlots.acquire();
     try {
-      await _ensureLoaded();
+      await _ensureLoaded(quiet: true);
     } finally {
       _prefetchSlots.release();
     }
   }
 
   // #***! качаем один раз, повторные нажатия ждут ту же загрузку
-  Future<bool> _ensureLoaded() async {
+  Future<bool> _ensureLoaded({bool quiet = false}) async {
     if (_file != null) return true;
     final running = _loading;
     if (running != null) {
       await running;
+      if (_file == null && !quiet && !_disposed) {
+        failure.value = VoiceAudioFailure.download;
+      }
       return _file != null;
     }
-    final future = _load();
+    final future = _load(quiet: quiet);
     _loading = future;
     try {
       await future;
@@ -237,10 +264,10 @@ class VoiceAudioController {
     return _file != null;
   }
 
-  Future<void> _load() async {
+  Future<void> _load({required bool quiet}) async {
     failure.value = VoiceAudioFailure.none;
     try {
-      var file = await MediaCache.existing(cacheName);
+      var file = _localFile ?? await MediaCache.existing(cacheName);
       if (file == null) {
         MediaDownloadProgress.set(cacheName, 0);
         try {
@@ -259,14 +286,14 @@ class VoiceAudioController {
       }
       if (_disposed) return;
       if (file == null) {
-        failure.value = VoiceAudioFailure.download;
+        if (!quiet) failure.value = VoiceAudioFailure.download;
         return;
       }
       _file = file;
       await _buildIndex(file);
     } catch (e) {
       logger.w('VoiceAudioController._load($cacheName): $e');
-      if (!_disposed) failure.value = VoiceAudioFailure.download;
+      if (!_disposed && !quiet) failure.value = VoiceAudioFailure.download;
     }
   }
 

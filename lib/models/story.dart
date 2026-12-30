@@ -91,6 +91,44 @@ class StoryReaction {
   Map<String, dynamic> toMap() => {'reactionType': reactionType, 'id': id};
 }
 
+enum StoryViewersFilter { all, reacted }
+
+class StoryViewer {
+  final int userId;
+  final StoryReaction? reaction;
+
+  const StoryViewer({required this.userId, this.reaction});
+
+  static StoryViewer? fromMap(Object? raw) {
+    final map = _asStringMap(raw);
+    final userId = parseIntOrNull(map['userId']);
+    if (userId == null || userId == 0) return null;
+    return StoryViewer(
+      userId: userId,
+      reaction: StoryReaction.fromMap(map['reaction']),
+    );
+  }
+}
+
+class StoryViewersPage {
+  final List<StoryViewer> viewers;
+  final int nextMarker;
+
+  const StoryViewersPage({this.viewers = const [], this.nextMarker = 0});
+
+  factory StoryViewersPage.fromMap(Object? raw) {
+    final map = _asStringMap(raw);
+    final rawViewers = map['storyDetailedStats'];
+    return StoryViewersPage(
+      viewers: [
+        if (rawViewers is List)
+          for (final item in rawViewers) ?StoryViewer.fromMap(item),
+      ],
+      nextMarker: parseIntOrNull(map['marker']) ?? 0,
+    );
+  }
+}
+
 // #***! медиа истории, url у фото и видео по разному зовутся
 class StoryMedia {
   final AttachmentType type;

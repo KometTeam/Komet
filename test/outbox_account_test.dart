@@ -261,4 +261,69 @@ void main() {
       (2, 'Synthetic second'),
     ]);
   });
+
+  group('parts of a split text', () {
+    CachedMessage part(String id, String text, int time) => CachedMessage(
+      id: id,
+      accountId: 101,
+      chatId: 303,
+      senderId: 101,
+      text: text,
+      time: time,
+      status: 'pending',
+      payload: const {CachedMessage.splitKey: -77},
+    );
+
+    setUp(() async {
+      await AppDatabase.saveMessages([
+        part('synthetic-p1', 'Synthetic part one', 1).toDbRow(),
+        part('synthetic-p2', 'Synthetic part two', 2).toDbRow(),
+        _pending(101, 'synthetic-b1', 'Synthetic other', 3).toDbRow(),
+      ]);
+    });
+
+    Future<Packet> refuseFirst(Object error) {
+      api.responder = null;
+      return Future.error(error);
+    }
+
+    test('wait for the part that has not gone through', () async {
+      api.responder = (_) => refuseFirst(TimeoutException('Synthetic'));
+
+      await outbox.flush();
+
+      expect(api.requests.map((request) => request.$2), [
+        'Synthetic part one',
+        'Synthetic other',
+      ]);
+      expect(
+        (await AppDatabase.loadPendingMessages(101)).map((row) => row['id']),
+        ['synthetic-p1', 'synthetic-p2'],
+      );
+
+      api.requests.clear();
+      await outbox.flush();
+      expect(api.requests.map((request) => request.$2), [
+        'Synthetic part one',
+        'Synthetic part two',
+      ]);
+      expect(await AppDatabase.loadPendingMessages(101), isEmpty);
+    });
+
+    test('are rejected together with the refused one', () async {
+      api.responder = (_) => refuseFirst(const PacketError('Synthetic'));
+
+      await outbox.flush();
+
+      expect(api.requests.map((request) => request.$2), [
+        'Synthetic part one',
+        'Synthetic other',
+      ]);
+      for (final id in ['synthetic-p1', 'synthetic-p2']) {
+        final row = await AppDatabase.loadMessage(101, 303, id);
+        expect(row!['status'], 'error');
+      }
+      expect(await AppDatabase.loadPendingMessages(101), isEmpty);
+    });
+  });
 }

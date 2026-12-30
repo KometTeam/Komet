@@ -17,6 +17,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.Crop
+import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.RgbMatrix
@@ -258,6 +259,10 @@ object VideoEditor {
 
     private fun buildEffects(call: MethodCall): List<Effect> {
         val effects = mutableListOf<Effect>()
+        val maxFps = call.argument<Int>("maxFps")
+        if (maxFps != null && maxFps > 0) {
+            effects.add(FrameDropEffect.createDefaultFrameDropEffect(maxFps.toFloat()))
+        }
         val rotation = call.argument<Number>("rotationDegrees")?.toFloat() ?: 0f
         val flipH = call.argument<Boolean>("flipH") == true
         if (flipH || kotlin.math.abs(rotation) > 0.01f) {

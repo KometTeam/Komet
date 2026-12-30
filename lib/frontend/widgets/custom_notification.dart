@@ -41,6 +41,7 @@ void showCustomNotificationOnOverlay(
     builder: (context) => CustomNotification(
       message: message,
       duration: total,
+      onDismissed: () => _removeNotification(entry),
       action: action == null
           ? null
           : (
@@ -70,10 +71,12 @@ class CustomNotification extends StatefulWidget {
   final String message;
   final Duration duration;
   final NotificationAction? action;
+  final VoidCallback? onDismissed;
   const CustomNotification({
     required this.message,
     this.duration = _defaultNotificationDuration,
     this.action,
+    this.onDismissed,
     super.key,
   });
 
@@ -85,6 +88,7 @@ class _CustomNotificationState extends State<CustomNotification>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _opacity;
+  bool _leaving = false;
 
   @override
   void initState() {
@@ -100,7 +104,9 @@ class _CustomNotificationState extends State<CustomNotification>
     Future.delayed(
       fadeOutDelay > Duration.zero ? fadeOutDelay : Duration.zero,
       () {
-        if (mounted) _controller.reverse();
+        if (!mounted) return;
+        setState(() => _leaving = true);
+        _controller.reverse();
       },
     );
   }
@@ -130,14 +136,13 @@ class _CustomNotificationState extends State<CustomNotification>
       minBottom: _bottomGap,
       bandHeight: 48,
       minWidth: 160,
-      child: IgnorePointer(
-        ignoring: action == null,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Center(
-            child: FadeTransition(
-              opacity: _opacity,
-              child: Container(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Center(
+          child: FadeTransition(
+            opacity: _opacity,
+            child: _swipeable(
+              Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 12,
@@ -172,6 +177,21 @@ class _CustomNotificationState extends State<CustomNotification>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _swipeable(Widget pill) {
+    final onDismissed = widget.onDismissed;
+    if (onDismissed == null) {
+      return IgnorePointer(ignoring: widget.action == null, child: pill);
+    }
+    if (_leaving) return IgnorePointer(child: pill);
+    return Dismissible(
+      key: const ValueKey('custom-notification'),
+      direction: DismissDirection.horizontal,
+      resizeDuration: null,
+      onDismissed: (_) => onDismissed(),
+      child: pill,
     );
   }
 }

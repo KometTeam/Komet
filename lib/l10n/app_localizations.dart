@@ -344,24 +344,6 @@ abstract class AppLocalizations {
   /// **'Search countries…'**
   String get selectCountrySearchHint;
 
-  /// No description provided for @codeConfirmationSmsSent.
-  ///
-  /// In en, this message translates to:
-  /// **'We sent an SMS with a verification code to your phone number.'**
-  String get codeConfirmationSmsSent;
-
-  /// No description provided for @codeConfirmationCheckMaxChat.
-  ///
-  /// In en, this message translates to:
-  /// **'Check the “Verification codes” chat in MAX.'**
-  String get codeConfirmationCheckMaxChat;
-
-  /// No description provided for @loginSlowSmsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Signing in this way takes longer than usual. Please wait and don\'t leave.'**
-  String get loginSlowSmsHint;
-
   /// No description provided for @codeResendInSeconds.
   ///
   /// In en, this message translates to:
@@ -1382,6 +1364,150 @@ abstract class AppLocalizations {
   /// **'Pinned message'**
   String get pinnedMessageTitle;
 
+  /// No description provided for @pinnedMessageOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'of {total}'**
+  String pinnedMessageOfTotal(int total);
+
+  /// No description provided for @pinnedMessagesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned messages'**
+  String get pinnedMessagesTitle;
+
+  /// No description provided for @pinnedMessagesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No pinned messages'**
+  String get pinnedMessagesEmpty;
+
+  /// No description provided for @pinnedMessagesUnpinAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin all messages'**
+  String get pinnedMessagesUnpinAll;
+
+  /// No description provided for @pinnedMessagesBackToChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to chat'**
+  String get pinnedMessagesBackToChat;
+
+  /// No description provided for @pinnedBarOpenList.
+  ///
+  /// In en, this message translates to:
+  /// **'Show pinned messages'**
+  String get pinnedBarOpenList;
+
+  /// No description provided for @pinnedBarUnpinAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin all'**
+  String get pinnedBarUnpinAll;
+
+  /// No description provided for @pinnedBarViewAll.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get pinnedBarViewAll;
+
+  /// No description provided for @pinUnpinAllConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin all messages?'**
+  String get pinUnpinAllConfirmTitle;
+
+  /// No description provided for @pinUnpinAllKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep pinned'**
+  String get pinUnpinAllKeep;
+
+  /// No description provided for @pinUnpinnedAll.
+  ///
+  /// In en, this message translates to:
+  /// **'You unpinned all messages'**
+  String get pinUnpinnedAll;
+
+  /// No description provided for @pinUnpinnedSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Some messages are still pinned'**
+  String get pinUnpinnedSome;
+
+  /// No description provided for @pinForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for me'**
+  String get pinForMe;
+
+  /// No description provided for @pinForAllNotify.
+  ///
+  /// In en, this message translates to:
+  /// **'For everyone, with notification'**
+  String get pinForAllNotify;
+
+  /// No description provided for @pinWithNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'With notification'**
+  String get pinWithNotification;
+
+  /// No description provided for @pinWithoutNotification.
+  ///
+  /// In en, this message translates to:
+  /// **'Without notification'**
+  String get pinWithoutNotification;
+
+  /// No description provided for @pinMarkForAll.
+  ///
+  /// In en, this message translates to:
+  /// **'pinned for everyone'**
+  String get pinMarkForAll;
+
+  /// No description provided for @pinMarkForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'pinned for you'**
+  String get pinMarkForMe;
+
+  /// No description provided for @pinMarkForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'for you'**
+  String get pinMarkForYou;
+
+  /// No description provided for @pinLimitForAll.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You can pin only {count} message} other{You can pin only {count} messages}}'**
+  String pinLimitForAll(int count);
+
+  /// No description provided for @pinLimitForMe.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You can pin only {count} message for yourself} other{You can pin only {count} messages for yourself}}'**
+  String pinLimitForMe(int count);
+
+  /// No description provided for @pinDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no access to this message'**
+  String get pinDenied;
+
+  /// No description provided for @pinInvalidOperation.
+  ///
+  /// In en, this message translates to:
+  /// **'This action is not allowed'**
+  String get pinInvalidOperation;
+
+  /// No description provided for @pinFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the pin'**
+  String get pinFailed;
+
   /// No description provided for @msgActionsEditHistory.
   ///
   /// In en, this message translates to:
@@ -1423,6 +1549,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete'**
   String get msgActionsDelete;
+
+  /// No description provided for @selectionCopyText.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy selected as text'**
+  String get selectionCopyText;
+
+  /// No description provided for @selectionForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward selected'**
+  String get selectionForward;
+
+  /// No description provided for @selectionDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete selected'**
+  String get selectionDelete;
+
+  /// No description provided for @selectionClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selection'**
+  String get selectionClear;
 
   /// No description provided for @msgActionsRetry.
   ///
@@ -1589,7 +1739,7 @@ abstract class AppLocalizations {
   /// No description provided for @notificationsBackgroundLabel.
   ///
   /// In en, this message translates to:
-  /// **'Run in background'**
+  /// **'Notifications'**
   String get notificationsBackgroundLabel;
 
   /// No description provided for @notificationsBackgroundSubtitle.
@@ -1597,6 +1747,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stay connected when the internet is unreliable'**
   String get notificationsBackgroundSubtitle;
+
+  /// No description provided for @notificationNudgeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on notifications?'**
+  String get notificationNudgeTitle;
+
+  /// No description provided for @notificationNudgeEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get notificationNudgeEnable;
+
+  /// No description provided for @notificationNudgeNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t show again'**
+  String get notificationNudgeNever;
+
+  /// No description provided for @fkmDismissedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You swiped away the notification service'**
+  String get fkmDismissedTitle;
+
+  /// No description provided for @fkmDismissedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it in the shade so notifications keep working'**
+  String get fkmDismissedBody;
+
+  /// No description provided for @fkmDismissedDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off notifications'**
+  String get fkmDismissedDisable;
+
+  /// No description provided for @fkmDismissedRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the service back'**
+  String get fkmDismissedRestore;
 
   /// No description provided for @notificationsBatteryLabel.
   ///
@@ -1934,6 +2126,36 @@ abstract class AppLocalizations {
   /// **'Experimental — living bars beneath the interface'**
   String get appearanceSpectrumSubtitle;
 
+  /// No description provided for @appearanceMessageGradientTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme gradient'**
+  String get appearanceMessageGradientTitle;
+
+  /// No description provided for @appearanceMessageGradientSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For messages'**
+  String get appearanceMessageGradientSubtitle;
+
+  /// No description provided for @appearanceMessageGradientTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top color'**
+  String get appearanceMessageGradientTop;
+
+  /// No description provided for @appearanceMessageGradientBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom color'**
+  String get appearanceMessageGradientBottom;
+
+  /// No description provided for @appearanceMessageGradientReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset colors'**
+  String get appearanceMessageGradientReset;
+
   /// No description provided for @appearanceAccentColorTitle.
   ///
   /// In en, this message translates to:
@@ -2185,6 +2407,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Looks like'**
   String get callInfoGuess;
+
+  /// No description provided for @callInfoDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices online'**
+  String get callInfoDevices;
+
+  /// No description provided for @callInfoDeviceInCall.
+  ///
+  /// In en, this message translates to:
+  /// **'in the call'**
+  String get callInfoDeviceInCall;
 
   /// No description provided for @callGuessBrowser.
   ///
@@ -2552,6 +2786,30 @@ abstract class AppLocalizations {
   /// **'Video messages'**
   String get chatSettingsAutoplayVideoNote;
 
+  /// No description provided for @chatSettingsInputTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Message input'**
+  String get chatSettingsInputTitle;
+
+  /// No description provided for @chatSettingsSendOnEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Send with Enter'**
+  String get chatSettingsSendOnEnter;
+
+  /// No description provided for @chatSettingsSendOnEnterHintTouch.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, Enter starts a new line'**
+  String get chatSettingsSendOnEnterHintTouch;
+
+  /// No description provided for @chatSettingsSendOnEnterHintDesktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Shift+Enter starts a new line. When off, Enter starts a new line and Ctrl+Enter sends'**
+  String get chatSettingsSendOnEnterHintDesktop;
+
   /// No description provided for @chatSettingsReactionsTitle.
   ///
   /// In en, this message translates to:
@@ -2707,6 +2965,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Screen'**
   String get callScreenLabel;
+
+  /// No description provided for @callCameraLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get callCameraLabel;
+
+  /// No description provided for @callViewCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Show camera'**
+  String get callViewCamera;
+
+  /// No description provided for @callViewScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Show screen'**
+  String get callViewScreen;
+
+  /// No description provided for @callShowParticipants.
+  ///
+  /// In en, this message translates to:
+  /// **'Show participants'**
+  String get callShowParticipants;
+
+  /// No description provided for @callHideParticipants.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide participants'**
+  String get callHideParticipants;
 
   /// No description provided for @callUnmute.
   ///
@@ -2977,6 +3265,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Animoji'**
   String get callBadgeAnimoji;
+
+  /// No description provided for @callBadgeServerRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Via server'**
+  String get callBadgeServerRelay;
 
   /// No description provided for @callInfoNoDataYet.
   ///
@@ -4015,6 +4309,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send'**
   String get chatSendConfirmAction;
+
+  /// No description provided for @chatSendSplitConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The text will be sent as {count} message. Send it?} other{The text will be sent as {count} messages. Send it?}}'**
+  String chatSendSplitConfirm(int count);
 
   /// No description provided for @chatInfoRowDisableForward.
   ///
@@ -5240,12 +5540,6 @@ abstract class AppLocalizations {
   /// **'Not all photos are accessible'**
   String get attachSheetLimitedAccessInfo;
 
-  /// No description provided for @attachSheetSectionInProgress.
-  ///
-  /// In en, this message translates to:
-  /// **'Section under development'**
-  String get attachSheetSectionInProgress;
-
   /// No description provided for @attachSheetContact.
   ///
   /// In en, this message translates to:
@@ -5816,24 +6110,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save changes'**
   String get editContactError;
 
-  /// No description provided for @downloadsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Recent downloads'**
-  String get downloadsTitle;
-
-  /// No description provided for @downloadsTooltip.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloads'**
-  String get downloadsTooltip;
-
-  /// No description provided for @downloadsSettings.
-  ///
-  /// In en, this message translates to:
-  /// **'Settings'**
-  String get downloadsSettings;
-
   /// No description provided for @downloadsEmpty.
   ///
   /// In en, this message translates to:
@@ -5893,12 +6169,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t play the file'**
   String get audioPlaybackFailed;
-
-  /// No description provided for @downloadsClearHistory.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear download history'**
-  String get downloadsClearHistory;
 
   /// No description provided for @downloadsClearTitle.
   ///
@@ -9125,7 +9395,7 @@ abstract class AppLocalizations {
   /// No description provided for @pollCreateValidationHint.
   ///
   /// In en, this message translates to:
-  /// **'Enter a question and at least 2 options'**
+  /// **'Enter a question and at least one answer'**
   String get pollCreateValidationHint;
 
   /// No description provided for @pollCreateAnswersTitle.
@@ -9139,12 +9409,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Multiple answers'**
   String get pollCreateMultipleAnswers;
-
-  /// No description provided for @pollCreateAnonymous.
-  ///
-  /// In en, this message translates to:
-  /// **'Anonymous voting'**
-  String get pollCreateAnonymous;
 
   /// No description provided for @pollCreateTitle.
   ///
@@ -9277,6 +9541,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t encode the recording'**
   String get voiceRecordEncodeFailed;
+
+  /// No description provided for @voiceDraftPauseRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause recording'**
+  String get voiceDraftPauseRecording;
+
+  /// No description provided for @voiceDraftResumeRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue recording'**
+  String get voiceDraftResumeRecording;
+
+  /// No description provided for @voiceDraftDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete recording'**
+  String get voiceDraftDelete;
+
+  /// No description provided for @voiceDraftListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to the recording'**
+  String get voiceDraftListen;
+
+  /// No description provided for @voiceDraftStopListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop listening'**
+  String get voiceDraftStopListening;
+
+  /// No description provided for @voiceDraftTrimStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim start'**
+  String get voiceDraftTrimStart;
+
+  /// No description provided for @voiceDraftTrimEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim end'**
+  String get voiceDraftTrimEnd;
+
+  /// No description provided for @recordingDurationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request parameters'**
+  String get recordingDurationTitle;
+
+  /// No description provided for @recordingDurationRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded {clock} ({ms} ms)'**
+  String recordingDurationRecorded(String clock, int ms);
+
+  /// No description provided for @recordingDurationUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'ms'**
+  String get recordingDurationUnit;
+
+  /// No description provided for @recordingDurationRange.
+  ///
+  /// In en, this message translates to:
+  /// **'From {min} to {max}'**
+  String recordingDurationRange(int min, int max);
+
+  /// No description provided for @recordingDurationAsRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'As recorded'**
+  String get recordingDurationAsRecorded;
+
+  /// No description provided for @recordingDurationMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum'**
+  String get recordingDurationMax;
+
+  /// No description provided for @recordingDurationCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get recordingDurationCancel;
+
+  /// No description provided for @recordingDurationSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get recordingDurationSend;
+
+  /// No description provided for @recordingFlagsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Message flags'**
+  String get recordingFlagsTitle;
 
   /// No description provided for @spoofScreenFullWarningTitle.
   ///
@@ -9890,12 +10250,6 @@ abstract class AppLocalizations {
   /// **'We sent a new code'**
   String get codeConfirmationNewCodeSent;
 
-  /// No description provided for @codeConfirmationSmsNoToken.
-  ///
-  /// In en, this message translates to:
-  /// **'SMS sign-in: the server didn\'t return a token'**
-  String get codeConfirmationSmsNoToken;
-
   /// No description provided for @codeConfirmationCodeExpired.
   ///
   /// In en, this message translates to:
@@ -9905,7 +10259,7 @@ abstract class AppLocalizations {
   /// No description provided for @codeConfirmationIncomingCall.
   ///
   /// In en, this message translates to:
-  /// **'We\'re calling your number. Enter the last 6 digits of the incoming number. If there\'s no call, check SMS and the “Verification codes” chat in MAX.'**
+  /// **'We\'re calling your number. Enter the last 6 digits of the incoming number. If there\'s no call, check SMS.'**
   String get codeConfirmationIncomingCall;
 
   /// No description provided for @callOutDescription.
@@ -10009,6 +10363,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{{count} vote} other{{count} votes}}'**
   String pollViewVotesCount(int count);
+
+  /// No description provided for @pollViewEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Final results'**
+  String get pollViewEnded;
+
+  /// No description provided for @pollViewVotedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} voted'**
+  String pollViewVotedCount(int count);
+
+  /// No description provided for @pollViewNoVotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No votes yet'**
+  String get pollViewNoVotes;
+
+  /// No description provided for @pollEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End poll'**
+  String get pollEnd;
+
+  /// No description provided for @pollEndConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'End the poll?'**
+  String get pollEndConfirmTitle;
+
+  /// No description provided for @pollEndConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody will be able to vote anymore. The results stay visible.'**
+  String get pollEndConfirmMessage;
+
+  /// No description provided for @pollEndFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t end the poll'**
+  String get pollEndFailed;
+
+  /// No description provided for @pollVotersAnswerShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} vote} other{{count} votes}} · {percent}%'**
+  String pollVotersAnswerShare(int count, int percent);
+
+  /// No description provided for @pollVotersAnonymous.
+  ///
+  /// In en, this message translates to:
+  /// **'Votes are anonymous'**
+  String get pollVotersAnonymous;
+
+  /// No description provided for @pollCreateAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get pollCreateAppearance;
+
+  /// No description provided for @pollCreateAddCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Add cover'**
+  String get pollCreateAddCover;
+
+  /// No description provided for @pollCreateCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get pollCreateCover;
+
+  /// No description provided for @pollCreateRemoveCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cover'**
+  String get pollCreateRemoveCover;
+
+  /// No description provided for @pollCreateDescriptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Poll description'**
+  String get pollCreateDescriptionHint;
+
+  /// No description provided for @pollCreateSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Poll settings'**
+  String get pollCreateSettingsTitle;
+
+  /// No description provided for @pollCreateShowVoters.
+  ///
+  /// In en, this message translates to:
+  /// **'Show participants'**
+  String get pollCreateShowVoters;
+
+  /// No description provided for @pollCreateAllowChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow to change answer'**
+  String get pollCreateAllowChange;
+
+  /// No description provided for @pollCreateAnswersLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{You can\'t add more answers} =1{You can add 1 more answer} other{You can add {count} more answers}}'**
+  String pollCreateAnswersLeft(int count);
 
   /// No description provided for @pollViewVote.
   ///
@@ -10604,24 +11066,6 @@ abstract class AppLocalizations {
   /// **'The photo will be removed from your profile and avatar history.'**
   String get avatarPhotoDeleteBody;
 
-  /// No description provided for @loginScreenReconnectFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t reconnect: {error}'**
-  String loginScreenReconnectFailed(String error);
-
-  /// No description provided for @loginScreenSmsWarningTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'IF YOUR ACCOUNT HAS NO 2FA, ALL SESSIONS WILL BE RESET'**
-  String get loginScreenSmsWarningTitle;
-
-  /// No description provided for @loginScreenSmsWarningBody.
-  ///
-  /// In en, this message translates to:
-  /// **'This method is experimental, use it at your own risk.'**
-  String get loginScreenSmsWarningBody;
-
   /// No description provided for @loginScreenOfflineWait.
   ///
   /// In en, this message translates to:
@@ -10639,12 +11083,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connecting to the server, just a moment…'**
   String get loginScreenConnecting;
-
-  /// No description provided for @loginScreenAlwaysSendSms.
-  ///
-  /// In en, this message translates to:
-  /// **'Always send SMS (EXPERIMENTAL)'**
-  String get loginScreenAlwaysSendSms;
 
   /// No description provided for @editProfileNameEmpty.
   ///
@@ -11120,6 +11558,54 @@ abstract class AppLocalizations {
   /// **'Checks every ~10 seconds when you were last online. Useful for testing ghost mode'**
   String get kometSettingsSelfOnlineCheckSubtitle;
 
+  /// No description provided for @kometSettingsCallsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls'**
+  String get kometSettingsCallsHeader;
+
+  /// No description provided for @kometSettingsCallExtrasLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Call extras'**
+  String get kometSettingsCallExtrasLabel;
+
+  /// No description provided for @kometSettingsCallExtrasSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'An image or GIF instead of the camera, and a fake mic mute. Long-press the camera and microphone buttons during a call'**
+  String get kometSettingsCallExtrasSubtitle;
+
+  /// No description provided for @callFakeMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Fake mute'**
+  String get callFakeMute;
+
+  /// No description provided for @callFakeMuteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Others see your mic as off but can still hear you'**
+  String get callFakeMuteSubtitle;
+
+  /// No description provided for @callImageCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Image or GIF'**
+  String get callImageCamera;
+
+  /// No description provided for @callImageCameraSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to the call instead of the camera'**
+  String get callImageCameraSubtitle;
+
+  /// No description provided for @callImageCameraFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t show the image: {error}'**
+  String callImageCameraFailed(Object error);
+
   /// No description provided for @kometSettingsDebugHeader.
   ///
   /// In en, this message translates to:
@@ -11293,6 +11779,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'couldn\'t download'**
   String get fileBubbleDownloadFailedReason;
+
+  /// No description provided for @fileBubbleCancelDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel download'**
+  String get fileBubbleCancelDownload;
 
   /// No description provided for @storyComposerUploadUrlFailed.
   ///
@@ -13345,6 +13837,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t show the stories'**
   String get storyShowFailed;
+
+  /// No description provided for @storyViewersTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Who viewed the story'**
+  String get storyViewersTooltip;
+
+  /// No description provided for @storyViewersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No views yet'**
+  String get storyViewersEmpty;
+
+  /// No description provided for @storyViewersFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the list'**
+  String get storyViewersFailed;
+
+  /// No description provided for @storyReactionsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Who reacted to the story'**
+  String get storyReactionsTooltip;
+
+  /// No description provided for @storyReactionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reactions yet'**
+  String get storyReactionsEmpty;
+
+  /// Shown next to your own name in the mention suggestions
+  ///
+  /// In en, this message translates to:
+  /// **'you'**
+  String get mentionSelfLabel;
+
+  /// Search category tab: everything
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get searchCategoryAll;
+
+  /// Search category tab: people, groups and dialogs
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get searchCategoryChats;
+
+  /// Search category tab: channels
+  ///
+  /// In en, this message translates to:
+  /// **'Channels'**
+  String get searchCategoryChannels;
+
+  /// Search category tab: bots
+  ///
+  /// In en, this message translates to:
+  /// **'Bots'**
+  String get searchCategoryBots;
+
+  /// Search category tab: messages
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get searchCategoryMessages;
+
+  /// Search category tab: files downloaded on this device
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get searchCategoryFiles;
+
+  /// No description provided for @searchFilesDownloaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get searchFilesDownloaded;
+
+  /// No description provided for @searchFilesNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No downloaded files match your search'**
+  String get searchFilesNotFound;
+
+  /// Header of recently opened search results
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get searchRecent;
+
+  /// Button that clears the recent search results
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get searchRecentClear;
+
+  /// Tooltip of the button removing one recent search result
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from recent'**
+  String get searchRecentForget;
+
+  /// Header of channels already in the chat list
+  ///
+  /// In en, this message translates to:
+  /// **'Channels in your chat list'**
+  String get searchChannelsInList;
+
+  /// Header of bots already in the chat list
+  ///
+  /// In en, this message translates to:
+  /// **'Bots in your chat list'**
+  String get searchBotsInList;
+
+  /// Expands a shortened list in search
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get searchShowMore;
+
+  /// Collapses an expanded list in search
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get searchShowLess;
+
+  /// Hint on the empty messages search tab
+  ///
+  /// In en, this message translates to:
+  /// **'Type to search messages'**
+  String get searchMessagesHint;
+
+  /// Shown when a search category has no results
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found in this category'**
+  String get searchCategoryEmpty;
+
+  /// Header of the per-chat sound settings in a profile
+  ///
+  /// In en, this message translates to:
+  /// **'Sounds'**
+  String get chatTonesTitle;
+
+  /// Row that picks the notification sound for this chat
+  ///
+  /// In en, this message translates to:
+  /// **'Message sound'**
+  String get chatTonesMessage;
+
+  /// Row that picks the ringtone for calls from this person
+  ///
+  /// In en, this message translates to:
+  /// **'Ringtone'**
+  String get chatTonesCall;
+
+  /// Shown when the chat uses the default sound
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get chatTonesDefault;
+
+  /// Shown when a custom sound is set but its name is unknown
+  ///
+  /// In en, this message translates to:
+  /// **'Custom sound'**
+  String get chatTonesCustom;
+
+  /// Tooltip of the button returning the default sound
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get chatTonesReset;
+
+  /// No description provided for @limitUploadDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending files is disabled.'**
+  String get limitUploadDisabled;
+
+  /// No description provided for @limitBlockedExtension.
+  ///
+  /// In en, this message translates to:
+  /// **'Files with this extension cannot be sent.'**
+  String get limitBlockedExtension;
+
+  /// No description provided for @limitFileTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'File is too large. Maximum {size}.'**
+  String limitFileTooLarge(String size);
+
+  /// No description provided for @limitImageTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Image is too large. Maximum {size}.'**
+  String limitImageTooLarge(String size);
+
+  /// No description provided for @limitAudioLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum recording length is {duration}.'**
+  String limitAudioLength(String duration);
+
+  /// No description provided for @limitMessageLength.
+  ///
+  /// In en, this message translates to:
+  /// **'A message can have at most {count} characters.'**
+  String limitMessageLength(int count);
 }
 
 class _AppLocalizationsDelegate

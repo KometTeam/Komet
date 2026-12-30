@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -10,15 +11,16 @@ import 'package:komet/backend/modules/message_info.dart';
 import 'package:komet/backend/modules/messages.dart' show CachedMessage;
 import 'package:komet/core/config/app_show_extra_info.dart';
 import 'package:komet/core/config/app_fonts.dart';
-import 'package:komet/core/config/app_frost.dart';
 import 'package:komet/core/config/app_message_actions_style.dart';
 import 'package:komet/core/crypto/message_decryption_cache.dart';
 import 'package:komet/core/utils/haptics.dart';
 import 'package:komet/core/utils/text_format.dart';
-import 'package:komet/frontend/widgets/animated_text_swap.dart';
-import 'package:komet/frontend/widgets/liquid_glass.dart';
+import 'package:komet/frontend/widgets/attachment/bubbles/meta_marks.dart'
+    show messageMetaNotes;
 import 'package:komet/frontend/widgets/message_actions_overlay.dart'
     show
+        MessageActionItem,
+        MessageActionNote,
         MessageActionsController,
         MessageActionsInteraction,
         MessageReader,
@@ -29,7 +31,9 @@ import 'package:komet/frontend/widgets/reaction_picker.dart'
 import 'package:komet/frontend/widgets/rich_message_controller.dart';
 import 'package:komet/frontend/widgets/custom_notification.dart';
 import 'package:komet/frontend/widgets/format_selection_toolbar.dart';
+import 'package:komet/frontend/widgets/selectable_message_text.dart';
 import 'package:komet/frontend/widgets/selection_check_circle.dart';
+import 'package:komet/frontend/widgets/message_length_formatter.dart';
 import 'package:komet/frontend/widgets/small_spinner.dart';
 import 'package:komet/frontend/widgets/sticker_pin.dart';
 import 'package:komet/l10n/app_localizations.dart';
@@ -40,193 +44,37 @@ import 'package:komet/models/chat_reaction_settings.dart';
 
 import '../message_media_draft.dart';
 import 'edit_media_strip.dart';
+import '../../../../widgets/app_scroll_behavior.dart';
 
 bool isFailedOutgoingMessage(CachedMessage message, int myId) =>
     message.senderId == myId && message.status == 'error';
 
-class PinnedMessageBanner extends StatelessWidget {
-  final String? text;
-  final bool isPreview;
-  final VoidCallback onTap;
-  final VoidCallback? onUnpin;
-  final bool floating;
-  final bool frosted;
-  final bool liquid;
-  final BorderRadius? borderRadius;
-  final BackdropKey? backdropKey;
+class MessageRowHitArea extends SingleChildRenderObjectWidget {
+  final String messageId;
 
-  const PinnedMessageBanner({
+  const MessageRowHitArea({
     super.key,
-    required this.text,
-    required this.isPreview,
-    required this.onTap,
-    this.onUnpin,
-    this.floating = false,
-    this.borderRadius,
-    this.frosted = false,
-    this.liquid = false,
-    this.backdropKey,
-  });
-
-  BorderRadius get _radius => borderRadius ?? BorderRadius.circular(16);
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final content = Material(
-      color: frosted ? AppFrost.glassTint(cs) : cs.surfaceContainerHigh,
-      borderRadius: floating ? _radius : null,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              Container(
-                width: 3,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: cs.primary,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      AppLocalizations.of(context)!.pinnedMessageTitle,
-                      style: TextStyle(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    PinnedMessageText(
-                      text: text,
-                      isPreview: isPreview,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-              if (onUnpin != null) ...[
-                const SizedBox(width: 8),
-                IconButton(
-                  icon: Icon(Symbols.close, color: cs.onSurfaceVariant),
-                  iconSize: 20,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onUnpin,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-
-    final bottomBorder = Border(bottom: AppFrost.hairline(cs));
-
-    if (frosted) {
-      return GlassSurface(
-        liquid: liquid,
-        borderRadius: floating ? BorderRadius.circular(16) : BorderRadius.zero,
-        frostTint: Colors.transparent,
-        border: floating ? null : bottomBorder,
-        backdropKey: backdropKey,
-        child: content,
-      );
-    }
-
-    if (!floating) {
-      return DecoratedBox(
-        decoration: BoxDecoration(border: bottomBorder),
-        child: content,
-      );
-    }
-    return content;
-  }
-}
-
-class PinnedMessageText extends StatefulWidget {
-  final String? text;
-  final bool isPreview;
-  final Color color;
-
-  const PinnedMessageText({
-    super.key,
-    required this.text,
-    required this.isPreview,
-    required this.color,
+    required this.messageId,
+    super.child,
   });
 
   @override
-  State<PinnedMessageText> createState() => _PinnedMessageTextState();
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderMessageRowHitArea(messageId);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderMessageRowHitArea renderObject,
+  ) {
+    renderObject.messageId = messageId;
+  }
 }
 
-class _PinnedMessageTextState extends State<PinnedMessageText> {
-  late String? _primaryText;
-  late bool _primaryIsPreview;
-  late String? _secondaryText;
-  late bool _secondaryIsPreview;
-  bool _showSecondary = false;
+class RenderMessageRowHitArea extends RenderProxyBox {
+  RenderMessageRowHitArea(this.messageId);
 
-  @override
-  void initState() {
-    super.initState();
-    _primaryText = widget.text;
-    _primaryIsPreview = widget.isPreview;
-    _secondaryText = widget.text;
-    _secondaryIsPreview = widget.isPreview;
-  }
-
-  @override
-  void didUpdateWidget(covariant PinnedMessageText oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.text == oldWidget.text &&
-        widget.isPreview == oldWidget.isPreview) {
-      return;
-    }
-    if (_showSecondary) {
-      _primaryText = widget.text;
-      _primaryIsPreview = widget.isPreview;
-    } else {
-      _secondaryText = widget.text;
-      _secondaryIsPreview = widget.isPreview;
-    }
-    _showSecondary = !_showSecondary;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRect(
-      child: AnimatedTextSwap(
-        showAlternate: _showSecondary,
-        alternate: _buildText(context, _secondaryText, _secondaryIsPreview),
-        child: _buildText(context, _primaryText, _primaryIsPreview),
-      ),
-    );
-  }
-
-  Widget _buildText(BuildContext context, String? text, bool isPreview) {
-    final label = text == null || text.isEmpty
-        ? AppLocalizations.of(context)!.msgActionsNoText
-        : text;
-    return Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: widget.color,
-        fontSize: 14,
-        fontStyle: isPreview ? FontStyle.italic : null,
-      ),
-    );
-  }
+  String messageId;
 }
 
 class SelectableMessageRow extends StatefulWidget {
@@ -234,13 +82,24 @@ class SelectableMessageRow extends StatefulWidget {
   final CachedMessage message;
   final bool outgoing;
   final bool failedSend;
+  final bool likelyForwarded;
   final ValueListenable<Set<String>> selectedIds;
   final Animation<double> selectionAnim;
   final bool Function() isSelectionActive;
   final VoidCallback onToggleSelection;
   final VoidCallback onEnterSelection;
-  final void Function(Offset globalPosition) onStartTextSelection;
+  final void Function(
+    Offset globalPosition,
+    MessageTextSelectionGranularity granularity,
+    bool showHandles,
+  ) onStartTextSelection;
   final void Function(Offset? globalPosition) onDragTextSelection;
+  final MessageTextSelectionController? textSelectionController;
+  final bool Function()? isTextSelectionActive;
+  final VoidCallback? onCopySelected;
+  final VoidCallback? onForwardSelected;
+  final VoidCallback? onDeleteSelected;
+  final VoidCallback? onClearSelection;
   final VoidCallback onDelete;
   final bool allowDelete;
   final VoidCallback? onEdit;
@@ -250,6 +109,8 @@ class SelectableMessageRow extends StatefulWidget {
   final bool allowCopy;
   final VoidCallback? onMarkUnread;
   final VoidCallback? onPin;
+  final List<MessageActionItem> pinChoices;
+  final VoidCallback? onShowInChat;
   final VoidCallback? onCopyLink;
   final VoidCallback? onSave;
   final VoidCallback? onSaveAs;
@@ -270,6 +131,7 @@ class SelectableMessageRow extends StatefulWidget {
     required this.message,
     required this.outgoing,
     this.failedSend = false,
+    this.likelyForwarded = false,
     required this.selectedIds,
     required this.selectionAnim,
     required this.isSelectionActive,
@@ -277,6 +139,12 @@ class SelectableMessageRow extends StatefulWidget {
     required this.onEnterSelection,
     required this.onStartTextSelection,
     required this.onDragTextSelection,
+    this.textSelectionController,
+    this.isTextSelectionActive,
+    this.onCopySelected,
+    this.onForwardSelected,
+    this.onDeleteSelected,
+    this.onClearSelection,
     required this.onDelete,
     this.allowDelete = true,
     this.onEdit,
@@ -286,6 +154,8 @@ class SelectableMessageRow extends StatefulWidget {
     this.allowCopy = true,
     this.onMarkUnread,
     this.onPin,
+    this.pinChoices = const [],
+    this.onShowInChat,
     this.onCopyLink,
     this.onSave,
     this.onSaveAs,
@@ -308,10 +178,32 @@ class SelectableMessageRow extends StatefulWidget {
 class _SelectableMessageRowState extends State<SelectableMessageRow> {
   static const double _gutterWidth = 40;
 
+  static const Duration _multiClickTimeout = Duration(milliseconds: 400);
+  static const double _multiClickSlop = 4;
+
   final GlobalKey _boundaryKey = GlobalKey();
   Offset? _lastTapDown;
   Timer? _openTimer;
   bool _menuOpen = false;
+
+  ui.PointerDeviceKind? _lastPointerKind;
+  Offset? _lastMouseDownPosition;
+  Timer? _multiClickTimer;
+  int _mouseClickCount = 0;
+  Offset? _mouseDragOrigin;
+  bool _mouseSelectionStarted = false;
+  bool _suppressMouseTap = false;
+  bool _pointerOverSelectableText = false;
+
+  bool _isDesktopPointer(ui.PointerDeviceKind kind) =>
+      kind == ui.PointerDeviceKind.mouse ||
+      kind == ui.PointerDeviceKind.trackpad;
+
+  bool get _canSelectText =>
+      !widget.isSelectionActive() &&
+      !widget.failedSend &&
+      !widget.message.isControl &&
+      widget.message.hasSelectableContent;
 
   bool _isPinnedNow() => widget.isPinned();
 
@@ -327,6 +219,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
   @override
   void dispose() {
     _openTimer?.cancel();
+    _multiClickTimer?.cancel();
     super.dispose();
   }
 
@@ -369,6 +262,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       interaction: MessageActionsInteraction.tap,
       editHistory: failed ? null : widget.message.editHistory,
       infoRows: failed ? null : _infoRows(),
+      notes: failed ? const [] : _metaNotes(),
       loadReadBy: failed ? null : widget.loadReadBy,
       onReaderTap: failed ? null : widget.onReaderTap,
       loadReportReasons: failed ? null : widget.loadReportReasons,
@@ -381,6 +275,8 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       allowCopy: !failed && widget.allowCopy,
       onMarkUnread: failed ? null : widget.onMarkUnread,
       onPin: failed ? null : widget.onPin,
+      pinChoices: widget.pinChoices,
+      onShowInChat: widget.onShowInChat,
       onCopyLink: failed ? null : widget.onCopyLink,
       onSave: failed ? null : widget.onSave,
       onSaveAs: failed ? null : widget.onSaveAs,
@@ -412,6 +308,12 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
   List<MessageInfoRow>? _infoRows() => AppShowExtraInfo.current.value
       ? buildMessageInfoRows(widget.message)
       : null;
+
+  List<MessageActionNote> _metaNotes() => messageMetaNotes(
+    AppLocalizations.of(context)!,
+    likelyForwarded: widget.likelyForwarded,
+    typingMs: widget.message.typingMs,
+  );
 
   ChatReactionSettings? get _settings => widget.reactionSettings?.value;
 
@@ -455,6 +357,20 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
   }
 
   void _onSecondaryTapDown(TapDownDetails details) {
+    if (widget.selectedIds.value.isNotEmpty) {
+      _showSelectionMenu(details);
+      return;
+    }
+    final kind = details.kind;
+    final textController = widget.textSelectionController;
+    final textSelected =
+        widget.isTextSelectionActive?.call() ??
+        (textController?.isActive ?? false);
+    final addSelectionActions =
+        textController != null &&
+        textSelected &&
+        kind != null &&
+        _isDesktopPointer(kind);
     final ctx = _boundaryKey.currentContext;
     if (ctx == null) return;
     final renderObject = ctx.findRenderObject();
@@ -465,6 +381,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
     final failed = widget.failedSend;
     final controller = MessageActionsController();
     final stickerId = _stickerId;
+    final offers = _reactionFilter();
     showMessageActions(
       context: ctx,
       originRect: rect,
@@ -478,6 +395,7 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       interaction: MessageActionsInteraction.click,
       editHistory: failed ? null : widget.message.editHistory,
       infoRows: failed ? null : _infoRows(),
+      notes: failed ? const [] : _metaNotes(),
       loadReadBy: failed ? null : widget.loadReadBy,
       onReaderTap: failed ? null : widget.onReaderTap,
       loadReportReasons: failed ? null : widget.loadReportReasons,
@@ -490,26 +408,118 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       allowCopy: !failed && widget.allowCopy,
       onMarkUnread: failed ? null : widget.onMarkUnread,
       onPin: failed ? null : widget.onPin,
+      pinChoices: widget.pinChoices,
+      onShowInChat: widget.onShowInChat,
       onCopyLink: failed ? null : widget.onCopyLink,
       onSave: failed ? null : widget.onSave,
       onSaveAs: failed ? null : widget.onSaveAs,
       isPinned: failed ? false : _isPinnedNow(),
       onPinSticker: failed ? null : _pinStickerAction(stickerId),
       isStickerPinned: !failed && _isStickerPinned(stickerId),
+      onReact: !failed && (_reactionsOpen || _selectedReaction != null)
+          ? widget.onReact
+          : null,
+      selectedReaction: failed ? null : _selectedReaction,
+      quickReactions: failed ? const [] : _offeredQuickReactions(offers),
+      loadReactionEmojis: failed
+          ? null
+          : () async {
+              await animojiModule.ensureLoaded();
+              return availableReactions()
+                  .where((reaction) => offers(reaction.emoji))
+                  .toList();
+            },
+      onCopySelection: addSelectionActions && widget.allowCopy
+          ? textController.copy
+          : null,
+      onSelectAllText: addSelectionActions ? textController.selectAll : null,
+      onDispose: controller.dispose,
+    );
+  }
+
+  void _showSelectionMenu(TapDownDetails details) {
+    final ctx = _boundaryKey.currentContext;
+    if (ctx == null) return;
+    final renderObject = ctx.findRenderObject();
+    if (renderObject is! RenderRepaintBoundary) return;
+    final origin = renderObject.localToGlobal(Offset.zero);
+    final rect = origin & renderObject.size;
+    final controller = MessageActionsController();
+    final offers = _reactionFilter();
+    final l10n = AppLocalizations.of(context)!;
+    showMessageActions(
+      context: ctx,
+      originRect: rect,
+      tapPoint: details.globalPosition,
+      outgoing: widget.outgoing,
+      bottomReservedSpace: widget.composerHeight?.value ?? 0,
+      messageText: widget.message.text,
+      copyText: null,
+      controller: controller,
+      style: MessageActionsStyle.list,
+      interaction: MessageActionsInteraction.click,
+      allowCopy: false,
+      allowDelete: false,
+      onReact: (_reactionsOpen || _selectedReaction != null)
+          ? widget.onReact
+          : null,
+      selectedReaction: _selectedReaction,
+      quickReactions: _offeredQuickReactions(offers),
+      loadReactionEmojis: () async {
+        await animojiModule.ensureLoaded();
+        return availableReactions()
+            .where((reaction) => offers(reaction.emoji))
+            .toList();
+      },
+      extraActions: [
+        if (widget.onReply != null)
+          MessageActionItem(
+            Symbols.reply,
+            l10n.msgActionsReply,
+            widget.onReply!,
+          ),
+        if (widget.onCopySelected != null)
+          MessageActionItem(
+            Symbols.content_copy,
+            l10n.selectionCopyText,
+            widget.onCopySelected!,
+          ),
+        if (widget.onForwardSelected != null)
+          MessageActionItem(
+            Symbols.forward,
+            l10n.selectionForward,
+            widget.onForwardSelected!,
+          ),
+        if (widget.onDeleteSelected != null)
+          MessageActionItem(
+            Symbols.delete,
+            l10n.selectionDelete,
+            widget.onDeleteSelected!,
+            destructive: true,
+          ),
+        if (widget.onClearSelection != null)
+          MessageActionItem(
+            Symbols.close,
+            l10n.selectionClear,
+            widget.onClearSelection!,
+          ),
+      ],
       onDispose: controller.dispose,
     );
   }
 
   void _handleTap() {
+    if (_lastPointerKind == ui.PointerDeviceKind.mouse ||
+        _lastPointerKind == ui.PointerDeviceKind.trackpad) {
+      _handleDesktopTap();
+      return;
+    }
     if (widget.isSelectionActive()) {
       if (!widget.failedSend) widget.onToggleSelection();
       return;
     }
     if (widget.failedSend) {
-      _openTimer?.cancel();
-      _openTimer = Timer(const Duration(milliseconds: 200), () {
-        if (mounted && !widget.isSelectionActive()) _openMenu();
-      });
+      _scheduleMenu();
       return;
     }
     final emoji = accountModule.doubleTapReaction.value;
@@ -524,10 +534,123 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       react(emoji);
       return;
     }
+    _scheduleMenu();
+  }
+
+  void _handleDesktopTap() {
+    if (_suppressMouseTap) {
+      _suppressMouseTap = false;
+      return;
+    }
+    if (widget.isSelectionActive()) {
+      if (!widget.failedSend) widget.onToggleSelection();
+      return;
+    }
+    if (_mouseClickCount != 2) return;
+    final emoji = accountModule.doubleTapReaction.value;
+    final react = widget.onDoubleTapReact;
+    if (emoji != null && react != null && _reactionFilter()(emoji)) {
+      Haptics.tap();
+      react(emoji);
+    }
+  }
+
+  bool _isOverSelectableText(Offset globalPosition, int viewId) {
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(result, globalPosition, viewId);
+    return result.path.any(
+      (entry) => entry.target is RenderSelectableTextHitArea,
+    );
+  }
+
+  void _scheduleMenu() {
     _openTimer?.cancel();
     _openTimer = Timer(const Duration(milliseconds: 200), () {
       if (mounted && !widget.isSelectionActive()) _openMenu();
     });
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    _lastPointerKind = event.kind;
+    if (!_isDesktopPointer(event.kind)) {
+      _multiClickTimer?.cancel();
+      _mouseClickCount = 0;
+      _lastMouseDownPosition = null;
+      _mouseDragOrigin = null;
+      _mouseSelectionStarted = false;
+      return;
+    }
+    if (event.buttons & kPrimaryMouseButton == 0) return;
+    _pointerOverSelectableText = _isOverSelectableText(
+      event.position,
+      event.viewId,
+    );
+    final lastPosition = _lastMouseDownPosition;
+    final repeated =
+        (_multiClickTimer?.isActive ?? false) &&
+        lastPosition != null &&
+        (event.position - lastPosition).distance <= _multiClickSlop;
+    _mouseClickCount = repeated
+        ? (_mouseClickCount < 3 ? _mouseClickCount + 1 : 3)
+        : 1;
+    _lastMouseDownPosition = event.position;
+    _multiClickTimer?.cancel();
+    _multiClickTimer = Timer(_multiClickTimeout, () => _mouseClickCount = 0);
+    _mouseDragOrigin = event.position;
+    _mouseSelectionStarted = false;
+    _suppressMouseTap = false;
+    if (_mouseClickCount >= 2 &&
+        _canSelectText &&
+        _pointerOverSelectableText) {
+      _suppressMouseTap = true;
+      _openTimer?.cancel();
+      widget.onStartTextSelection(
+        event.position,
+        _mouseClickCount >= 3
+            ? MessageTextSelectionGranularity.paragraph
+            : MessageTextSelectionGranularity.word,
+        false,
+      );
+      _mouseSelectionStarted = true;
+    }
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (!_isDesktopPointer(event.kind)) return;
+    if (event.buttons & kPrimaryMouseButton == 0) return;
+    final origin = _mouseDragOrigin;
+    if (origin == null) return;
+    if (!_mouseSelectionStarted) {
+      if ((event.position - origin).distance <= mouseTextSelectionSlop) return;
+      if (!_canSelectText) return;
+      _mouseSelectionStarted = true;
+      _suppressMouseTap = true;
+      _mouseClickCount = 0;
+      _multiClickTimer?.cancel();
+      _openTimer?.cancel();
+      widget.onStartTextSelection(
+        origin,
+        MessageTextSelectionGranularity.character,
+        false,
+      );
+    }
+    widget.onDragTextSelection(event.position);
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    if (!_isDesktopPointer(event.kind)) return;
+    _mouseDragOrigin = null;
+    if (!_mouseSelectionStarted) return;
+    _mouseSelectionStarted = false;
+    widget.onDragTextSelection(null);
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    if (!_isDesktopPointer(event.kind)) return;
+    _mouseDragOrigin = null;
+    if (!_mouseSelectionStarted) return;
+    _mouseSelectionStarted = false;
+    widget.onDragTextSelection(null);
   }
 
   bool _textSelectionPress = false;
@@ -555,10 +678,14 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       return;
     }
     final selected = widget.selectedIds.value.contains(widget.message.id);
-    final hasText = widget.message.selectableText != null;
+    final hasText = widget.message.hasSelectableContent;
     if (selected && hasText && !widget.message.isControl) {
       _textSelectionPress = true;
-      widget.onStartTextSelection(globalPosition);
+      widget.onStartTextSelection(
+        globalPosition,
+        MessageTextSelectionGranularity.word,
+        true,
+      );
     } else {
       widget.onToggleSelection();
     }
@@ -624,66 +751,79 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
                   )
                 : messageChild;
 
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (d) => _lastTapDown = d.globalPosition,
-              onTap: _handleTap,
-              onLongPressStart: (d) => _handleLongPressStart(d.globalPosition),
-              onLongPressMoveUpdate: (d) =>
-                  _handleLongPressMove(d.globalPosition),
-              onLongPressEnd: (_) => _handleLongPressEnd(),
-              onLongPressCancel: _handleLongPressEnd,
-              onSecondaryTapDown: active ? null : _onSecondaryTapDown,
-              child: ColoredBox(
-                color: isSelected
-                    ? cs.primary.withValues(alpha: 0.10)
-                    : Colors.transparent,
-                child: Stack(
-                  children: [
-                    RepaintBoundary(
-                      key: _boundaryKey,
-                      child: Opacity(
-                        key: ValueKey(
-                          'message-actions-source-${widget.message.id}',
+            return Listener(
+              onPointerDown: _onPointerDown,
+              onPointerMove: _onPointerMove,
+              onPointerUp: _onPointerUp,
+              onPointerCancel: _onPointerCancel,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (d) {
+                  _lastTapDown = d.globalPosition;
+                  if (d.kind != null) _lastPointerKind = d.kind;
+                },
+                onTap: _handleTap,
+                onSecondaryTapDown: _onSecondaryTapDown,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  supportedDevices: directTouchDevices,
+                  onLongPressStart: (d) =>
+                      _handleLongPressStart(d.globalPosition),
+                  onLongPressMoveUpdate: (d) =>
+                      _handleLongPressMove(d.globalPosition),
+                  onLongPressEnd: (_) => _handleLongPressEnd(),
+                  onLongPressCancel: _handleLongPressEnd,
+                  child: ColoredBox(
+                    color: isSelected
+                        ? cs.primary.withValues(alpha: 0.10)
+                        : Colors.transparent,
+                    child: Stack(
+                      children: [
+                        RepaintBoundary(
+                          key: _boundaryKey,
+                          child: Opacity(
+                            key: ValueKey(
+                              'message-actions-source-${widget.message.id}',
+                            ),
+                            opacity: _menuOpen ? 0 : 1,
+                            child: IgnorePointer(
+                              ignoring: active,
+                              child: sourceChild,
+                            ),
+                          ),
                         ),
-                        opacity: _menuOpen ? 0 : 1,
-                        child: IgnorePointer(
-                          ignoring: active,
-                          child: sourceChild,
-                        ),
-                      ),
-                    ),
-                    if (t > 0)
-                      Positioned.fill(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final rowHeight = constraints.maxHeight;
-                            final diameter = SelectionCheckCircle.diameterFor(
-                              rowHeight,
-                            );
-                            return Padding(
-                              padding: EdgeInsetsDirectional.only(
-                                start: 8,
-                                bottom: SelectionCheckCircle.bottomInsetFor(
-                                  rowHeight,
-                                  diameter,
-                                ),
-                              ),
-                              child: Align(
-                                alignment: AlignmentDirectional.bottomStart,
-                                child: Opacity(
-                                  opacity: t,
-                                  child: SelectionCheckCircle(
-                                    selected: isSelected,
-                                    diameter: diameter,
+                        if (t > 0)
+                          Positioned.fill(
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final rowHeight = constraints.maxHeight;
+                                final diameter =
+                                    SelectionCheckCircle.diameterFor(rowHeight);
+                                return Padding(
+                                  padding: EdgeInsetsDirectional.only(
+                                    start: 8,
+                                    bottom: SelectionCheckCircle.bottomInsetFor(
+                                      rowHeight,
+                                      diameter,
+                                    ),
                                   ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                  ],
+                                  child: Align(
+                                    alignment: AlignmentDirectional.bottomStart,
+                                    child: Opacity(
+                                      opacity: t,
+                                      child: SelectionCheckCircle(
+                                        selected: isSelected,
+                                        diameter: diameter,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             );
@@ -879,6 +1019,7 @@ class _EditMessageSheetState extends State<EditMessageSheet> {
             autofocus: true,
             minLines: 1,
             maxLines: 6,
+            inputFormatters: [MessageLengthFormatter(controller: _controller)],
             textCapitalization: TextCapitalization.sentences,
             style: TextStyle(color: cs.onSurface),
             contextMenuBuilder: (_, state) => FormatSelectionToolbar(

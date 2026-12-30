@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../../core/media/gallery_source.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../widgets/attachment/photo_pick.dart';
 import '../../widgets/hint_bubble.dart';
 import '../../widgets/sheet_helpers.dart';
 
@@ -10,77 +14,134 @@ class PollDraft {
   final String title;
   final List<String> answers;
   final bool multiple;
-  final bool anonymous;
+  final bool showVoters;
+  final bool canChangeAnswer;
+  final String description;
+  final File? cover;
+  final GalleryItem? coverItem;
 
   const PollDraft({
     required this.title,
     required this.answers,
     required this.multiple,
-    required this.anonymous,
+    required this.showVoters,
+    required this.canChangeAnswer,
+    this.description = '',
+    this.cover,
+    this.coverItem,
   });
 }
 
 Future<PollDraft?> showCreatePollSheet(BuildContext context) {
   final cs = Theme.of(context).colorScheme;
-  return showModalBottomSheet<PollDraft>(
+  return showAppBottomSheet<PollDraft>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: cs.surfaceContainerHigh,
     shape: kSheetShape,
-    builder: (_) => const _PollCreateSheet(),
+    builder: (_) => const PollCreateSheet(),
   );
 }
 
-const int _maxAnswers = 10;
+const int pollMaxAnswers = 12;
+const int pollQuestionLimit = 200;
+const int pollAnswerLimit = 100;
 
-class _PollCreateSheet extends StatefulWidget {
-  const _PollCreateSheet();
+class PollCreateSheet extends StatefulWidget {
+  const PollCreateSheet({super.key});
 
   @override
-  State<_PollCreateSheet> createState() => _PollCreateSheetState();
+  State<PollCreateSheet> createState() => _PollCreateSheetState();
 }
 
-class _PollCreateSheetState extends State<_PollCreateSheet> {
+class _AnswerDraft {
+  final int key;
+  final TextEditingController controller = TextEditingController();
+  final FocusNode focus = FocusNode();
+
+  _AnswerDraft(this.key);
+
+  void dispose() {
+    focus.dispose();
+    controller.dispose();
+  }
+}
+
+class _PollCreateSheetState extends State<PollCreateSheet> {
   final TextEditingController _question = TextEditingController();
-  final List<TextEditingController> _answers = [
-    TextEditingController(),
-    TextEditingController(),
-  ];
+  final TextEditingController _description = TextEditingController();
+  final List<_AnswerDraft> _answers = [];
+  int _nextAnswerKey = 0;
   bool _multiple = false;
-  bool _anonymous = true;
+  bool _showVoters = true;
+  bool _canChangeAnswer = true;
+  PickedImage? _cover;
+  bool _disposed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _answers.add(_newAnswer());
+  }
 
   @override
   void dispose() {
+    _disposed = true;
     _question.dispose();
-    for (final c in _answers) {
-      c.dispose();
+    _description.dispose();
+    for (final answer in _answers) {
+      answer.dispose();
     }
     super.dispose();
   }
 
-  bool get _canCreate {
-    if (_question.text.trim().isEmpty) return false;
-    final filled = _answers.where((c) => c.text.trim().isNotEmpty).length;
-    return filled >= 2;
+  _AnswerDraft _newAnswer() {
+    final answer = _AnswerDraft(_nextAnswerKey++);
+    answer.focus.addListener(() => _dropIfAbandoned(answer));
+    return answer;
   }
+
+  void _dropIfAbandoned(_AnswerDraft answer) {
+    if (_disposed || answer.focus.hasFocus || _answers.length <= 1) return;
+    if (answer.controller.text.trim().isNotEmpty) return;
+    if (!mounted || !_answers.contains(answer)) return;
+    setState(() => _answers.remove(answer));
+    WidgetsBinding.instance.addPostFrameCallback((_) => answer.dispose());
+  }
+
+  List<String> get _filledAnswers => [
+    for (final answer in _answers)
+      if (answer.controller.text.trim().isNotEmpty)
+        answer.controller.text.trim(),
+  ];
+
+  bool get _canCreate =>
+      _question.text.trim().isNotEmpty && _filledAnswers.isNotEmpty;
 
   void _addAnswer() {
-    if (_answers.length >= _maxAnswers) return;
-    setState(() => _answers.add(TextEditingController()));
+    if (_answers.length >= pollMaxAnswers) return;
+    final answer = _newAnswer();
+    setState(() => _answers.add(answer));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) answer.focus.requestFocus();
+    });
   }
 
-  void _removeAnswer(int index) {
-    if (_answers.length <= 2) return;
-    setState(() => _answers.removeAt(index).dispose());
+  void _reorder(int oldIndex, int newIndex) {
+    setState(() => _answers.insert(newIndex, _answers.removeAt(oldIndex)));
+  }
+
+  Future<void> _pickCover() async {
+    final picked = await pickPhoto(context);
+    if (picked == null || !mounted) return;
+    setState(() => _cover = picked);
   }
 
   void _submit(BuildContext buttonContext) {
     final title = _question.text.trim();
-    final answers = _answers
-        .map((c) => c.text.trim())
-        .where((t) => t.isNotEmpty)
-        .toList();
-    if (title.isEmpty || answers.length < 2) {
+    final answers = _filledAnswers;
+    if (title.isEmpty || answers.isEmpty) {
       showHintBubble(
         buttonContext,
         AppLocalizations.of(context)!.pollCreateValidationHint,
@@ -92,7 +153,11 @@ class _PollCreateSheetState extends State<_PollCreateSheet> {
         title: title,
         answers: answers,
         multiple: _multiple,
-        anonymous: _anonymous,
+        showVoters: _showVoters,
+        canChangeAnswer: _canChangeAnswer,
+        description: _description.text.trim(),
+        cover: _cover?.file,
+        coverItem: _cover?.item,
       ),
     );
   }
@@ -100,55 +165,105 @@ class _PollCreateSheetState extends State<_PollCreateSheet> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final l10n = AppLocalizations.of(context)!;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: DraggableScrollableSheet(
-        initialChildSize: 0.7,
+        initialChildSize: 0.9,
         minChildSize: 0.5,
-        maxChildSize: 0.95,
+        maxChildSize: 1,
         expand: false,
         builder: (context, scrollController) {
           return Column(
             children: [
               const SheetGrabber(),
-              _buildHeader(cs),
+              _buildHeader(cs, l10n),
               Expanded(
                 child: ListView(
                   controller: scrollController,
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                   children: [
-                    _buildQuestionField(cs),
-                    const SizedBox(height: 20),
-                    Text(
-                      l10n.pollCreateAnswersTitle,
-                      style: TextStyle(
-                        color: cs.onSurfaceVariant,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                    _buildQuestionField(cs, l10n),
+                    _SectionTitle(l10n.pollCreateAnswersTitle),
+                    _Card(
+                      child: Column(
+                        children: [
+                          _buildAnswers(cs, l10n),
+                          if (_answers.length < pollMaxAnswers)
+                            _buildAddAnswer(cs, l10n),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    for (var i = 0; i < _answers.length; i++)
-                      _buildAnswerField(cs, i),
-                    if (_answers.length < _maxAnswers)
-                      _buildAddAnswerButton(cs),
-                    const SizedBox(height: 16),
-                    _buildToggle(
-                      cs,
-                      label: l10n.pollCreateMultipleAnswers,
-                      value: _multiple,
-                      onChanged: (v) => setState(() => _multiple = v),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: Text(
+                        l10n.pollCreateAnswersLeft(
+                          pollMaxAnswers - _answers.length,
+                        ),
+                        style: TextStyle(
+                          color: cs.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
                     ),
-                    _buildToggle(
-                      cs,
-                      label: l10n.pollCreateAnonymous,
-                      value: _anonymous,
-                      onChanged: (v) => setState(() => _anonymous = v),
+                    _SectionTitle(l10n.pollCreateAppearance),
+                    _Card(
+                      child: Column(
+                        children: [
+                          _buildCoverRow(cs, l10n),
+                          _buildDescriptionField(cs, l10n),
+                        ],
+                      ),
+                    ),
+                    _SectionTitle(l10n.pollCreateSettingsTitle),
+                    _Card(
+                      child: Column(
+                        children: [
+                          _buildToggle(
+                            cs,
+                            label: l10n.pollCreateShowVoters,
+                            value: _showVoters,
+                            onChanged: (v) => setState(() => _showVoters = v),
+                          ),
+                          _buildToggle(
+                            cs,
+                            label: l10n.pollCreateMultipleAnswers,
+                            value: _multiple,
+                            onChanged: (v) => setState(() => _multiple = v),
+                          ),
+                          _buildToggle(
+                            cs,
+                            label: l10n.pollCreateAllowChange,
+                            value: _canChangeAnswer,
+                            onChanged: (v) =>
+                                setState(() => _canChangeAnswer = v),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                  child: Builder(
+                    builder: (buttonContext) => SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _canCreate
+                            ? () => _submit(buttonContext)
+                            : null,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        child: Text(l10n.pollCreateSubmit),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -158,10 +273,9 @@ class _PollCreateSheetState extends State<_PollCreateSheet> {
     );
   }
 
-  Widget _buildHeader(ColorScheme cs) {
-    final l10n = AppLocalizations.of(context)!;
+  Widget _buildHeader(ColorScheme cs, AppLocalizations l10n) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
       child: Row(
         children: [
           IconButton(
@@ -179,84 +293,131 @@ class _PollCreateSheetState extends State<_PollCreateSheet> {
               ),
             ),
           ),
-          Builder(
-            builder: (buttonContext) => TextButton(
-              onPressed: _canCreate ? () => _submit(buttonContext) : null,
-              child: Text(l10n.pollCreateSubmit),
-            ),
-          ),
+          const SizedBox(width: 48),
         ],
       ),
     );
   }
 
-  Widget _buildQuestionField(ColorScheme cs) {
-    return TextField(
-      controller: _question,
-      style: TextStyle(color: cs.onSurface, fontSize: 16),
-      cursorColor: cs.primary,
-      maxLength: 300,
-      maxLines: null,
-      onChanged: (_) => setState(() {}),
-      decoration: InputDecoration(
-        hintText: AppLocalizations.of(context)!.pollCreateQuestionHint,
-        hintStyle: TextStyle(color: cs.onSurfaceVariant),
-        filled: true,
-        fillColor: cs.surfaceContainerHighest,
-        counterText: '',
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
+  Widget _buildQuestionField(ColorScheme cs, AppLocalizations l10n) {
+    return _Card(
+      child: _LimitedField(
+        controller: _question,
+        limit: pollQuestionLimit,
+        hint: l10n.pollCreateQuestionHint,
+        maxLines: null,
+        onChanged: () => setState(() {}),
+      ),
+    );
+  }
+
+  Widget _buildAnswers(ColorScheme cs, AppLocalizations l10n) {
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      buildDefaultDragHandles: false,
+      itemCount: _answers.length,
+      onReorderItem: _reorder,
+      proxyDecorator: (child, _, _) => Material(
+        color: cs.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        elevation: 4,
+        child: child,
+      ),
+      itemBuilder: (context, index) {
+        final answer = _answers[index];
+        return Column(
+          key: ValueKey(answer.key),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _LimitedField(
+                    controller: answer.controller,
+                    focusNode: answer.focus,
+                    limit: pollAnswerLimit,
+                    hint: l10n.pollCreateOptionHint(index + 1),
+                    onChanged: () => setState(() {}),
+                  ),
+                ),
+                if (_answers.length > 1)
+                  ReorderableDragStartListener(
+                    index: index,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Icon(
+                        Symbols.drag_handle,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            Divider(height: 1, indent: 12, color: cs.outlineVariant),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildAddAnswer(ColorScheme cs, AppLocalizations l10n) {
+    return ListTile(
+      leading: Icon(Symbols.add, color: cs.primary),
+      title: Text(
+        l10n.pollCreateAddOption,
+        style: TextStyle(color: cs.primary, fontWeight: FontWeight.w500),
+      ),
+      onTap: _addAnswer,
+    );
+  }
+
+  Widget _buildCoverRow(ColorScheme cs, AppLocalizations l10n) {
+    final cover = _cover;
+    if (cover == null) {
+      return ListTile(
+        leading: Icon(Symbols.add_photo_alternate, color: cs.primary),
+        title: Text(
+          l10n.pollCreateAddCover,
+          style: TextStyle(color: cs.primary, fontWeight: FontWeight.w500),
+        ),
+        onTap: _pickCover,
+      );
+    }
+    return ListTile(
+      leading: ClipOval(
+        child: Image.file(
+          cover.file,
+          width: 40,
+          height: 40,
+          fit: BoxFit.cover,
+          cacheWidth: 120,
         ),
       ),
-    );
-  }
-
-  Widget _buildAnswerField(ColorScheme cs, int index) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _answers[index],
-              style: TextStyle(color: cs.onSurface, fontSize: 15),
-              cursorColor: cs.primary,
-              maxLength: 100,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: AppLocalizations.of(
-                  context,
-                )!.pollCreateOptionHint(index + 1),
-                hintStyle: TextStyle(color: cs.onSurfaceVariant),
-                filled: true,
-                fillColor: cs.surfaceContainerHighest,
-                counterText: '',
-                isDense: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
-          if (_answers.length > 2)
-            IconButton(
-              icon: Icon(Symbols.remove_circle, color: cs.onSurfaceVariant),
-              onPressed: () => _removeAnswer(index),
-            ),
-        ],
+      title: Text(l10n.pollCreateCover, style: TextStyle(color: cs.onSurface)),
+      onTap: _pickCover,
+      trailing: IconButton(
+        tooltip: l10n.pollCreateRemoveCover,
+        icon: Icon(Symbols.delete, color: cs.onSurfaceVariant),
+        onPressed: () => setState(() => _cover = null),
       ),
     );
   }
 
-  Widget _buildAddAnswerButton(ColorScheme cs) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        onPressed: _addAnswer,
-        icon: const Icon(Symbols.add, size: 20),
-        label: Text(AppLocalizations.of(context)!.pollCreateAddOption),
+  Widget _buildDescriptionField(ColorScheme cs, AppLocalizations l10n) {
+    return TextField(
+      controller: _description,
+      maxLines: null,
+      textCapitalization: TextCapitalization.sentences,
+      style: TextStyle(color: cs.onSurface, fontSize: 15),
+      decoration: InputDecoration(
+        hintText: l10n.pollCreateDescriptionHint,
+        hintStyle: TextStyle(color: cs.onSurfaceVariant),
+        border: InputBorder.none,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
       ),
     );
   }
@@ -268,13 +429,103 @@ class _PollCreateSheetState extends State<_PollCreateSheet> {
     required ValueChanged<bool> onChanged,
   }) {
     return SwitchListTile(
-      contentPadding: EdgeInsets.zero,
       title: Text(label, style: TextStyle(color: cs.onSurface, fontSize: 15)),
       value: value,
       onChanged: (v) {
         HapticFeedback.selectionClick();
         onChanged(v);
       },
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  final String text;
+
+  const _SectionTitle(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  final Widget child;
+
+  const _Card({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+}
+
+class _LimitedField extends StatelessWidget {
+  final TextEditingController controller;
+  final FocusNode? focusNode;
+  final int limit;
+  final String hint;
+  final int? maxLines;
+  final VoidCallback onChanged;
+
+  const _LimitedField({
+    required this.controller,
+    required this.limit,
+    required this.hint,
+    required this.onChanged,
+    this.focusNode,
+    this.maxLines = 1,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return TextField(
+      controller: controller,
+      focusNode: focusNode,
+      maxLength: limit,
+      maxLines: maxLines,
+      textCapitalization: TextCapitalization.sentences,
+      onChanged: (_) => onChanged(),
+      style: TextStyle(color: cs.onSurface, fontSize: 15),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: cs.onSurfaceVariant),
+        border: InputBorder.none,
+        counterText: '',
+        suffixIcon: Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            alignment: Alignment.centerRight,
+            child: Text(
+              '${limit - controller.text.characters.length}',
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11),
+            ),
+          ),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+      ),
     );
   }
 }

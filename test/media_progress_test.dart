@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:komet/frontend/widgets/attachment/bubbles/edge_stretch_fill.dart';
+import 'package:komet/frontend/widgets/attachment/bubbles/blurred_backdrop.dart';
 import 'package:komet/frontend/widgets/upload_bytes_label.dart';
 import 'package:komet/frontend/widgets/upload_progress_ring.dart';
 import 'package:komet/l10n/app_localizations.dart';
@@ -110,18 +110,14 @@ void main() {
     expect(find.text('512.0 KB / 3.0 MB'), findsOneWidget);
   });
 
-  testWidgets('заливка краёв рисуется и без превью, и с ним', (tester) async {
+  testWidgets('фон медиа рисуется и без превью, и с ним', (tester) async {
     await tester.pumpWidget(
       const Directionality(
         textDirection: TextDirection.ltr,
         child: SizedBox(
           width: 200,
           height: 100,
-          child: EdgeStretchFill(
-            source: null,
-            imageAspect: 0.3,
-            fallback: Colors.grey,
-          ),
+          child: BlurredBackdrop(source: null, fallback: Colors.grey),
         ),
       ),
     );
@@ -134,9 +130,8 @@ void main() {
           child: SizedBox(
             width: 200,
             height: 100,
-            child: EdgeStretchFill(
+            child: BlurredBackdrop(
               source: MemoryImage(base64Decode(_pixel)),
-              imageAspect: 0.3,
               fallback: Colors.grey,
             ),
           ),

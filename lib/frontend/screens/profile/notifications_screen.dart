@@ -22,6 +22,7 @@ import '../../widgets/hint_bubble.dart';
 import '../../widgets/section_header.dart';
 import '../../widgets/settings_card.dart';
 import '../../widgets/small_spinner.dart';
+import 'fkm_enable_flow.dart';
 import 'web_push_screen.dart';
 
 class _PushSettingsState extends ChangeNotifier {
@@ -252,30 +253,14 @@ class _NotificationsScreenState extends State<NotificationsScreen>
 
     setState(() => _fkmBusy = true);
     try {
-      final applied = await FkmController.instance.setEnabled(value);
-      if (!mounted) return;
-      if (!applied) {
-        showCustomNotification(context, l10n.notificationsFkmPermissionDenied);
-        return;
+      if (!value) {
+        await FkmController.instance.setEnabled(false);
+      } else if (mounted) {
+        await enableFkm(context);
       }
-      if (value) await _offerBatteryExemption();
     } finally {
       if (mounted) setState(() => _fkmBusy = false);
     }
-  }
-
-  Future<void> _offerBatteryExemption() async {
-    if (await FkmBridge.instance.isIgnoringBatteryOptimizations()) return;
-    if (!mounted) return;
-    final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showConfirmDialog(
-      context,
-      title: l10n.notificationsFkmBatteryTitle,
-      message: l10n.notificationsFkmBatteryMessage,
-      confirmLabel: l10n.notificationsFkmBatteryAction,
-    );
-    if (!confirmed) return;
-    await FkmBridge.instance.requestIgnoreBatteryOptimizations();
   }
 
   @override

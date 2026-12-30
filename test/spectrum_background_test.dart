@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:komet/core/config/app_spectrum_background.dart';
+import 'package:komet/frontend/widgets/avatar_palette.dart';
 import 'package:komet/frontend/widgets/komet_avatar.dart';
 import 'package:komet/frontend/widgets/spectrum_background.dart';
 
@@ -167,12 +168,12 @@ void main() {
     await tester.pumpWidget(
       _host(
         brightness: Brightness.dark,
-        overlay: const Align(
+        overlay: Align(
           alignment: Alignment.bottomLeft,
           child: KometAvatar(
             name: 'Nova',
             size: 48,
-            backgroundColor: Color(0xFFFF0000),
+            colorId: AvatarPalette.gradients.length - 1,
             fadeIn: false,
           ),
         ),

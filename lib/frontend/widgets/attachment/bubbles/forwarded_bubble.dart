@@ -1,5 +1,5 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:komet/frontend/widgets/thumbnail_provider.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../../../backend/modules/chats.dart';
@@ -8,6 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../../models/attachment.dart';
 import 'bubble_context.dart';
 import '../../official_name.dart';
+import '../../avatar_palette.dart';
 
 String _forwardedSourceName(
   ForwardedMessageAttachment forwarded,
@@ -46,21 +47,17 @@ class ForwardedHeader extends StatelessWidget {
     if (senderAvatar != null && senderAvatar.isNotEmpty) {
       avatar = CircleAvatar(
         radius: 10,
-        backgroundImage: CachedNetworkImageProvider(
-          senderAvatar,
-          maxWidth: 96,
-          maxHeight: 96,
-        ),
+        backgroundImage: networkThumbnailProvider(senderAvatar, 96),
         backgroundColor: ctx.cs.primaryContainer,
       );
     } else {
-      avatar = CircleAvatar(
-        radius: 10,
-        backgroundColor: ctx.cs.primaryContainer,
-        child: Text(
-          displaySender.isNotEmpty ? displaySender[0].toUpperCase() : '?',
-          style: TextStyle(fontSize: 9, color: ctx.cs.onPrimaryContainer),
-        ),
+      avatar = LetterAvatar(
+        name: displaySender,
+        size: 20,
+        colorId: forwarded.originalSenderId != 0
+            ? forwarded.originalSenderId
+            : forwarded.originalChatId,
+        fontSize: 10,
       );
     }
     return Padding(padding: const EdgeInsets.only(right: 6), child: avatar);

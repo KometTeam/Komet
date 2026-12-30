@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.5.24+24
+version: 0.5.25+25
 
 environment:
   sdk: ^3.10.4
@@ -38,11 +38,6 @@ dependencies:
   # Published from the KometTeam/kolibri repo; the native core is compiled at
   # app build time and pulled from that repo by git tag.
   kolibri: ^0.1.7
-
-  # Пробрасывается только ради RustStreamSink: kolibri 0.1.7 не отдаёт isPwa и
-  # headerUserAgent через openSessionWithWireLog, а веб-хэндшейку они нужны, так
-  # что SessionOptions собираем сами. Версия обязана совпадать с пином kolibri.
-  flutter_rust_bridge: 2.12.0
 
   # Message-encryption core (C over monocypher): legacy passphrase scheme and
   # v2 end-to-end encryption. KometTeam/crypto-core is a git submodule at
@@ -87,6 +82,7 @@ dependencies:
   qr: ^4.0.0
   flutter_contacts: ^2.6.0
   cached_network_image: ^3.4.1
+  octo_image: ^2.1.0
   flutter_cache_manager: ^3.4.1
   lottie: ^3.3.1
   path_provider: ^2.1.4
@@ -102,7 +98,7 @@ dependencies:
   flutter_webrtc:
     git:
       url: https://github.com/KometTeam/flutter-webrtc.git
-      ref: 8fcca4e41c6f4e736fb1b48dc8d86638ff01c9bf
+      ref: fa55b147fa96ed0efc5bf29c531b68e24b20d86b
   record: ^6.0.0
   opus_dart: ^3.0.1
   opus_flutter_android: ^3.0.1

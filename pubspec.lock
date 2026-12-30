@@ -664,7 +664,7 @@ packages:
     source: hosted
     version: "2.0.35"
   flutter_rust_bridge:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: flutter_rust_bridge
       sha256: e87d6b9ee934dcd24a128ccb2bd91905d2d5fe5c06245d6a8f5477d4907a437a
@@ -749,8 +749,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "8fcca4e41c6f4e736fb1b48dc8d86638ff01c9bf"
-      resolved-ref: "8fcca4e41c6f4e736fb1b48dc8d86638ff01c9bf"
+      ref: fa55b147fa96ed0efc5bf29c531b68e24b20d86b
+      resolved-ref: fa55b147fa96ed0efc5bf29c531b68e24b20d86b
       url: "https://github.com/KometTeam/flutter-webrtc.git"
     source: git
     version: "1.5.2"
@@ -1291,7 +1291,7 @@ packages:
     source: hosted
     version: "9.4.1"
   octo_image:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: octo_image
       sha256: "34faa6639a78c7e3cbe79be6f9f96535867e879748ade7d17c9b1ae7536293bd"

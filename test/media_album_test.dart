@@ -160,7 +160,7 @@ void main() {
       ),
     );
 
-    final mediaWidth = PhotoBubble.layoutWidth(const [_photo], hasCaption: true);
+    final mediaWidth = tester.getSize(find.byType(Image).first).width;
     expect(_bubbleRect(tester).width, closeTo(mediaWidth, 0.5));
   });
 }

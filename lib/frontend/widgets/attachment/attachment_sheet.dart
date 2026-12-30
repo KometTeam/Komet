@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:komet/backend/modules/contacts.dart';
+import 'package:komet/backend/modules/messages.dart' show SendFlags;
 import 'package:komet/core/config/app_frost.dart';
 import 'package:komet/core/config/app_nav_pill_style.dart';
 import 'package:komet/core/config/app_video_note_quality.dart';
@@ -19,6 +20,7 @@ import 'package:komet/core/media/gallery_source.dart';
 import 'package:komet/core/media/video_transcoder.dart';
 import 'package:komet/core/utils/format.dart';
 import 'package:komet/core/utils/logger.dart';
+import 'package:komet/frontend/screens/chats/chat/view/recording_options_sheet.dart';
 import 'package:komet/frontend/widgets/attachment/contact_picker_page.dart';
 import 'package:komet/frontend/widgets/attachment/media_preview_screen.dart';
 import 'package:komet/frontend/widgets/attachment/photo_editor.dart';
@@ -32,21 +34,48 @@ import 'package:komet/frontend/widgets/sheet_helpers.dart';
 import 'package:komet/frontend/widgets/sliding_pill_nav.dart';
 import 'package:komet/l10n/app_localizations.dart';
 
+import '../message_length_formatter.dart';
 import '../small_spinner.dart';
 import '../../../core/security/app_lock.dart';
 
-List<PillNavItem> _buildNavItems(
-  AppLocalizations l10n, {
-  required bool pickOnly,
+enum AttachSection { gallery, file, location, poll, contact }
+
+List<AttachSection> attachSections({
+  required bool file,
+  required bool location,
+  required bool poll,
+  required bool contact,
 }) => [
-  PillNavItem(icon: Symbols.image, label: l10n.attachSheetGallery),
-  PillNavItem(icon: Symbols.description, label: l10n.scheduledAttachFile),
-  if (!pickOnly) ...[
-    PillNavItem(icon: Symbols.location_on, label: l10n.scheduledAttachLocation),
-    PillNavItem(icon: Symbols.bar_chart, label: l10n.attachSheetPoll),
-    PillNavItem(icon: Symbols.person, label: l10n.attachSheetContact),
-  ],
+  AttachSection.gallery,
+  if (file) AttachSection.file,
+  if (location) AttachSection.location,
+  if (poll) AttachSection.poll,
+  if (contact) AttachSection.contact,
 ];
+
+PillNavItem _navItem(AppLocalizations l10n, AttachSection section) =>
+    switch (section) {
+      AttachSection.gallery => PillNavItem(
+        icon: Symbols.image,
+        label: l10n.attachSheetGallery,
+      ),
+      AttachSection.file => PillNavItem(
+        icon: Symbols.description,
+        label: l10n.scheduledAttachFile,
+      ),
+      AttachSection.location => PillNavItem(
+        icon: Symbols.location_on,
+        label: l10n.scheduledAttachLocation,
+      ),
+      AttachSection.poll => PillNavItem(
+        icon: Symbols.bar_chart,
+        label: l10n.attachSheetPoll,
+      ),
+      AttachSection.contact => PillNavItem(
+        icon: Symbols.person,
+        label: l10n.attachSheetContact,
+      ),
+    };
 
 typedef PickedPhotosCallback =
     void Function(List<PickedPhoto> photos, String caption);
@@ -54,9 +83,11 @@ typedef PickedPhotosCallback =
 typedef PhotoPickCallback =
     Future<void> Function(BuildContext sheetContext, GalleryItem item);
 
+typedef PickedPhotosCheck = Future<bool> Function(List<PickedPhoto> photos);
+
 class VideoNoteSend {
   final Duration limit;
-  final void Function(File video, int durationMs) send;
+  final void Function(File video, int durationMs, SendFlags flags) send;
 
   const VideoNoteSend({required this.limit, required this.send});
 }
@@ -66,6 +97,7 @@ Future<void> showAttachmentSheet(
   String? title,
   PickedPhotosCallback? onSend,
   PickedPhotosCallback? onSendSeparately,
+  PickedPhotosCheck? canSend,
   VideoNoteSend? videoNote,
   VoidCallback? onPickFile,
   VoidCallback? onShareLocation,
@@ -94,6 +126,7 @@ Future<void> showAttachmentSheet(
       title: title,
       onSend: onSend,
       onSendSeparately: onSendSeparately,
+      canSend: canSend,
       videoNote: videoNote,
       onPickFile: onPickFile,
       onShareLocation: onShareLocation,
@@ -112,6 +145,7 @@ class AttachmentSheet extends StatefulWidget {
   final String? title;
   final PickedPhotosCallback? onSend;
   final PickedPhotosCallback? onSendSeparately;
+  final PickedPhotosCheck? canSend;
   final VideoNoteSend? videoNote;
   final VoidCallback? onPickFile;
   final VoidCallback? onShareLocation;
@@ -119,12 +153,15 @@ class AttachmentSheet extends StatefulWidget {
   final ValueChanged<CachedContact>? onSendContact;
   final PhotoPickCallback? onPickPhoto;
   final String initialCaption;
+  @visibleForTesting
+  final GallerySource? gallerySource;
 
   const AttachmentSheet({
     super.key,
     this.title,
     this.onSend,
     this.onSendSeparately,
+    this.canSend,
     this.videoNote,
     this.onPickFile,
     this.onShareLocation,
@@ -132,6 +169,7 @@ class AttachmentSheet extends StatefulWidget {
     this.onSendContact,
     this.onPickPhoto,
     this.initialCaption = '',
+    this.gallerySource,
   });
 
   @override
@@ -147,7 +185,8 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
   static GalleryAlbum? _cachedAlbum;
   static GallerySort _cachedSort = GallerySort.newestFirst;
 
-  final GallerySource _source = GallerySource.create();
+  late final GallerySource _source =
+      widget.gallerySource ?? GallerySource.create();
   GalleryAlbum? _album;
   GallerySort _sort = _cachedSort;
   final ValueNotifier<Set<String>> _selected = ValueNotifier(<String>{});
@@ -156,6 +195,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
   final Map<String, VideoEditState> _videoEdits = {};
   bool _videoEditorReady = false;
   bool _exporting = false;
+  bool _checking = false;
   final Set<String> _tempFiles = {};
   final Set<String> _sentFiles = {};
   late final TextEditingController _captionCtrl = TextEditingController(
@@ -320,7 +360,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
         l10n.attachSheetSortNameDesc,
       ),
     ];
-    final picked = await showModalBottomSheet<GallerySort>(
+    final picked = await showAppBottomSheet<GallerySort>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
@@ -331,11 +371,14 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
             for (final (sort, label) in options)
               ListTile(
                 leading: Icon(
-                  sort.ascending ? Symbols.arrow_upward : Symbols.arrow_downward,
+                  sort.ascending
+                      ? Symbols.arrow_upward
+                      : Symbols.arrow_downward,
                 ),
                 title: Text(label),
                 selected:
-                    sort.field == _sort.field && sort.ascending == _sort.ascending,
+                    sort.field == _sort.field &&
+                    sort.ascending == _sort.ascending,
                 onTap: () => Navigator.of(sheetContext).pop(sort),
               ),
           ],
@@ -349,7 +392,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     final l10n = AppLocalizations.of(context)!;
     final albums = await _source.albums();
     if (!mounted) return;
-    final picked = await showModalBottomSheet<GalleryAlbum>(
+    final picked = await showAppBottomSheet<GalleryAlbum>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
@@ -453,7 +496,14 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
 
   bool get _pickOnly => widget.onPickPhoto != null;
 
-  int get _pageCount => _pickOnly ? 2 : 5;
+  late final List<AttachSection> _sections = attachSections(
+    file: widget.onPickFile != null,
+    location: widget.onShareLocation != null,
+    poll: widget.onCreatePoll != null,
+    contact: widget.onSendContact != null,
+  );
+
+  int get _pageCount => _sections.length;
 
   List<GalleryItem>? _visibleSource;
   List<GalleryItem> _visibleCache = const [];
@@ -692,7 +742,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     return duration == null || duration <= note.limit;
   }
 
-  Future<void> _sendAsVideoNote() async {
+  Future<void> _sendAsVideoNote({bool withOptions = false}) async {
     final note = widget.videoNote;
     final item = _videoNoteCandidate;
     if (note == null || item == null || _exporting) return;
@@ -722,6 +772,14 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
       );
       return;
     }
+    RecordingSendOptions? options;
+    if (withOptions) {
+      options = await showRecordingOptionsSheet(
+        context,
+        recordedMs: info.durationMs,
+      );
+      if (options == null || !mounted) return;
+    }
     final output = await VideoTranscoder.outputFile('note');
     if (output == null || !mounted) return;
     final spec = VideoExportSpec(
@@ -730,6 +788,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
       outWidth: _noteSide(info),
       outHeight: _noteSide(info),
       crop: _centerSquare(info),
+      maxFps: AppVideoNoteFps.defaultValue,
     );
     final (done, cancelled) = await _withExportProgress(
       (progress) => VideoTranscoder.export(
@@ -745,7 +804,11 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
       return;
     }
     Navigator.of(context).pop();
-    note.send(output, info.durationMs);
+    note.send(
+      output,
+      options?.durationMs ?? info.durationMs,
+      options?.flags ?? SendFlags.standard,
+    );
   }
 
   static int _noteSide(VideoInfo info) {
@@ -763,13 +826,23 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     return Rect.fromLTWH(0, (1 - share) / 2, 1, share);
   }
 
+  Future<bool> _passesCheck(List<PickedPhoto> picked) async {
+    final canSend = widget.canSend;
+    if (canSend == null) return true;
+    _checking = true;
+    try {
+      return await canSend(picked);
+    } finally {
+      _checking = false;
+    }
+  }
+
   Future<void> _sendSelection({
     GalleryItem? fallback,
     bool separately = false,
   }) async {
-    if (_exporting) return;
-    final ids = _selected.value;
-    var chosen = _items.where((it) => ids.contains(it.id)).toList();
+    if (_exporting || _checking) return;
+    var chosen = inSelectionOrder(_selected.value, _items);
     if (chosen.isEmpty && fallback != null) chosen = [fallback];
     if (chosen.isEmpty) return;
     if (!await _exportVideos(chosen) || !mounted) return;
@@ -783,6 +856,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
           ),
         )
         .toList();
+    if (!await _passesCheck(picked) || !mounted) return;
     final callback = separately ? widget.onSendSeparately : widget.onSend;
     if (callback != null) {
       for (final photo in picked) {
@@ -859,53 +933,48 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     return PageView(
       controller: _pageController,
       children: [
-        _KeepAlivePage(
-          child: _buildGalleryPage(scrollController, cs, bottomReserve),
-        ),
-        _buildActionPage(
-          cs,
-          bottomReserve,
-          icon: Symbols.description,
-          title: _pickOnly
-              ? l10n.avatarPickerFilesTitle
-              : l10n.attachSheetSendFileTitle,
-          subtitle: _pickOnly
-              ? l10n.avatarPickerFilesSubtitle
-              : l10n.attachSheetSendFileSubtitle,
-          buttonLabel: l10n.attachSheetChooseFileButton,
-          onTap: widget.onPickFile,
-        ),
-        if (!_pickOnly) ...[
-          _buildActionPage(
-            cs,
-            bottomReserve,
-            icon: Symbols.location_on,
-            title: l10n.attachSheetShareLocationTitle,
-            subtitle: l10n.attachSheetShareLocationSubtitle,
-            buttonLabel: l10n.attachSheetSendLocationButton,
-            onTap: widget.onShareLocation,
-          ),
-          _buildActionPage(
-            cs,
-            bottomReserve,
-            icon: Symbols.bar_chart,
-            title: l10n.attachSheetCreatePoll,
-            subtitle: l10n.attachSheetCreatePollSubtitle,
-            buttonLabel: l10n.attachSheetCreatePoll,
-            onTap: widget.onCreatePoll,
-          ),
-          _buildContactPage(cs, bottomReserve),
-        ],
+        for (final section in _sections)
+          switch (section) {
+            AttachSection.gallery => _KeepAlivePage(
+              child: _buildGalleryPage(scrollController, cs, bottomReserve),
+            ),
+            AttachSection.file => _buildActionPage(
+              cs,
+              bottomReserve,
+              icon: Symbols.description,
+              title: _pickOnly
+                  ? l10n.avatarPickerFilesTitle
+                  : l10n.attachSheetSendFileTitle,
+              subtitle: _pickOnly
+                  ? l10n.avatarPickerFilesSubtitle
+                  : l10n.attachSheetSendFileSubtitle,
+              buttonLabel: l10n.attachSheetChooseFileButton,
+              onTap: widget.onPickFile,
+            ),
+            AttachSection.location => _buildActionPage(
+              cs,
+              bottomReserve,
+              icon: Symbols.location_on,
+              title: l10n.attachSheetShareLocationTitle,
+              subtitle: l10n.attachSheetShareLocationSubtitle,
+              buttonLabel: l10n.attachSheetSendLocationButton,
+              onTap: widget.onShareLocation,
+            ),
+            AttachSection.poll => _buildActionPage(
+              cs,
+              bottomReserve,
+              icon: Symbols.bar_chart,
+              title: l10n.attachSheetCreatePoll,
+              subtitle: l10n.attachSheetCreatePollSubtitle,
+              buttonLabel: l10n.attachSheetCreatePoll,
+              onTap: widget.onCreatePoll,
+            ),
+            AttachSection.contact => ContactPickerPage(
+              bottomReserve: bottomReserve,
+              onPick: widget.onSendContact!,
+            ),
+          },
       ],
-    );
-  }
-
-  Widget _buildContactPage(ColorScheme cs, double bottomReserve) {
-    final onSendContact = widget.onSendContact;
-    if (onSendContact == null) return _buildPlaceholderPage(cs, bottomReserve);
-    return ContactPickerPage(
-      bottomReserve: bottomReserve,
-      onPick: onSendContact,
     );
   }
 
@@ -1155,25 +1224,6 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     );
   }
 
-  Widget _buildPlaceholderPage(ColorScheme cs, double bottomReserve) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomReserve),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Symbols.construction, size: 48, color: cs.onSurfaceVariant),
-            const SizedBox(height: 12),
-            Text(
-              AppLocalizations.of(context)!.attachSheetSectionInProgress,
-              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 15),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildDenied(
     ScrollController scrollController,
     ColorScheme cs,
@@ -1263,7 +1313,6 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     );
   }
 
-
   Widget _scrollableCenter(
     ScrollController scrollController,
     double bottomReserve,
@@ -1307,6 +1356,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
             label: AppLocalizations.of(context)!.attachSheetSendAsVideoNote,
             enabled: _fitsVideoNote(note),
             onTap: () => unawaited(_sendAsVideoNote()),
+            onLongPress: () => unawaited(_sendAsVideoNote(withOptions: true)),
           ),
       ],
     );
@@ -1382,9 +1432,11 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
                 duration: const Duration(milliseconds: 200),
                 switchInCurve: Curves.easeOut,
                 switchOutCurve: Curves.easeIn,
-                child: selected.isEmpty
+                child: selected.isNotEmpty
+                    ? _buildCaptionBar(Theme.of(context).colorScheme)
+                    : _sections.length > 1
                     ? _buildPillNav()
-                    : _buildCaptionBar(Theme.of(context).colorScheme),
+                    : const SizedBox.shrink(key: ValueKey('no-nav')),
               );
             },
           ),
@@ -1394,10 +1446,8 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
   }
 
   Widget _buildPillNav() {
-    final navItems = _buildNavItems(
-      AppLocalizations.of(context)!,
-      pickOnly: _pickOnly,
-    );
+    final l10n = AppLocalizations.of(context)!;
+    final navItems = [for (final section in _sections) _navItem(l10n, section)];
     return LayoutBuilder(
       key: const ValueKey('nav'),
       builder: (context, constraints) {
@@ -1473,6 +1523,7 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
                 controller: _captionCtrl,
                 minLines: 1,
                 maxLines: 5,
+                inputFormatters: const [MessageLengthFormatter()],
                 style: TextStyle(color: cs.onSurface, fontSize: 15),
                 cursorColor: cs.primary,
                 textCapitalization: TextCapitalization.sentences,

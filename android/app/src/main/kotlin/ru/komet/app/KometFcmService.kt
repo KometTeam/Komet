@@ -246,7 +246,15 @@ class KometNotifier(private val ctx: Context) {
             style.addMessage(displayText(h), h.ts, personFor(h.key, h.name))
         }
 
-        val builder = NotificationCompat.Builder(ctx, CHANNEL_ID)
+        val channelId = ChatTones.messageChannel(
+            ctx,
+            CHANNEL_ID,
+            meta.account.toLong(),
+            chatId,
+            meta.title,
+            shortcutId,
+        )
+        val builder = NotificationCompat.Builder(ctx, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ACCENT)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -260,6 +268,10 @@ class KometNotifier(private val ctx: Context) {
             .setLocusId(LocusIdCompat(shortcutId))
             .setStyle(style)
             .setLargeIcon(avatarFor(newest.key, newest.name))
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            ChatTones.messageTone(ctx, meta.account.toLong(), chatId)?.let { builder.setSound(it) }
+        }
 
         if (meta.account != 0) {
             val latest = history.lastOrNull { !it.deleted }

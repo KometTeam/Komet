@@ -13,6 +13,7 @@ class FkmBridge {
   static const _method = MethodChannel('ru.komet.app/fkm');
 
   VoidCallback? _onDisabled;
+  VoidCallback? _onDismissed;
   bool _handlerSet = false;
 
   // #***! только андроид
@@ -24,14 +25,22 @@ class FkmBridge {
     }
   }
 
-  // #***! юзер может выключить FKM прямо из уведомления
-  /// Вызывается, когда пользователь выключил FKM кнопкой в самом уведомлении.
-  void setDisabledCallback(VoidCallback callback) {
-    _onDisabled = callback;
+  // #***! юзер может выключить FKM прямо из уведомления или смахнуть его
+  void setCallbacks({
+    required VoidCallback onDisabled,
+    required VoidCallback onDismissed,
+  }) {
+    _onDisabled = onDisabled;
+    _onDismissed = onDismissed;
     if (_handlerSet || !isSupported) return;
     _handlerSet = true;
     _method.setMethodCallHandler((call) async {
-      if (call.method == 'disabled') _onDisabled?.call();
+      switch (call.method) {
+        case 'disabled':
+          _onDisabled?.call();
+        case 'dismissed':
+          _onDismissed?.call();
+      }
       return null;
     });
   }
@@ -41,6 +50,18 @@ class FkmBridge {
     if (!isSupported) return false;
     return await _invoke<bool>('isEnabled') ?? false;
   }
+
+  Future<bool> wasEverEnabled() async {
+    if (!isSupported) return false;
+    return await _invoke<bool>('wasEverEnabled') ?? false;
+  }
+
+  Future<bool> isDismissed() async {
+    if (!isSupported) return false;
+    return await _invoke<bool>('isDismissed') ?? false;
+  }
+
+  Future<void> restoreNotification() => _invoke<void>('restoreNotification');
 
   Future<void> setEnabled(bool enabled) =>
       _invoke<void>('setEnabled', {'enabled': enabled});

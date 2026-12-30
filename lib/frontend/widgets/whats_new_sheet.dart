@@ -18,13 +18,14 @@ Future<void> showWhatsNewSheet(BuildContext context, String version) async {
     Localizations.localeOf(context).languageCode,
   );
   if (!context.mounted) return;
-  await showModalBottomSheet<void>(
+  await showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: cs.surfaceContainerHigh,
     shape: kSheetShape,
     builder: (_) => _WhatsNewSheet(version: version, document: document),
   );
+  await WhatsNew.dismiss();
 }
 
 class _WhatsNewSheet extends StatefulWidget {

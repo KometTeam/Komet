@@ -42,9 +42,6 @@
   "languageServerSubtitle": "When on, built-in folder names, server error messages and some other built-in elements come in the language you chose. By default they are not translated.",
   "selectCountryTitle": "Select country",
   "selectCountrySearchHint": "Search countries…",
-  "codeConfirmationSmsSent": "We sent an SMS with a verification code to your phone number.",
-  "codeConfirmationCheckMaxChat": "Check the “Verification codes” chat in MAX.",
-  "loginSlowSmsHint": "Signing in this way takes longer than usual. Please wait and don't leave.",
   "codeResendInSeconds": "Resend in {seconds} s.",
   "@codeResendInSeconds": {
     "placeholders": {
@@ -236,6 +233,33 @@
   "msgActionsPinSticker": "Pin sticker",
   "msgActionsUnpinSticker": "Unpin sticker",
   "pinnedMessageTitle": "Pinned message",
+  "pinnedMessageOfTotal": "of {total}",
+  "@pinnedMessageOfTotal": {"placeholders": {"total": {"type": "int"}}},
+  "pinnedMessagesTitle": "Pinned messages",
+  "pinnedMessagesEmpty": "No pinned messages",
+  "pinnedMessagesUnpinAll": "Unpin all messages",
+  "pinnedMessagesBackToChat": "Back to chat",
+  "pinnedBarOpenList": "Show pinned messages",
+  "pinnedBarUnpinAll": "Unpin all",
+  "pinnedBarViewAll": "View all",
+  "pinUnpinAllConfirmTitle": "Unpin all messages?",
+  "pinUnpinAllKeep": "Keep pinned",
+  "pinUnpinnedAll": "You unpinned all messages",
+  "pinUnpinnedSome": "Some messages are still pinned",
+  "pinForMe": "Only for me",
+  "pinForAllNotify": "For everyone, with notification",
+  "pinWithNotification": "With notification",
+  "pinWithoutNotification": "Without notification",
+  "pinMarkForAll": "pinned for everyone",
+  "pinMarkForMe": "pinned for you",
+  "pinMarkForYou": "for you",
+  "pinLimitForAll": "{count, plural, =1{You can pin only {count} message} other{You can pin only {count} messages}}",
+  "@pinLimitForAll": {"placeholders": {"count": {"type": "int"}}},
+  "pinLimitForMe": "{count, plural, =1{You can pin only {count} message for yourself} other{You can pin only {count} messages for yourself}}",
+  "@pinLimitForMe": {"placeholders": {"count": {"type": "int"}}},
+  "pinDenied": "You have no access to this message",
+  "pinInvalidOperation": "This action is not allowed",
+  "pinFailed": "Could not change the pin",
   "msgActionsEditHistory": "Edit history",
   "msgActionsInfo": "Info",
   "msgActionsReadBy": "Read by",
@@ -243,6 +267,10 @@
   "msgActionsReadByUnknownUser": "User",
   "msgActionsReport": "Report",
   "msgActionsDelete": "Delete",
+  "selectionCopyText": "Copy selected as text",
+  "selectionForward": "Forward selected",
+  "selectionDelete": "Delete selected",
+  "selectionClear": "Clear selection",
   "msgActionsRetry": "Send again",
   "chatRetryFileMissing": "The file is no longer on this device",
   "msgActionsCopied": "Copied",
@@ -284,8 +312,15 @@
   "notificationsHapticsLabel": "Haptic feedback",
   "notificationsHapticsSubtitle": "Vibration feedback for actions in the app",
   "notificationsNetworkSectionTitle": "When the network is restricted",
-  "notificationsBackgroundLabel": "Run in background",
+  "notificationsBackgroundLabel": "Notifications",
   "notificationsBackgroundSubtitle": "Stay connected when the internet is unreliable",
+  "notificationNudgeTitle": "Turn on notifications?",
+  "notificationNudgeEnable": "Turn on",
+  "notificationNudgeNever": "Don’t show again",
+  "fkmDismissedTitle": "You swiped away the notification service",
+  "fkmDismissedBody": "Leave it in the shade so notifications keep working",
+  "fkmDismissedDisable": "Turn off notifications",
+  "fkmDismissedRestore": "Bring the service back",
   "notificationsBatteryLabel": "Battery saving",
   "notificationsBatterySubtitle": "May block notifications",
   "notificationsDialogsLabel": "Private chats",
@@ -363,6 +398,11 @@
   "appearanceMaterialYouEmpty": "Nothing here yet…",
   "appearanceSpectrumTitle": "Spectrum background",
   "appearanceSpectrumSubtitle": "Experimental — living bars beneath the interface",
+  "appearanceMessageGradientTitle": "Theme gradient",
+  "appearanceMessageGradientSubtitle": "For messages",
+  "appearanceMessageGradientTop": "Top color",
+  "appearanceMessageGradientBottom": "Bottom color",
+  "appearanceMessageGradientReset": "Reset colors",
   "appearanceAccentColorTitle": "Accent color",
   "appearanceAccentColorSystem": "System",
   "appearanceAccentColorSubtitle": "Main color of the interface and bubbles",
@@ -406,6 +446,8 @@
   "callInfoDeviceIndex": "Device index",
   "callInfoTransport": "Transport",
   "callInfoGuess": "Looks like",
+  "callInfoDevices": "Devices online",
+  "callInfoDeviceInCall": "in the call",
   "callGuessBrowser": "browser",
   "callGuessChromium": "Chrome, Chromium or Safari",
   "callGuessAndroidApp": "Android app",
@@ -470,6 +512,10 @@
   "chatSettingsAutoplayGif": "GIFs",
   "chatSettingsAutoplayAnimoji": "Animated emoji",
   "chatSettingsAutoplayVideoNote": "Video messages",
+  "chatSettingsInputTitle": "Message input",
+  "chatSettingsSendOnEnter": "Send with Enter",
+  "chatSettingsSendOnEnterHintTouch": "When off, Enter starts a new line",
+  "chatSettingsSendOnEnterHintDesktop": "Shift+Enter starts a new line. When off, Enter starts a new line and Ctrl+Enter sends",
   "chatSettingsReactionsTitle": "Reactions",
   "chatSettingsDoubleTapReaction": "Double-tap reaction",
   "chatSettingsDoubleTapReactionHint": "Sent when you double-tap a message. Shared with your other devices.",
@@ -503,6 +549,11 @@
   "archiveLockForgotHint": "The archive passcode can't be recovered: if you forget it, you'll have to clear Komet's data. After five wrong attempts input is blocked for five minutes.",
   "callVideoLabel": "Video",
   "callScreenLabel": "Screen",
+  "callCameraLabel": "Camera",
+  "callViewCamera": "Show camera",
+  "callViewScreen": "Show screen",
+  "callShowParticipants": "Show participants",
+  "callHideParticipants": "Hide participants",
   "callUnmute": "Unmute",
   "callMute": "Mute",
   "callEndButton": "End",
@@ -555,6 +606,7 @@
   "callBadgeRecording": "Recording",
   "callBadgeNoiseSuppression": "Noise suppression",
   "callBadgeAnimoji": "Animoji",
+  "callBadgeServerRelay": "Via server",
   "callInfoNoDataYet": "Data will appear after connecting…",
   "hubTitleMenu": "Komet",
   "hubChatPageTitle": "Anonymous chat",
@@ -837,6 +889,8 @@
   "chatInfoShowMoreExtra": "Details",
   "chatSendConfirmMessage": "Send this message to the chat?",
   "chatSendConfirmAction": "Send",
+  "chatSendSplitConfirm": "{count, plural, =1{The text will be sent as {count} message. Send it?} other{The text will be sent as {count} messages. Send it?}}",
+  "@chatSendSplitConfirm": {"placeholders": {"count": {"type": "int"}}},
   "chatInfoRowDisableForward": "Forwarding disabled",
   "chatInfoRowCopyDisabled": "Copying disabled",
   "chatInfoRowOnlyAdminCall": "Admins can call",
@@ -1132,7 +1186,6 @@
   "attachSheetMoreActions": "More",
   "attachSheetSendSeparately": "Send separately",
   "attachSheetLimitedAccessInfo": "Not all photos are accessible",
-  "attachSheetSectionInProgress": "Section under development",
   "attachSheetContact": "Contact",
   "attachSheetContactSearchHint": "Search contacts",
   "attachSheetNoContacts": "You have no contacts yet",
@@ -1263,9 +1316,6 @@
   "editContactDeleteConfirmBody": "This contact will be removed from your list.",
   "editContactDeleteCancel": "Cancel",
   "editContactError": "Couldn't save changes",
-  "downloadsTitle": "Recent downloads",
-  "downloadsTooltip": "Downloads",
-  "downloadsSettings": "Settings",
   "downloadsEmpty": "Downloaded files will appear here",
   "downloadsUnknownSource": "Unknown source",
   "downloadsPhoto": "Photo",
@@ -1276,7 +1326,6 @@
   "downloadsOpenFailed": "Couldn't open the file",
   "audioPlaybackChannel": "Audio playback",
   "audioPlaybackFailed": "Couldn't play the file",
-  "downloadsClearHistory": "Clear download history",
   "downloadsClearTitle": "Clear download history?",
   "downloadsClearBody": "The files will stay on the device, but this list will be cleared.",
   "downloadsClearConfirm": "Clear",
@@ -2029,10 +2078,9 @@
   "maxLinkNavNothingToSend": "Nothing to send",
   "maxLinkNavFolderNotFound": "Folder not found",
   "maxLinkNavSignInFirst": "Sign in to an account first",
-  "pollCreateValidationHint": "Enter a question and at least 2 options",
+  "pollCreateValidationHint": "Enter a question and at least one answer",
   "pollCreateAnswersTitle": "Answer options",
   "pollCreateMultipleAnswers": "Multiple answers",
-  "pollCreateAnonymous": "Anonymous voting",
   "pollCreateTitle": "New poll",
   "pollCreateSubmit": "Create",
   "pollCreateQuestionHint": "Ask a question",
@@ -2057,6 +2105,42 @@
   "voiceRecordNoMicAccess": "No access to the microphone",
   "voiceRecordStartFailed": "Couldn't start recording",
   "voiceRecordEncodeFailed": "Couldn't encode the recording",
+  "voiceDraftPauseRecording": "Pause recording",
+  "voiceDraftResumeRecording": "Continue recording",
+  "voiceDraftDelete": "Delete recording",
+  "voiceDraftListen": "Listen to the recording",
+  "voiceDraftStopListening": "Stop listening",
+  "voiceDraftTrimStart": "Trim start",
+  "voiceDraftTrimEnd": "Trim end",
+  "recordingDurationTitle": "Request parameters",
+  "recordingDurationRecorded": "Recorded {clock} ({ms} ms)",
+  "@recordingDurationRecorded": {
+    "placeholders": {
+      "clock": {
+        "type": "String"
+      },
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "recordingDurationUnit": "ms",
+  "recordingDurationRange": "From {min} to {max}",
+  "@recordingDurationRange": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "recordingDurationAsRecorded": "As recorded",
+  "recordingDurationMax": "Maximum",
+  "recordingDurationCancel": "Cancel",
+  "recordingDurationSend": "Send",
+  "recordingFlagsTitle": "Message flags",
   "spoofScreenFullWarningTitle": "There may be consequences.",
   "spoofScreenFullWarningSubtitle": "Only change this if you know what you're doing.",
   "callScreenShareFailed": "Screen sharing didn't start: {error}",
@@ -2174,9 +2258,8 @@
   "codeConfirmationRefreshFailed": "Couldn't refresh the code: {error}",
   "@codeConfirmationRefreshFailed": {"placeholders": {"error": {"type": "String"}}},
   "codeConfirmationNewCodeSent": "We sent a new code",
-  "codeConfirmationSmsNoToken": "SMS sign-in: the server didn't return a token",
   "codeConfirmationCodeExpired": "The code expired — we sent a new one",
-  "codeConfirmationIncomingCall": "We're calling your number. Enter the last 6 digits of the incoming number. If there's no call, check SMS and the “Verification codes” chat in MAX.",
+  "codeConfirmationIncomingCall": "We're calling your number. Enter the last 6 digits of the incoming number. If there's no call, check SMS.",
   "callOutDescription": "Call the number below from this number to confirm sign-in. Wait for the robot to answer and follow its prompts.",
   "callOutWaitingNumber": "Getting a number to call…",
   "callOutTapToCopy": "Tap to copy",
@@ -2198,6 +2281,27 @@
   "pollViewSingleAnswer": "Single answer",
   "pollViewVotesCount": "{count, plural, =1{{count} vote} other{{count} votes}}",
   "@pollViewVotesCount": {"placeholders": {"count": {"type": "int"}}},
+  "pollViewEnded": "Final results",
+  "pollViewVotedCount": "{count} voted",
+  "@pollViewVotedCount": {"placeholders": {"count": {"type": "int"}}},
+  "pollViewNoVotes": "No votes yet",
+  "pollEnd": "End poll",
+  "pollEndConfirmTitle": "End the poll?",
+  "pollEndConfirmMessage": "Nobody will be able to vote anymore. The results stay visible.",
+  "pollEndFailed": "Couldn't end the poll",
+  "pollVotersAnswerShare": "{count, plural, =1{{count} vote} other{{count} votes}} · {percent}%",
+  "@pollVotersAnswerShare": {"placeholders": {"count": {"type": "int"}, "percent": {"type": "int"}}},
+  "pollVotersAnonymous": "Votes are anonymous",
+  "pollCreateAppearance": "Appearance",
+  "pollCreateAddCover": "Add cover",
+  "pollCreateCover": "Cover",
+  "pollCreateRemoveCover": "Remove cover",
+  "pollCreateDescriptionHint": "Poll description",
+  "pollCreateSettingsTitle": "Poll settings",
+  "pollCreateShowVoters": "Show participants",
+  "pollCreateAllowChange": "Allow to change answer",
+  "pollCreateAnswersLeft": "{count, plural, =0{You can't add more answers} =1{You can add 1 more answer} other{You can add {count} more answers}}",
+  "@pollCreateAnswersLeft": {"placeholders": {"count": {"type": "int"}}},
   "pollViewVote": "Vote",
   "customizationChatBackground": "Chat background",
   "customizationAppIcon": "App icon",
@@ -2310,14 +2414,9 @@
   "avatarPhotoLoadFailed": "Couldn't load the photo",
   "avatarPhotoDeleteTitle": "Delete photo?",
   "avatarPhotoDeleteBody": "The photo will be removed from your profile and avatar history.",
-  "loginScreenReconnectFailed": "Couldn't reconnect: {error}",
-  "@loginScreenReconnectFailed": {"placeholders": {"error": {"type": "String"}}},
-  "loginScreenSmsWarningTitle": "IF YOUR ACCOUNT HAS NO 2FA, ALL SESSIONS WILL BE RESET",
-  "loginScreenSmsWarningBody": "This method is experimental, use it at your own risk.",
   "loginScreenOfflineWait": "No connection to the server. Please wait until it connects.",
   "loginScreenOfflineRetry": "No connection to the server. Please try again.",
   "loginScreenConnecting": "Connecting to the server, just a moment…",
-  "loginScreenAlwaysSendSms": "Always send SMS (EXPERIMENTAL)",
   "editProfileNameEmpty": "Name can't be empty",
   "editProfileSaved": "Profile saved",
   "editProfileAvatarUploadFailed": "Couldn't upload the avatar",
@@ -2412,6 +2511,14 @@
   "kometSettingsAntiReadSubtitle": "Read messages without marking them as read",
   "kometSettingsAntiStoryViewSubtitle": "Watch stories without appearing among their viewers. The author still sees your reactions and replies",
   "kometSettingsSelfOnlineCheckSubtitle": "Checks every ~10 seconds when you were last online. Useful for testing ghost mode",
+  "kometSettingsCallsHeader": "Calls",
+  "kometSettingsCallExtrasLabel": "Call extras",
+  "kometSettingsCallExtrasSubtitle": "An image or GIF instead of the camera, and a fake mic mute. Long-press the camera and microphone buttons during a call",
+  "callFakeMute": "Fake mute",
+  "callFakeMuteSubtitle": "Others see your mic as off but can still hear you",
+  "callImageCamera": "Image or GIF",
+  "callImageCameraSubtitle": "Sent to the call instead of the camera",
+  "callImageCameraFailed": "Couldn't show the image: {error}",
   "kometSettingsDebugHeader": "Debugging",
   "kometSettingsDebugLogsLabel": "Record debug logs",
   "kometSettingsDebugLogsSubtitle": "Writes protocol traffic to a file on the device — helps diagnose bugs in reports",
@@ -2442,6 +2549,7 @@
   "fileBubbleUnknownFile": "Couldn't identify the file",
   "fileBubbleOpenFailedReason": "couldn't open",
   "fileBubbleDownloadFailedReason": "couldn't download",
+  "fileBubbleCancelDownload": "Cancel download",
   "storyComposerUploadUrlFailed": "Couldn't get the upload address",
   "storyComposerPhotoUploadFailed": "Couldn't upload the photo",
   "storyComposerVideoUploadFailed": "Couldn't upload the video",
@@ -2836,5 +2944,134 @@
   "storyHiddenUndo": "Undo",
   "storyMenuShow": "Show author's stories",
   "storyShownNotice": "The author's stories are visible again",
-  "storyShowFailed": "Couldn't show the stories"
+  "storyShowFailed": "Couldn't show the stories",
+  "storyViewersTooltip": "Who viewed the story",
+  "storyViewersEmpty": "No views yet",
+  "storyViewersFailed": "Couldn't load the list",
+  "storyReactionsTooltip": "Who reacted to the story",
+  "storyReactionsEmpty": "No reactions yet",
+  "mentionSelfLabel": "you",
+  "@mentionSelfLabel": {
+    "description": "Shown next to your own name in the mention suggestions"
+  },
+  "searchCategoryAll": "All",
+  "@searchCategoryAll": {
+    "description": "Search category tab: everything"
+  },
+  "searchCategoryChats": "Chats",
+  "@searchCategoryChats": {
+    "description": "Search category tab: people, groups and dialogs"
+  },
+  "searchCategoryChannels": "Channels",
+  "@searchCategoryChannels": {
+    "description": "Search category tab: channels"
+  },
+  "searchCategoryBots": "Bots",
+  "@searchCategoryBots": {
+    "description": "Search category tab: bots"
+  },
+  "searchCategoryMessages": "Messages",
+  "@searchCategoryMessages": {
+    "description": "Search category tab: messages"
+  },
+  "searchCategoryFiles": "Files",
+  "@searchCategoryFiles": {
+    "description": "Search category tab: files downloaded on this device"
+  },
+  "searchFilesDownloaded": "Downloaded",
+  "searchFilesNotFound": "No downloaded files match your search",
+  "searchRecent": "Recent",
+  "@searchRecent": {
+    "description": "Header of recently opened search results"
+  },
+  "searchRecentClear": "Clear",
+  "@searchRecentClear": {
+    "description": "Button that clears the recent search results"
+  },
+  "searchRecentForget": "Remove from recent",
+  "@searchRecentForget": {
+    "description": "Tooltip of the button removing one recent search result"
+  },
+  "searchChannelsInList": "Channels in your chat list",
+  "@searchChannelsInList": {
+    "description": "Header of channels already in the chat list"
+  },
+  "searchBotsInList": "Bots in your chat list",
+  "@searchBotsInList": {
+    "description": "Header of bots already in the chat list"
+  },
+  "searchShowMore": "Show more",
+  "@searchShowMore": {
+    "description": "Expands a shortened list in search"
+  },
+  "searchShowLess": "Show less",
+  "@searchShowLess": {
+    "description": "Collapses an expanded list in search"
+  },
+  "searchMessagesHint": "Type to search messages",
+  "@searchMessagesHint": {
+    "description": "Hint on the empty messages search tab"
+  },
+  "searchCategoryEmpty": "Nothing found in this category",
+  "@searchCategoryEmpty": {
+    "description": "Shown when a search category has no results"
+  },
+  "chatTonesTitle": "Sounds",
+  "@chatTonesTitle": {
+    "description": "Header of the per-chat sound settings in a profile"
+  },
+  "chatTonesMessage": "Message sound",
+  "@chatTonesMessage": {
+    "description": "Row that picks the notification sound for this chat"
+  },
+  "chatTonesCall": "Ringtone",
+  "@chatTonesCall": {
+    "description": "Row that picks the ringtone for calls from this person"
+  },
+  "chatTonesDefault": "Default",
+  "@chatTonesDefault": {
+    "description": "Shown when the chat uses the default sound"
+  },
+  "chatTonesCustom": "Custom sound",
+  "@chatTonesCustom": {
+    "description": "Shown when a custom sound is set but its name is unknown"
+  },
+  "chatTonesReset": "Reset",
+  "@chatTonesReset": {
+    "description": "Tooltip of the button returning the default sound"
+  },
+  "limitUploadDisabled": "Sending files is disabled.",
+  "limitBlockedExtension": "Files with this extension cannot be sent.",
+  "limitFileTooLarge": "File is too large. Maximum {size}.",
+  "@limitFileTooLarge": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "limitImageTooLarge": "Image is too large. Maximum {size}.",
+  "@limitImageTooLarge": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "limitAudioLength": "Maximum recording length is {duration}.",
+  "@limitAudioLength": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "limitMessageLength": "A message can have at most {count} characters.",
+  "@limitMessageLength": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

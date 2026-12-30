@@ -18,6 +18,7 @@ class CallInfo {
   bool record = false;
   bool denoise = false;
   bool animoji = false;
+  bool serverRelay = false;
 
   String? region;
   String? dtlsFingerprint;

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:komet/core/media/audio_file_metadata.dart';
 import 'package:komet/core/utils/download_history.dart';
 import 'package:komet/core/utils/media_cache.dart';
-import 'package:komet/frontend/screens/downloads_screen.dart';
+import 'package:komet/frontend/screens/chats/search/search_downloads.dart';
 import 'package:komet/l10n/app_localizations.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -32,7 +32,9 @@ void main() {
     expect(downloadKindForName('package.zip'), DownloadKind.file);
   });
 
-  testWidgets('recent downloads show persisted metadata', (tester) async {
+  testWidgets('the files tab shows persisted download metadata', (
+    tester,
+  ) async {
     final directory = Directory.systemTemp.createTempSync(
       'synthetic_downloads_test',
     );
@@ -75,28 +77,93 @@ void main() {
         locale: Locale('ru'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DownloadsScreen(highlightCacheName: 'synthetic-package.zip'),
+        home: Scaffold(
+          body: SearchDownloads(
+            query: '',
+            highlightCacheName: 'synthetic-package.zip',
+          ),
+        ),
       ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(find.text('Недавние загрузки'), findsOneWidget);
+    expect(find.text('Скачанные'), findsOneWidget);
     expect(find.text('sample-package.zip'), findsOneWidget);
-    expect(find.text('2.0 КБ · Synthetic channel'), findsOneWidget);
-    expect(find.byKey(const ValueKey('downloads-settings')), findsOneWidget);
+    expect(find.text('2.0 КБ • Synthetic channel'), findsOneWidget);
+    expect(find.text('zip'), findsOneWidget);
+    expect(find.byKey(const ValueKey('downloads-clear')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('download-highlight-synthetic-package.zip')),
       findsOneWidget,
     );
 
-    await tester.tap(
-      find.byKey(const ValueKey('download-more-synthetic-package.zip')),
-    );
+    await tester.longPress(find.text('sample-package.zip'));
     await tester.pumpAndSettle();
 
     expect(find.text('Перейти к сообщению'), findsOneWidget);
     expect(find.text('Сохранить как…'), findsOneWidget);
+  });
+
+  testWidgets('the query filters downloads by name and source', (tester) async {
+    final directory = Directory.systemTemp.createTempSync(
+      'synthetic_downloads_filter_test',
+    );
+    addTearDown(() {
+      DownloadHistory.resetForTesting();
+      MediaCache.resetForTesting();
+      if (directory.existsSync()) directory.deleteSync(recursive: true);
+    });
+    PathProviderPlatform.instance = _SyntheticPathProvider(directory.path);
+    MediaCache.resetForTesting();
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.runAsync(() async {
+      DownloadHistory.resetForTesting();
+      for (final (cacheName, name, source) in const [
+        ('synthetic-report.pdf', 'quarterly-report.pdf', 'Synthetic work'),
+        ('synthetic-tool.apk', 'synthetic-tool.apk', 'Synthetic apps'),
+      ]) {
+        final file = await MediaCache.fileFor(cacheName);
+        await file.writeAsBytes(List<int>.filled(512, 1));
+        await DownloadHistory.record(
+          DownloadMetadata(
+            cacheName: cacheName,
+            name: name,
+            kind: DownloadKind.file,
+            sourceName: source,
+          ),
+          file,
+        );
+      }
+    });
+
+    Future<void> show(String query) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ru'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: SearchDownloads(query: query)),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await show('');
+    expect(find.text('quarterly-report.pdf'), findsOneWidget);
+    expect(find.text('synthetic-tool.apk'), findsOneWidget);
+
+    await show('REPORT');
+    expect(find.text('quarterly-report.pdf'), findsOneWidget);
+    expect(find.text('synthetic-tool.apk'), findsNothing);
+
+    await show('apps');
+    expect(find.text('quarterly-report.pdf'), findsNothing);
+    expect(find.text('synthetic-tool.apk'), findsOneWidget);
+
+    await show('missing');
+    expect(find.text('Среди скачанных файлов такого нет'), findsOneWidget);
   });
 
   testWidgets('audio downloads show embedded title, artist and cover', (
@@ -143,7 +210,12 @@ void main() {
         locale: const Locale('ru'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DownloadsScreen(audioMetadataLoader: (_) async => metadata),
+        home: Scaffold(
+          body: SearchDownloads(
+            query: '',
+            audioMetadataLoader: (_) async => metadata,
+          ),
+        ),
       ),
     );
     await tester.pump();

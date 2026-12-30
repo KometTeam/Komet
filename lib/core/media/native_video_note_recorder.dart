@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
 import '../utils/logger.dart';
+import 'mp4_edit_list.dart';
 
 // #***! разрешения на камеру и микрофон
 class VideoNoteAccess {
@@ -92,7 +94,44 @@ class NativeVideoNoteRecorder {
 
   Future<String?> stop() async {
     if (!isAvailable) return null;
-    return _channel.invokeMethod<String>('stop');
+    final path = await _channel.invokeMethod<String>('stop');
+    if (path != null && Platform.isAndroid) await _dropEditLists(path);
+    return path;
+  }
+
+  Future<double> amplitude() async {
+    if (!isAvailable) return 0;
+    try {
+      final raw = await _channel.invokeMethod<num>('amplitude');
+      if (raw == null) return 0;
+      final db = Platform.isIOS
+          ? raw.toDouble()
+          : raw <= 0
+          ? -160.0
+          : 20 * math.log(raw / 32767) / math.ln10;
+      return ((db + 45) / 45).clamp(0.0, 1.0);
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<String?> merge(List<String> inputs, String output) async {
+    if (!isAvailable) return null;
+    final path = await _channel.invokeMethod<String>('merge', {
+      'inputs': inputs,
+      'output': output,
+    });
+    if (path != null && Platform.isAndroid) await _dropEditLists(path);
+    return path;
+  }
+
+  Future<void> _dropEditLists(String path) async {
+    try {
+      final report = await Mp4EditList.strip(path);
+      logger.i('Кружок записан: ${report ?? 'moov не найден'}');
+    } catch (e) {
+      logger.w('Кружок: не удалось убрать edit list: $e');
+    }
   }
 
   Future<void> dispose() async {

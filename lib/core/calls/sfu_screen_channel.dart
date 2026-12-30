@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../utils/logger.dart';
+import 'sfu_channel_dump.dart';
 
 enum ScreenCodec { vp8, vp9 }
 
@@ -45,13 +46,15 @@ class SfuScreenChannel {
   Stream<int> get ended => _ended.stream;
 
   void bind(RTCDataChannel channel) {
-    channel.onMessage = (message) {
+    channel.onMessage = SfuChannelDump.tap(channel.label ?? receiveLabel, (
+      message,
+    ) {
       if (message.isBinary) {
         receive(message.binary);
       } else {
         logger.w('[call][screen] text on ${channel.label}: ${message.text}');
       }
-    };
+    }, screen: true);
   }
 
   void receive(Uint8List packet) {

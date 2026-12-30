@@ -4,6 +4,7 @@ import 'package:komet/l10n/app_localizations.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:komet/backend/modules/share_sender.dart';
 import 'package:komet/frontend/screens/chats/share_composer_bar.dart';
+import 'package:komet/frontend/widgets/message_length_formatter.dart';
 import 'package:komet/frontend/widgets/rich_message_controller.dart';
 import 'package:komet/models/shared_payload.dart';
 
@@ -210,5 +211,26 @@ void main() {
     final send = tester.getCenter(find.byIcon(Symbols.send)).dy;
     expect(hint, moreOrLessEquals(send, epsilon: 1));
     expect(emoji, moreOrLessEquals(send, epsilon: 1));
+  });
+
+  testWidgets('only a caption is held to one message', (tester) async {
+    bool limited() => tester
+        .widget<TextField>(find.byType(TextField))
+        .inputFormatters!
+        .any((formatter) => formatter is MessageLengthFormatter);
+
+    await _pump(
+      tester,
+      share: const PreparedShare(files: [], text: 'Synthetic text'),
+      recipients: const ['a'],
+    );
+    expect(limited(), isFalse);
+
+    await _pump(
+      tester,
+      share: PreparedShare(files: [_file('a.jpg', 'image/jpeg')]),
+      recipients: const ['a'],
+    );
+    expect(limited(), isTrue);
   });
 }
