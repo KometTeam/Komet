@@ -22,7 +22,6 @@ on:
       - '.gitmodules'
       - '.github/workflows/build-ios.yml'
       - '.github/actions/setup-rust/**'
-      - '.github/actions/pin-kolibri-crates/**'
   pull_request:
     paths:
       - 'lib/**'
@@ -40,7 +39,6 @@ on:
       - '.gitmodules'
       - '.github/workflows/build-ios.yml'
       - '.github/actions/setup-rust/**'
-      - '.github/actions/pin-kolibri-crates/**'
 
 env:
   FLUTTER_VERSION: '3.47.0'
@@ -110,9 +108,6 @@ jobs:
           test/share_recipient_eligibility_test.dart
           test/account_token_store_test.dart
           test/per_chat_json_store_test.dart
-
-      - name: Pin kolibri crates
-        uses: ./.github/actions/pin-kolibri-crates
 
       - name: Build iOS (no codesign)
         run: |

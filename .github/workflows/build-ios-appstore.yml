@@ -21,7 +21,6 @@ on:
       - '.gitmodules'
       - '.github/workflows/build-ios-appstore.yml'
       - '.github/actions/setup-rust/**'
-      - '.github/actions/pin-kolibri-crates/**'
   pull_request:
     paths:
       - 'lib/**'
@@ -38,7 +37,6 @@ on:
       - '.gitmodules'
       - '.github/workflows/build-ios-appstore.yml'
       - '.github/actions/setup-rust/**'
-      - '.github/actions/pin-kolibri-crates/**'
 
 env:
   FLUTTER_VERSION: '3.47.0'
@@ -79,9 +77,6 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
-
-      - name: Pin kolibri crates
-        uses: ./.github/actions/pin-kolibri-crates
 
       - name: Validate App Store metadata
         run: python3 scripts/validate_ios_appstore_metadata.py
