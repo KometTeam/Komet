@@ -2049,6 +2049,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
       api,
       _screen.chatId,
       ids,
+      accountId: _myId,
       countView: count && await _countsChannelViews(),
     ),
   );
@@ -2056,11 +2057,16 @@ class _ChatScreenState extends State<_ChatScreenBody>
   Future<bool>? _serverCountsViews;
 
   Future<bool> _countsChannelViews() async {
-    if (KometSettings.antiRead.value || _myId == 0) return false;
-    return _serverCountsViews ??= AppDatabase.getSyncValue(
+    if (_myId == 0 ||
+        KometSettings.readReceiptsStayLocalFor(_myId, _screen.chatId)) {
+      return false;
+    }
+    final enabled = await (_serverCountsViews ??= AppDatabase.getSyncValue(
       _myId,
       SyncKey.viewsCountEnabled,
-    ).then((value) => value == '1');
+    ).then((value) => value == '1'));
+    return enabled &&
+        !KometSettings.readReceiptsStayLocalFor(_myId, _screen.chatId);
   }
 
   bool get _canPostToChannel => _hasRight(AdminRight.createPosts);

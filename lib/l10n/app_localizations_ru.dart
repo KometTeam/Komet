@@ -6520,6 +6520,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get kometSettingsAntiReadSubtitle => 'Нечиталка сообщений';
 
   @override
+  String get antiReadExceptionTitle => 'Исключение для Anti read';
+
+  @override
+  String get antiReadExceptionSubtitle =>
+      'Новые отметки о прочтении в этом чате отправляются даже при включённой нечитайке. Включение исключения не отправляет старые отметки сразу.';
+
+  @override
+  String get antiReadExceptionSaveFailed =>
+      'Не удалось сохранить исключение. Настройка в фоне или после перезапуска может остаться прежней.';
+
+  @override
   String get kometSettingsAntiStoryViewSubtitle =>
       'Смотреть истории так, чтобы автор не видел вас среди зрителей. Реакции и ответы он всё равно увидит';
 

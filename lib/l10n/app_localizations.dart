@@ -11546,6 +11546,24 @@ abstract class AppLocalizations {
   /// **'Read messages without marking them as read'**
   String get kometSettingsAntiReadSubtitle;
 
+  /// No description provided for @antiReadExceptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anti read exception'**
+  String get antiReadExceptionTitle;
+
+  /// No description provided for @antiReadExceptionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New read receipts are sent in this chat even when Anti read is enabled. Enabling this exception does not immediately send previous receipts.'**
+  String get antiReadExceptionSubtitle;
+
+  /// No description provided for @antiReadExceptionSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the exception. The background setting or the setting after restart may remain unchanged.'**
+  String get antiReadExceptionSaveFailed;
+
   /// No description provided for @kometSettingsAntiStoryViewSubtitle.
   ///
   /// In en, this message translates to:

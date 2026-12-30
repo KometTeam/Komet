@@ -1,4 +1,6 @@
 import '../api.dart';
+import '../../core/config/komet_settings.dart';
+import '../../core/storage/token_storage.dart';
 import '../../core/protocol/opcode_map.dart';
 import '../../core/protocol/packet.dart';
 import '../../core/utils/logger.dart';
@@ -13,14 +15,36 @@ class ChannelStats {
     int chatId,
     List<String> messageIds, {
     required bool countView,
+    required int accountId,
   }) async {
-    final payload = requestPayload(chatId, messageIds, countView: countView);
+    final epoch = TokenStorage.accountEpoch;
+    bool sameAccount() {
+      final current = TokenStorage.knownActiveAccountId;
+      return accountId > 0 &&
+          TokenStorage.accountEpoch == epoch &&
+          (current == null || current == accountId);
+    }
+
+    if (!sameAccount()) return const {};
+    final payload = requestPayload(
+      chatId,
+      messageIds,
+      countView:
+          countView &&
+          !KometSettings.readReceiptsStayLocalFor(accountId, chatId),
+    );
     if ((payload['messageIds'] as List).isEmpty) return const {};
     try {
       final packet = await api.sendRequest(
         Opcode.msgGetStat,
         payload,
         silent: true,
+        beforeSend: () {
+          if (!sameAccount()) throw StateError('Account changed');
+          if (KometSettings.readReceiptsStayLocalFor(accountId, chatId)) {
+            payload['readOnly'] = true;
+          }
+        },
       );
       return packet.isOk ? parseViews(packet.payload) : null;
     } on PacketError catch (e) {
