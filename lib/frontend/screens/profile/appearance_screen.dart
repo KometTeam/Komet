@@ -18,6 +18,7 @@ import '../../../core/utils/haptics.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../main.dart';
 import '../../widgets/settings_card.dart';
+import '../../widgets/main_navigation_settings_card.dart';
 import '../../widgets/spotlight.dart';
 import '../../../core/whats_new/spotlight_ids.dart';
 import '../../widgets/message_actions_style_card.dart';
@@ -116,6 +117,8 @@ class _AppearanceScreenState extends State<AppearanceScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
                 children: [
                   const _VisualStyleCard(),
+                  const SizedBox(height: 12),
+                  const MainNavigationSettingsCard(),
                   const SizedBox(height: 12),
                   _ColorPickerCard(
                     color: _color,

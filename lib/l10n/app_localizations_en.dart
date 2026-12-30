@@ -1051,6 +1051,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceTitle => 'Appearance';
 
   @override
+  String get appearanceNavigationTitle => 'Bottom navigation';
+
+  @override
+  String get appearanceNavigationSubtitle =>
+      'Choose which tabs to show. Chats and Settings are always available.';
+
+  @override
   String get appearanceVisualStyleTitle => 'Visual style';
 
   @override

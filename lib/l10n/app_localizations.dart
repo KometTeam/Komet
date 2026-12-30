@@ -2042,6 +2042,18 @@ abstract class AppLocalizations {
   /// **'Appearance'**
   String get appearanceTitle;
 
+  /// No description provided for @appearanceNavigationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom navigation'**
+  String get appearanceNavigationTitle;
+
+  /// No description provided for @appearanceNavigationSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which tabs to show. Chats and Settings are always available.'**
+  String get appearanceNavigationSubtitle;
+
   /// No description provided for @appearanceVisualStyleTitle.
   ///
   /// In en, this message translates to:

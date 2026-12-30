@@ -83,6 +83,7 @@ import '../../../core/config/app_frost.dart';
 import '../../../core/config/app_spectrum_background.dart';
 import '../../../core/config/app_nav_pill_style.dart';
 import '../../../core/config/app_bottom_navigation_style.dart';
+import '../../../core/config/app_main_navigation_tabs.dart';
 import '../../../core/cache/info_cache.dart';
 import '../../../core/cache/official_options.dart';
 import '../../../core/config/app_visual_style.dart';
@@ -257,7 +258,7 @@ class ChatListScreen extends StatefulWidget {
 
   static bool selectTab(int index) {
     final root = _root;
-    if (root == null || !root.mounted) return false;
+    if (root == null || !root.mounted || index < 0 || index > 3) return false;
     root._onNavTabSelected(index);
     return true;
   }
@@ -307,30 +308,36 @@ class _ChatListScreenState extends State<ChatListScreen>
 
   int _currentNavIndex = 0;
 
-  List<PillNavItem> _chatsNavItems(AppLocalizations l10n) => [
-    PillNavItem(
-      icon: Symbols.chat_bubble,
-      label: l10n.chatListNavChats,
-      spotlightId: SpotlightIds.navChats,
-    ),
-    PillNavItem(
-      icon: Symbols.call,
-      label: l10n.chatListNavCalls,
-      spotlightId: SpotlightIds.navCalls,
-    ),
-    PillNavItem(
-      icon: Symbols.person_pin,
-      label: l10n.chatListNavContacts,
-      spotlightId: SpotlightIds.navContacts,
-    ),
-    PillNavItem(
-      icon: Symbols.settings,
-      label: l10n.attachSheetSettings,
-      longPressable: true,
-      animationAsset: AppAnimations.settings,
-      spotlightId: SpotlightIds.navSettings,
-    ),
-  ];
+  List<int> get _visibleNavIndices => AppMainNavigationTabs.current.value
+      .visibleIndices(including: _currentNavIndex);
+
+  List<PillNavItem> _chatsNavItems(AppLocalizations l10n, List<int> indices) {
+    final items = [
+      PillNavItem(
+        icon: Symbols.chat_bubble,
+        label: l10n.chatListNavChats,
+        spotlightId: SpotlightIds.navChats,
+      ),
+      PillNavItem(
+        icon: Symbols.call,
+        label: l10n.chatListNavCalls,
+        spotlightId: SpotlightIds.navCalls,
+      ),
+      PillNavItem(
+        icon: Symbols.person_pin,
+        label: l10n.chatListNavContacts,
+        spotlightId: SpotlightIds.navContacts,
+      ),
+      PillNavItem(
+        icon: Symbols.settings,
+        label: l10n.attachSheetSettings,
+        longPressable: true,
+        animationAsset: AppAnimations.settings,
+        spotlightId: SpotlightIds.navSettings,
+      ),
+    ];
+    return [for (final index in indices) items[index]];
+  }
 
   double _navPageAnimStart = 0;
   double _navPageAnimEnd = 0;
@@ -1270,6 +1277,9 @@ class _ChatListScreenState extends State<ChatListScreen>
       duration: const Duration(milliseconds: 350),
       value: 1.0,
     );
+    if (ChatListScreen._root == this) {
+      AppMainNavigationTabs.current.addListener(_onNavTabsChanged);
+    }
     _shimmerController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
@@ -2192,6 +2202,7 @@ class _ChatListScreenState extends State<ChatListScreen>
     _typingSub?.cancel();
     _typingMsgSub?.cancel();
     _fabController.dispose();
+    AppMainNavigationTabs.current.removeListener(_onNavTabsChanged);
     _navPageAnimController.dispose();
     _storiesRevealController
       ..removeListener(_onStoriesRevealTick)
@@ -2213,22 +2224,19 @@ class _ChatListScreenState extends State<ChatListScreen>
     super.dispose();
   }
 
-  double _effectivePageNavRowT({
-    required double inactiveWidth,
-    required double Function(int index) bubbleLeftForIndex,
-  }) {
+  double _effectivePageNavRowT(PillNavGeometry geometry, List<int> indices) {
     if (_navDragging) {
-      final left = (_navDragBaseLeft + _navDragDx.value).clamp(
-        bubbleLeftForIndex(0),
-        bubbleLeftForIndex(3),
+      final left = _navDragBaseLeft + _navDragDx.value;
+      return ((left - 4) / geometry.inactiveWidth).clamp(
+        0.0,
+        (indices.length - 1).toDouble(),
       );
-      return ((left - 4) / inactiveWidth).clamp(0.0, 3.0);
     }
     if (_navPageAnimController.isAnimating) {
       final t = Curves.easeOutCubic.transform(_navPageAnimController.value);
       return ui.lerpDouble(_navPageAnimStart, _navPageAnimEnd, t)!;
     }
-    return _currentNavIndex.toDouble();
+    return max(0, indices.indexOf(_currentNavIndex)).toDouble();
   }
 
   double _navPageShift(int index, double position) {
@@ -2249,26 +2257,53 @@ class _ChatListScreenState extends State<ChatListScreen>
     return index < from ? -2.0 : 2.0;
   }
 
+  void _onNavTabsChanged() {
+    final visible = AppMainNavigationTabs.current.value.visibleIndices();
+    final selected = visible.contains(_currentNavIndex) ? _currentNavIndex : 0;
+    _snapNavTab(selected, visible);
+    if (selected == 0) _scheduleInformerPresentation();
+  }
+
+  void _snapNavTab(int index, List<int> indices) {
+    _navPageAnimController.stop();
+    setState(() {
+      _currentNavIndex = index;
+      _navDragging = false;
+      _navPageAnimStart = _navPageAnimEnd = indices.indexOf(index).toDouble();
+    });
+    _navPageAnimController.value = 1.0;
+    _navDragDx.value = 0;
+    if (ChatListScreen._root == this) activeNavTab.value = index;
+  }
+
   void _onNavTabSelected(int index) {
     if (index == _currentNavIndex && !_navPageAnimController.isAnimating) {
       return;
     }
     Haptics.selection();
-    double fromT;
-    if (_navPageAnimController.isAnimating) {
-      final t = Curves.easeOutCubic.transform(_navPageAnimController.value);
-      fromT = ui.lerpDouble(_navPageAnimStart, _navPageAnimEnd, t)!;
+    final previous = _visibleNavIndices;
+    final next = AppMainNavigationTabs.current.value.visibleIndices(
+      including: index,
+    );
+    if (_navDragging || !listEquals(previous, next)) {
+      _snapNavTab(index, next);
     } else {
-      fromT = _currentNavIndex.toDouble();
-    }
-    _navPageAnimStart = fromT;
-    _navPageAnimEnd = index.toDouble();
-    setState(() => _currentNavIndex = index);
-    activeNavTab.value = index;
-    if (AppMotion.enabled.value) {
-      _navPageAnimController.forward(from: 0);
-    } else {
-      _navPageAnimController.value = 1.0;
+      double fromT;
+      if (_navPageAnimController.isAnimating) {
+        final t = Curves.easeOutCubic.transform(_navPageAnimController.value);
+        fromT = ui.lerpDouble(_navPageAnimStart, _navPageAnimEnd, t)!;
+      } else {
+        fromT = previous.indexOf(_currentNavIndex).toDouble();
+      }
+      _navPageAnimStart = fromT;
+      _navPageAnimEnd = next.indexOf(index).toDouble();
+      setState(() => _currentNavIndex = index);
+      activeNavTab.value = index;
+      if (AppMotion.enabled.value) {
+        _navPageAnimController.forward(from: 0);
+      } else {
+        _navPageAnimController.value = 1.0;
+      }
     }
     if (index == 0) _scheduleInformerPresentation();
   }
@@ -3033,24 +3068,24 @@ class _ChatListScreenState extends State<ChatListScreen>
   }
 
   Widget _buildDockedBottomNav(
-    ColorScheme cs,
-    double navInnerW,
+    PillNavGeometry geometry,
     double bottomInset,
+    List<int> indices,
+    List<PillNavItem> items,
   ) {
-    final geometry = PillNavGeometry.fromInnerWidth(navInnerW, 4);
     final inactiveWidth = geometry.inactiveWidth;
     final bubbleW = geometry.activeWidth - 8;
 
     double bubbleLeftForIndex(int index) => index * inactiveWidth + 4;
 
     final minBubbleLeft = bubbleLeftForIndex(0);
-    final maxBubbleLeft = bubbleLeftForIndex(3);
+    final maxBubbleLeft = bubbleLeftForIndex(indices.length - 1);
 
     int indexForBubbleLeft(double left) {
       final cx = left + bubbleW / 2;
       var best = 0;
       var bestD = double.infinity;
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < indices.length; i++) {
         final c = bubbleLeftForIndex(i) + bubbleW / 2;
         final d = (c - cx).abs();
         if (d < bestD) {
@@ -3078,7 +3113,9 @@ class _ChatListScreenState extends State<ChatListScreen>
             _navDragDx.value = 0;
             setState(() {
               _navDragging = true;
-              _navDragBaseLeft = bubbleLeftForIndex(_currentNavIndex);
+              _navDragBaseLeft = bubbleLeftForIndex(
+                indices.indexOf(_currentNavIndex),
+              );
             });
           },
           onHorizontalDragUpdate: (details) {
@@ -3091,13 +3128,13 @@ class _ChatListScreenState extends State<ChatListScreen>
               minBubbleLeft,
               maxBubbleLeft,
             );
-            final next = indexForBubbleLeft(left);
-            _navDragDx.value = 0;
-            setState(() {
-              _currentNavIndex = next;
-              _navDragging = false;
-            });
-            activeNavTab.value = next;
+            final next = indices[indexForBubbleLeft(left)];
+            _snapNavTab(
+              next,
+              AppMainNavigationTabs.current.value.visibleIndices(
+                including: next,
+              ),
+            );
             if (next == 0) _scheduleInformerPresentation();
           },
           onHorizontalDragCancel: () {
@@ -3117,10 +3154,11 @@ class _ChatListScreenState extends State<ChatListScreen>
                             ) -
                             4) /
                         inactiveWidth
-                  : _currentNavIndex.toDouble();
+                  : max(0, indices.indexOf(_currentNavIndex)).toDouble();
               return ToastObstruction(
                 child: SlidingPillNav(
-                  items: _chatsNavItems(AppLocalizations.of(context)!),
+                  key: ValueKey(indices.join(',')),
+                  items: items,
                   position: position,
                   animationDuration: _navDragging
                       ? Duration.zero
@@ -3129,9 +3167,9 @@ class _ChatListScreenState extends State<ChatListScreen>
                   iconSize: 20,
                   labelGap: 4,
                   backdropKey: _frostBackdrop,
-                  onTap: _onNavTabSelected,
+                  onTap: (index) => _onNavTabSelected(indices[index]),
                   onItemLongPress: (index, pos) {
-                    if (index == 3) _openAccountSwitcher(pos);
+                    if (indices[index] == 3) _openAccountSwitcher(pos);
                   },
                 ),
               );
@@ -3196,26 +3234,21 @@ class _ChatListScreenState extends State<ChatListScreen>
                 bottomInset + (compactNav ? compactHeight + 12 : 90);
             final pageW = constraints.maxWidth;
             final pageH = constraints.maxHeight;
-            final navInnerW = pageW - 20;
-            final totalWeight = 5.2;
-            final unitWidth = navInnerW / totalWeight;
-            final inactiveWidth = unitWidth * 1.0;
-            double bubbleLeftForPageT(int index) {
-              double lo = 0;
-              for (int i = 0; i < index; i++) {
-                lo += inactiveWidth;
-              }
-              return lo + 4;
-            }
+            final indices = _visibleNavIndices;
+            final items = _chatsNavItems(
+              AppLocalizations.of(context)!,
+              indices,
+            );
+            final geometry = PillNavGeometry.fromInnerWidth(
+              pageW - 20,
+              indices.length,
+            );
 
             final pageMotion = Listenable.merge([
               _navPageAnimController,
               _navDragDx,
             ]);
-            double pagePosition() => _effectivePageNavRowT(
-              inactiveWidth: inactiveWidth,
-              bubbleLeftForIndex: bubbleLeftForPageT,
-            );
+            double pagePosition() => _effectivePageNavRowT(geometry, indices);
             Widget page(int index, Widget body) => RepaintBoundary(
               child: SizedBox(
                 width: pageW,
@@ -3240,10 +3273,7 @@ class _ChatListScreenState extends State<ChatListScreen>
                       ]),
                       child: const RepaintBoundary(child: SpectrumBackground()),
                       builder: (context, child) {
-                        final pageDisplayT = _effectivePageNavRowT(
-                          inactiveWidth: inactiveWidth,
-                          bubbleLeftForIndex: bubbleLeftForPageT,
-                        );
+                        final pageDisplayT = pagePosition();
                         return Transform.translate(
                           offset: Offset(
                             -pageDisplayT * pageW * SpectrumTuning.parallax,
@@ -3261,20 +3291,27 @@ class _ChatListScreenState extends State<ChatListScreen>
                     child: Stack(
                       children: [
                         for (var i = 0; i <= 3; i++)
-                          AnimatedBuilder(
-                            animation: pageMotion,
-                            child: page(
-                              i,
-                              i == 0
-                                  ? _getChatsBody(context)
-                                  : _navTab(i, contentBottomPadding),
-                            ),
-                            builder: (context, child) => Transform.translate(
-                              offset: Offset(
-                                _navPageShift(i, pagePosition()) * pageW,
-                                0,
+                          Offstage(
+                            offstage: !indices.contains(i),
+                            child: AnimatedBuilder(
+                              animation: pageMotion,
+                              child: page(
+                                indices.indexOf(i),
+                                i == 0
+                                    ? _getChatsBody(context)
+                                    : _navTab(i, contentBottomPadding),
                               ),
-                              child: child,
+                              builder: (context, child) => Transform.translate(
+                                offset: Offset(
+                                  _navPageShift(
+                                        indices.indexOf(i),
+                                        pagePosition(),
+                                      ) *
+                                      pageW,
+                                  0,
+                                ),
+                                child: child,
+                              ),
                             ),
                           ),
                       ],
@@ -3289,27 +3326,27 @@ class _ChatListScreenState extends State<ChatListScreen>
                       bottom: 0,
                       child: ToastObstruction(
                         child: CompactBottomNavigationBar(
-                          items: _chatsNavItems(AppLocalizations.of(context)!),
-                          currentIndex: _currentNavIndex,
-                          onTap: _onNavTabSelected,
+                          key: ValueKey(indices.join(',')),
+                          items: items,
+                          currentIndex: indices.indexOf(_currentNavIndex),
+                          onTap: (index) => _onNavTabSelected(indices[index]),
                           onItemLongPress: (index, position) {
-                            if (index == 3) _openAccountSwitcher(position);
+                            if (indices[index] == 3) {
+                              _openAccountSwitcher(position);
+                            }
                           },
                         ),
                       ),
                     ),
                 ] else
-                  _buildDockedBottomNav(cs, navInnerW, bottomInset),
+                  _buildDockedBottomNav(geometry, bottomInset, indices, items),
                 AnimatedBuilder(
                   animation: Listenable.merge([
                     _fabController,
                     _navPageAnimController,
                   ]),
                   builder: (context, _) {
-                    final pageDisplayT = _effectivePageNavRowT(
-                      inactiveWidth: inactiveWidth,
-                      bubbleLeftForIndex: bubbleLeftForPageT,
-                    );
+                    final pageDisplayT = pagePosition();
                     final showChatsFab =
                         !_isSelectionMode &&
                         !(compactNav && keyboardVisible) &&
