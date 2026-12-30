@@ -12038,6 +12038,30 @@ abstract class AppLocalizations {
   /// **'Search returned nothing...'**
   String get searchViewNoResults;
 
+  /// No description provided for @searchViewSelectDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Select date'**
+  String get searchViewSelectDate;
+
+  /// No description provided for @searchViewClearDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear date filter'**
+  String get searchViewClearDate;
+
+  /// No description provided for @searchViewCachedDateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached text only, up to 200 matches'**
+  String get searchViewCachedDateHint;
+
+  /// No description provided for @searchViewCachedDateEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No cached text matches for this date'**
+  String get searchViewCachedDateEmpty;
+
   /// No description provided for @adaptiveShellSelectChat.
   ///
   /// In en, this message translates to:
