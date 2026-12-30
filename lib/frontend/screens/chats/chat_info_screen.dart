@@ -36,6 +36,7 @@ import '../../widgets/attachment/photo_hero.dart';
 import '../../widgets/avatar_gallery.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../widgets/chat_info/chat_tones_card.dart';
+import '../../widgets/chat_info/contact_profile_metadata_card.dart';
 import '../../widgets/chat_info/shared_content_tabs.dart';
 import '../../widgets/connection_status.dart';
 import '../../widgets/custom_notification.dart';
@@ -1104,6 +1105,7 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
   }
 
   Widget _buildBody(ColorScheme cs) {
+    final peerId = _otherId;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -1115,6 +1117,19 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
             _buildActions(cs),
             const SizedBox(height: 16),
             _buildPersistentInfo(cs),
+            if (widget.chatType == 'DIALOG' &&
+                peerId != null &&
+                peerId != 0) ...[
+              Builder(
+                builder: (rowContext) => ContactProfileMetadataCard(
+                  userId: peerId,
+                  registrationTime: _contactData?.raw['registrationTime'],
+                  onCopyId: () =>
+                      unawaited(_copyInfoValue(rowContext, '$peerId')),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
             if (TonePicker.instance.supported &&
                 _myId != 0 &&
                 widget.chatId != 0) ...[
