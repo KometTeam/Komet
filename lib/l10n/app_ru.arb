@@ -42,7 +42,6 @@
   "languageServerSubtitle": "При включении переключателя названия встроенных папок, уведомления о серверных ошибках и некоторые встроенные элементы будут на выбранном вами языке. По умолчанию они не переводятся.",
   "selectCountryTitle": "Выберите страну",
   "selectCountrySearchHint": "Поиск страны…",
-  "codeConfirmationCheckMaxChat": "Проверьте чат «Коды подтверждения» в МАХ.",
   "codeResendInSeconds": "Отправить повторно через {seconds} сек.",
   "@codeResendInSeconds": {
     "placeholders": {
@@ -54,7 +53,7 @@
   "codeResendSms": "Выслать код повторно",
   "codeError2faMissing": "Ошибка: отсутствуют данные для 2FA",
   "codeErrorInvalid": "Неверный код",
-  "codeConfirmation2faWarning": "По умолчанию код приходит в МАХ. Если код не приходит по SMS - не заходите в Komet/MAX 30 минут, и попробуйте заново.",
+  "codeConfirmation2faWarning": "Если код не приходит по SMS - не заходите в Komet/MAX 30 минут, и попробуйте заново.",
   "proxySettingsTitle": "Прокси",
   "proxyTypeNone": "Выключен",
   "proxyTypeSocks5": "SOCKS5",
@@ -1818,7 +1817,7 @@
   "codeConfirmationRefreshFailed": "Не удалось обновить код: {error}",
   "codeConfirmationNewCodeSent": "Выслали новый код",
   "codeConfirmationCodeExpired": "Код устарел — выслали новый",
-  "codeConfirmationIncomingCall": "Звоним на ваш номер. Введите последние 6 цифр входящего номера. Если звонка нет, проверьте SMS и чат «Коды подтверждения» в МАХ.",
+  "codeConfirmationIncomingCall": "Звоним на ваш номер. Введите последние 6 цифр входящего номера. Если звонка нет, проверьте SMS.",
   "callOutDescription": "Позвоните с этого номера на номер ниже, чтобы подтвердить вход. Дождитесь ответа робота и следуйте его подсказкам.",
   "callOutWaitingNumber": "Получаем номер для звонка…",
   "callOutTapToCopy": "Нажмите, чтобы скопировать",

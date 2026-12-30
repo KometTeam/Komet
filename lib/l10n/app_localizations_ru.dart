@@ -140,10 +140,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get selectCountrySearchHint => 'Поиск страны…';
 
   @override
-  String get codeConfirmationCheckMaxChat =>
-      'Проверьте чат «Коды подтверждения» в МАХ.';
-
-  @override
   String codeResendInSeconds(int seconds) {
     return 'Отправить повторно через $seconds сек.';
   }
@@ -159,7 +155,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get codeConfirmation2faWarning =>
-      'По умолчанию код приходит в МАХ. Если код не приходит по SMS - не заходите в Komet/MAX 30 минут, и попробуйте заново.';
+      'Если код не приходит по SMS - не заходите в Komet/MAX 30 минут, и попробуйте заново.';
 
   @override
   String get proxySettingsTitle => 'Прокси';
@@ -5721,7 +5717,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get codeConfirmationIncomingCall =>
-      'Звоним на ваш номер. Введите последние 6 цифр входящего номера. Если звонка нет, проверьте SMS и чат «Коды подтверждения» в МАХ.';
+      'Звоним на ваш номер. Введите последние 6 цифр входящего номера. Если звонка нет, проверьте SMS.';
 
   @override
   String get callOutDescription =>

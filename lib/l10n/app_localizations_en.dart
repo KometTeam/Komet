@@ -139,10 +139,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectCountrySearchHint => 'Search countries…';
 
   @override
-  String get codeConfirmationCheckMaxChat =>
-      'Check the “Verification codes” chat in MAX.';
-
-  @override
   String codeResendInSeconds(int seconds) {
     return 'Resend in $seconds s.';
   }
@@ -5673,7 +5669,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get codeConfirmationIncomingCall =>
-      'We\'re calling your number. Enter the last 6 digits of the incoming number. If there\'s no call, check SMS and the “Verification codes” chat in MAX.';
+      'We\'re calling your number. Enter the last 6 digits of the incoming number. If there\'s no call, check SMS.';
 
   @override
   String get callOutDescription =>

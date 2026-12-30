@@ -424,18 +424,18 @@ class _CodeConfirmationScreenState extends State<CodeConfirmationScreen>
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        _codeArrivesByCall
-                            ? l10n.codeConfirmationIncomingCall
-                            : l10n.codeConfirmationCheckMaxChat,
-                        style: TextStyle(
-                          color: cs.outline,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w400,
-                          height: 1.4,
+                      if (_codeArrivesByCall) ...[
+                        Text(
+                          l10n.codeConfirmationIncomingCall,
+                          style: TextStyle(
+                            color: cs.outline,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w400,
+                            height: 1.4,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
+                        const SizedBox(height: 12),
+                      ],
                       AnimatedBuilder(
                         animation: _shakeAnimation,
                         builder: (context, child) => Transform.translate(

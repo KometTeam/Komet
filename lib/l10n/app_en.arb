@@ -42,7 +42,6 @@
   "languageServerSubtitle": "When on, built-in folder names, server error messages and some other built-in elements come in the language you chose. By default they are not translated.",
   "selectCountryTitle": "Select country",
   "selectCountrySearchHint": "Search countries…",
-  "codeConfirmationCheckMaxChat": "Check the “Verification codes” chat in MAX.",
   "codeResendInSeconds": "Resend in {seconds} s.",
   "@codeResendInSeconds": {
     "placeholders": {
@@ -2260,7 +2259,7 @@
   "@codeConfirmationRefreshFailed": {"placeholders": {"error": {"type": "String"}}},
   "codeConfirmationNewCodeSent": "We sent a new code",
   "codeConfirmationCodeExpired": "The code expired — we sent a new one",
-  "codeConfirmationIncomingCall": "We're calling your number. Enter the last 6 digits of the incoming number. If there's no call, check SMS and the “Verification codes” chat in MAX.",
+  "codeConfirmationIncomingCall": "We're calling your number. Enter the last 6 digits of the incoming number. If there's no call, check SMS.",
   "callOutDescription": "Call the number below from this number to confirm sign-in. Wait for the robot to answer and follow its prompts.",
   "callOutWaitingNumber": "Getting a number to call…",
   "callOutTapToCopy": "Tap to copy",

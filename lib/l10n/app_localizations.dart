@@ -344,12 +344,6 @@ abstract class AppLocalizations {
   /// **'Search countries…'**
   String get selectCountrySearchHint;
 
-  /// No description provided for @codeConfirmationCheckMaxChat.
-  ///
-  /// In en, this message translates to:
-  /// **'Check the “Verification codes” chat in MAX.'**
-  String get codeConfirmationCheckMaxChat;
-
   /// No description provided for @codeResendInSeconds.
   ///
   /// In en, this message translates to:
@@ -10265,7 +10259,7 @@ abstract class AppLocalizations {
   /// No description provided for @codeConfirmationIncomingCall.
   ///
   /// In en, this message translates to:
-  /// **'We\'re calling your number. Enter the last 6 digits of the incoming number. If there\'s no call, check SMS and the “Verification codes” chat in MAX.'**
+  /// **'We\'re calling your number. Enter the last 6 digits of the incoming number. If there\'s no call, check SMS.'**
   String get codeConfirmationIncomingCall;
 
   /// No description provided for @callOutDescription.
