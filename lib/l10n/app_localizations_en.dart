@@ -4776,6 +4776,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatScreenMenuMute => 'Disable notifications';
 
   @override
+  String get quickRepliesTitle => 'Quick replies';
+
+  @override
+  String get quickRepliesHint =>
+      'Templates are saved locally for this account. Tap to append to your draft without sending.';
+
+  @override
+  String get quickRepliesEmpty => 'No templates yet';
+
+  @override
+  String get quickRepliesAdd => 'Add template';
+
+  @override
+  String get quickRepliesEdit => 'Edit template';
+
+  @override
+  String get quickRepliesDelete => 'Delete template';
+
+  @override
+  String get quickRepliesDeleteConfirm => 'Delete this saved template?';
+
+  @override
+  String get quickRepliesName => 'Name';
+
+  @override
+  String get quickRepliesText => 'Message text';
+
+  @override
+  String get quickRepliesSave => 'Save template';
+
+  @override
+  String get quickRepliesInvalid =>
+      'Enter a name and a non-empty message within the size limits.';
+
+  @override
+  String get quickRepliesError =>
+      'Could not load or update templates. No message was sent.';
+
+  @override
+  String get quickRepliesRetry => 'Retry';
+
+  @override
   String get chatScreenMenuSendMoney => 'Send money';
 
   @override

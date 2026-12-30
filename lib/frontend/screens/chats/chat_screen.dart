@@ -30,6 +30,8 @@ import 'package:komet/frontend/screens/contacts/open_contact_profile.dart';
 import 'package:komet/frontend/screens/chats/chat_list_screen.dart';
 import 'package:komet/frontend/screens/chats/poll_create_screen.dart';
 import 'package:komet/frontend/widgets/custom_notification.dart';
+import 'package:komet/frontend/widgets/quick_replies_dialog.dart';
+import 'package:komet/core/storage/quick_reply_store.dart';
 import 'package:komet/frontend/widgets/keyboard_cover.dart';
 import 'package:komet/frontend/widgets/hint_bubble.dart';
 import 'package:komet/frontend/widgets/undo_notification.dart';
@@ -4431,6 +4433,25 @@ class _ChatScreenState extends State<_ChatScreenBody>
     );
   }
 
+  bool get _canUseQuickReplies => _canReply && !_screen.preview &&
+      !_commentsMode && !_selectionMode && _selectedCommand == null &&
+      _myId > 0 && TokenStorage.knownActiveAccountId == _myId;
+
+  Future<void> _openQuickReplies() async {
+    if (!_canUseQuickReplies) return;
+    final owner = _myId;
+    final epoch = TokenStorage.accountEpoch;
+    bool allowed() => mounted && _canUseQuickReplies && _myId == owner &&
+        TokenStorage.accountEpoch == epoch;
+    final text = await showQuickRepliesDialog(context, QuickReplyStore(owner, allowed));
+    if (text == null || !allowed()) return;
+    final draft = QuickReply.appendToDraft(_messageController.text, text);
+    if (_refuseTooLong(draft)) return;
+    _messageController.value = TextEditingValue(text: draft,
+      selection: TextSelection.collapsed(offset: draft.length));
+    _messageFocusNode.requestFocus();
+  }
+
   void _openChatMenu(BuildContext btnContext) {
     final box = btnContext.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
@@ -4455,6 +4476,12 @@ class _ChatScreenState extends State<_ChatScreenBody>
           label: l10n.chatInfoMembersSearchHint,
           onTap: _openSearch,
         ),
+        if (_canUseQuickReplies)
+          ChatMenuItem(
+            icon: Symbols.quickreply,
+            label: l10n.quickRepliesTitle,
+            onTap: () => unawaited(_openQuickReplies()),
+          ),
         if (_canSendMoney)
           ChatMenuItem(
             icon: Symbols.currency_ruble,

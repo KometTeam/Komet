@@ -841,6 +841,28 @@ class AppDatabase {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  static Future<bool> replaceSyncValueIfUnchanged(
+    int accountId,
+    String key,
+    String? expected,
+    String value, {
+    required bool Function() stillCurrent,
+  }) async {
+    final db = await _instance;
+    return db.transaction((txn) async {
+      final rows = await txn.query('sync_state',
+        columns: ['value'],
+        where: 'account_id = ? AND key = ?',
+        whereArgs: [accountId, key], limit: 1);
+      final actual = rows.isEmpty ? null : rows.first['value'];
+      if (actual != expected || !stillCurrent()) return false;
+      await txn.insert('sync_state', {
+        'account_id': accountId, 'key': key, 'value': value,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      return true;
+    });
+  }
+
   static Future<String?> getSyncValue(int accountId, String key) async {
     final db = await _instance;
     final rows = await db.query(

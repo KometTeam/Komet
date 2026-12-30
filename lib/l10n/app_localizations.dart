@@ -8720,6 +8720,84 @@ abstract class AppLocalizations {
   /// **'Disable notifications'**
   String get chatScreenMenuMute;
 
+  /// No description provided for @quickRepliesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick replies'**
+  String get quickRepliesTitle;
+
+  /// No description provided for @quickRepliesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates are saved locally for this account. Tap to append to your draft without sending.'**
+  String get quickRepliesHint;
+
+  /// No description provided for @quickRepliesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No templates yet'**
+  String get quickRepliesEmpty;
+
+  /// No description provided for @quickRepliesAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add template'**
+  String get quickRepliesAdd;
+
+  /// No description provided for @quickRepliesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit template'**
+  String get quickRepliesEdit;
+
+  /// No description provided for @quickRepliesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete template'**
+  String get quickRepliesDelete;
+
+  /// No description provided for @quickRepliesDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this saved template?'**
+  String get quickRepliesDeleteConfirm;
+
+  /// No description provided for @quickRepliesName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get quickRepliesName;
+
+  /// No description provided for @quickRepliesText.
+  ///
+  /// In en, this message translates to:
+  /// **'Message text'**
+  String get quickRepliesText;
+
+  /// No description provided for @quickRepliesSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save template'**
+  String get quickRepliesSave;
+
+  /// No description provided for @quickRepliesInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name and a non-empty message within the size limits.'**
+  String get quickRepliesInvalid;
+
+  /// No description provided for @quickRepliesError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load or update templates. No message was sent.'**
+  String get quickRepliesError;
+
+  /// No description provided for @quickRepliesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get quickRepliesRetry;
+
   /// No description provided for @chatScreenMenuSendMoney.
   ///
   /// In en, this message translates to:
