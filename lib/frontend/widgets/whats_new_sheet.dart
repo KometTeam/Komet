@@ -25,6 +25,7 @@ Future<void> showWhatsNewSheet(BuildContext context, String version) async {
     shape: kSheetShape,
     builder: (_) => _WhatsNewSheet(version: version, document: document),
   );
+  await WhatsNew.dismiss();
 }
 
 class _WhatsNewSheet extends StatefulWidget {
