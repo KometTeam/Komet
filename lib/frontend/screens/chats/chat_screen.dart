@@ -64,9 +64,12 @@ import '../../../core/crypto/outgoing_message_policy.dart';
 import '../../../core/storage/chat_encryption_store.dart';
 import '../../../core/storage/chat_wallpaper_store.dart';
 import '../../../core/storage/token_storage.dart';
+import '../../../core/storage/chat_personal_note_store.dart';
+import '../../widgets/chat_personal_note_dialog.dart';
 import '../../../core/storage/draft_store.dart';
 import '../../../core/utils/desktop_platform.dart';
 import '../../../core/storage/archived_chats_store.dart';
+import '../../../core/security/archive_lock.dart';
 import '../../../core/cache/chat_scroll_memory.dart';
 import '../../../core/cache/info_cache.dart';
 import '../../../core/links/message_link_token.dart';
@@ -4457,6 +4460,27 @@ class _ChatScreenState extends State<_ChatScreenBody>
     _messageFocusNode.requestFocus();
   }
 
+  bool get _canOpenPersonalNote =>
+      !_screen.preview &&
+      !_previewChat &&
+      !_commentsMode &&
+      !_selectionMode &&
+      _myId > 0 &&
+      TokenStorage.knownActiveAccountId == _myId &&
+      !AppLock.instance.locked.value &&
+      !(ArchiveLock.instance.enabled.value &&
+          ArchiveLock.instance.locked.value &&
+          ArchivedChatsStore.instance.isArchived(_myId, _screen.chatId));
+
+  Future<void> _openPersonalNote() async {
+    if (!_canOpenPersonalNote) return;
+    final owner = _myId;
+    final epoch = TokenStorage.accountEpoch;
+    bool allowed() => mounted && _canOpenPersonalNote && _myId == owner &&
+        TokenStorage.accountEpoch == epoch;
+    await showChatPersonalNoteDialog(context, ChatPersonalNoteStore(owner, _screen.chatId, allowed));
+  }
+
   void _openChatMenu(BuildContext btnContext) {
     final box = btnContext.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
@@ -4486,6 +4510,12 @@ class _ChatScreenState extends State<_ChatScreenBody>
             icon: Symbols.quickreply,
             label: l10n.quickRepliesTitle,
             onTap: () => unawaited(_openQuickReplies()),
+          ),
+        if (_canOpenPersonalNote)
+          ChatMenuItem(
+            icon: Symbols.note_alt,
+            label: l10n.personalChatNoteTitle,
+            onTap: () => unawaited(_openPersonalNote()),
           ),
         if (_canSendMoney)
           ChatMenuItem(

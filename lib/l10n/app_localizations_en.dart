@@ -4838,6 +4838,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatScreenMenuChangeWallpaper => 'Change wallpaper';
 
   @override
+  String get personalChatNoteTitle => 'Personal note';
+
+  @override
+  String get personalChatNoteHint =>
+      'Stored locally in the secure storage of this device; never sent to the chat.';
+
+  @override
+  String get personalChatNoteText => 'Note';
+
+  @override
+  String get personalChatNoteSave => 'Save note';
+
+  @override
+  String get personalChatNoteDelete => 'Delete note';
+
+  @override
+  String get personalChatNoteDeleteConfirm => 'Delete this personal note?';
+
+  @override
+  String get personalChatNoteInvalid => 'Enter non-empty text up to 16 KB.';
+
+  @override
+  String get personalChatNoteError =>
+      'The note could not be saved or read. Reload before making changes.';
+
+  @override
+  String get personalChatNoteUnavailable => 'This chat is no longer available.';
+
+  @override
+  String get personalChatNoteHidden =>
+      'This note is hidden while the app is in the background.';
+
+  @override
+  String get personalChatNoteReload => 'Reload saved note';
+
+  @override
+  String get personalChatNoteSaved => 'Personal note updated';
+
+  @override
   String get chatScreenMenuEncryption => 'Message encryption';
 
   @override

@@ -4877,6 +4877,45 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatScreenMenuChangeWallpaper => 'Изменить обои';
 
   @override
+  String get personalChatNoteTitle => 'Личная заметка';
+
+  @override
+  String get personalChatNoteHint =>
+      'Заметка хранится в защищённом хранилище этого устройства и не отправляется в чат.';
+
+  @override
+  String get personalChatNoteText => 'Заметка';
+
+  @override
+  String get personalChatNoteSave => 'Сохранить заметку';
+
+  @override
+  String get personalChatNoteDelete => 'Удалить заметку';
+
+  @override
+  String get personalChatNoteDeleteConfirm => 'Удалить эту личную заметку?';
+
+  @override
+  String get personalChatNoteInvalid => 'Введите непустой текст до 16 КБ.';
+
+  @override
+  String get personalChatNoteError =>
+      'Не удалось сохранить или прочитать заметку. Перечитайте её перед изменениями.';
+
+  @override
+  String get personalChatNoteUnavailable => 'Этот чат больше недоступен.';
+
+  @override
+  String get personalChatNoteHidden =>
+      'Заметка скрыта, пока приложение находится в фоне.';
+
+  @override
+  String get personalChatNoteReload => 'Перечитать заметку';
+
+  @override
+  String get personalChatNoteSaved => 'Личная заметка обновлена';
+
+  @override
   String get chatScreenMenuEncryption => 'Шифрование сообщений';
 
   @override
