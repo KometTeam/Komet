@@ -11558,6 +11558,12 @@ abstract class AppLocalizations {
   /// **'Read messages without marking them as read'**
   String get kometSettingsAntiReadSubtitle;
 
+  String get antiReadExceptionTitle;
+
+  String get antiReadExceptionSubtitle;
+
+  String get antiReadExceptionSaveFailed;
+
   /// No description provided for @kometSettingsAntiStoryViewSubtitle.
   ///
   /// In en, this message translates to:

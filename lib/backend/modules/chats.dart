@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../core/config/komet_settings.dart';
+import '../../core/config/config.dart';
 import '../../core/protocol/opcode_map.dart';
 import '../../core/protocol/packet.dart';
 import '../../core/push/push_service.dart';
@@ -587,23 +588,25 @@ class ChatsModule {
     String messageId,
     int mark,
   ) async {
+    final accountEpoch = TokenStorage.accountEpoch;
     final chat = await _chatForUpdate(accountId, chatId);
     if (chat == null || chat.unreadCount == 0) return;
 
-    final readsStayLocal = _readsStayLocal;
-    if (_readsHeldLocally) {
+    final heldBeforeSend = KometSettings.readsHeldLocallyFor(accountId, chatId);
+    if (heldBeforeSend) {
       await _rememberLocalRead(accountId, chat, messageId, mark, left: 0);
     }
-    final msgIdNum = int.tryParse(messageId);
-    if (msgIdNum != null && !readsStayLocal) {
-      try {
-        await api.sendRequest(Opcode.chatMark, {
-          'type': 'READ_MESSAGE',
-          'chatId': chatId,
-          'messageId': msgIdNum,
-          'mark': mark,
-        }, silent: true);
-      } catch (_) {}
+    await _sendReadMark(
+      api,
+      accountId,
+      chatId,
+      messageId,
+      mark,
+      accountEpoch,
+    );
+    if (!heldBeforeSend &&
+        KometSettings.readsHeldLocallyFor(accountId, chatId)) {
+      await _rememberLocalRead(accountId, chat, messageId, mark, left: 0);
     }
 
     if (!await _commitOwnRead(accountId, chatId, mark: mark, unread: 0)) {
@@ -621,21 +624,18 @@ class ChatsModule {
     int mark, {
     required int remaining,
   }) async {
-    final readsStayLocal = _readsStayLocal;
-    final msgIdNum = int.tryParse(messageId);
-    if (msgIdNum != null && !readsStayLocal) {
-      try {
-        await api.sendRequest(Opcode.chatMark, {
-          'type': 'READ_MESSAGE',
-          'chatId': chatId,
-          'messageId': msgIdNum,
-          'mark': mark,
-        }, silent: true);
-      } catch (_) {}
-    }
+    final accountEpoch = TokenStorage.accountEpoch;
+    await _sendReadMark(
+      api,
+      accountId,
+      chatId,
+      messageId,
+      mark,
+      accountEpoch,
+    );
 
     final next = remaining < 0 ? 0 : remaining;
-    if (_readsHeldLocally) {
+    if (KometSettings.readsHeldLocallyFor(accountId, chatId)) {
       final chat = await _chatForUpdate(accountId, chatId);
       if (chat == null) return;
       await _rememberLocalRead(accountId, chat, messageId, mark, left: next);
@@ -644,6 +644,53 @@ class ChatsModule {
       return;
     }
     if (next == 0) unawaited(PushService.clearChatNotification(chatId));
+  }
+
+  static bool _sameReadAccount(int accountId, int accountEpoch) {
+    final active = TokenStorage.knownActiveAccountId;
+    return accountId > 0 &&
+        TokenStorage.accountEpoch == accountEpoch &&
+        (active == null || accountId == active);
+  }
+
+  Future<void> _sendReadMark(
+    Api api,
+    int accountId,
+    int chatId,
+    String messageId,
+    int mark,
+    int accountEpoch,
+  ) async {
+    final msgIdNum = int.tryParse(messageId);
+    bool canSend() =>
+        _sameReadAccount(accountId, accountEpoch) &&
+        !KometSettings.readReceiptsStayLocalFor(accountId, chatId);
+    if (msgIdNum == null || !canSend()) return;
+    try {
+      if (api.state == SessionState.connecting) {
+        final settled = await api.stateStream
+            .firstWhere(
+              (state) =>
+                  state == SessionState.online ||
+                  state == SessionState.disconnected,
+            )
+            .timeout(ServerConfig.requestTimeout);
+        if (settled != SessionState.online || !canSend()) return;
+      }
+      await api.sendRequest(
+        Opcode.chatMark,
+        {
+          'type': 'READ_MESSAGE',
+          'chatId': chatId,
+          'messageId': msgIdNum,
+          'mark': mark,
+        },
+        silent: true,
+        beforeSend: () {
+          if (!canSend()) throw StateError('Read receipt policy changed');
+        },
+      );
+    } catch (_) {}
   }
 
   static const int _inlineParticipantsEncodeLimit = 512;
@@ -1026,10 +1073,6 @@ class ChatsModule {
     unawaited(ChatInfoFetch.get(chatId));
   }
 
-  static bool get _readsStayLocal => KometSettings.readReceiptsStayLocal;
-
-  static bool get _readsHeldLocally => KometSettings.readsHeldLocally;
-
   Future<void> _rememberLocalRead(
     int accountId,
     CachedChat chat,
@@ -1052,7 +1095,10 @@ class ChatsModule {
     final local = GhostReadStore.instance.of(accountId, server.id);
     if (local == null) return server;
     final serverMark = server.participants[accountId] ?? 0;
-    if (!local.outranks(serverMark, held: _readsHeldLocally)) {
+    if (!local.outranks(
+      serverMark,
+      held: KometSettings.readsHeldLocallyFor(accountId, server.id),
+    )) {
       unawaited(GhostReadStore.instance.forget(accountId, server.id));
       return server;
     }
@@ -1082,7 +1128,9 @@ class ChatsModule {
   }) {
     final local = GhostReadStore.instance.of(accountId, chatId);
     if (local == null) return serverUnread;
-    if (!local.keptBy(held: _readsHeldLocally)) {
+    if (!local.keptBy(
+      held: KometSettings.readsHeldLocallyFor(accountId, chatId),
+    )) {
       unawaited(GhostReadStore.instance.forget(accountId, chatId));
       return serverUnread;
     }
@@ -1101,27 +1149,50 @@ class ChatsModule {
     int chatId, {
     int? accountId,
   }) async {
+    final accountEpoch = TokenStorage.accountEpoch;
     var owner = accountId ?? TokenStorage.knownActiveAccountId;
     owner ??= await TokenStorage.getActiveAccountId();
     if (owner == null) return;
     await GhostReadStore.instance.load();
-    await _revealStoredRead(api, owner, chatId);
+    await _revealStoredRead(api, owner, chatId, accountEpoch);
   }
 
   Future<void> revealAllLocalReads(Api api, {int? accountId}) async {
+    if (KometSettings.readsHeldLocally) return;
+    final accountEpoch = TokenStorage.accountEpoch;
     var owner = accountId ?? TokenStorage.knownActiveAccountId;
     owner ??= await TokenStorage.getActiveAccountId();
     if (owner == null) return;
     await GhostReadStore.instance.load();
     final entries = GhostReadStore.instance.snapshot();
     for (final entry in entries) {
+      if (KometSettings.readsHeldLocally ||
+          !_sameReadAccount(owner, accountEpoch)) {
+        return;
+      }
       if (entry.accountId != owner) continue;
-      await _revealStoredRead(api, owner, entry.chatId);
+      await _revealStoredRead(
+        api,
+        owner,
+        entry.chatId,
+        accountEpoch,
+        automatic: true,
+      );
     }
   }
 
-  Future<bool> _revealStoredRead(Api api, int accountId, int chatId) async {
-    if (KometSettings.ghostMode.value) return false;
+  Future<bool> _revealStoredRead(
+    Api api,
+    int accountId,
+    int chatId,
+    int accountEpoch, {
+    bool automatic = false,
+  }) async {
+    bool canSend() =>
+        _sameReadAccount(accountId, accountEpoch) &&
+        !KometSettings.ghostMode.value &&
+        (!automatic || !KometSettings.antiRead.value);
+    if (!canSend()) return false;
     final read = GhostReadStore.instance.of(accountId, chatId);
     if (read == null || !read.needsReveal) return true;
     var messageId = int.tryParse(read.messageId ?? '');
@@ -1130,19 +1201,28 @@ class ChatsModule {
       if (rows.isNotEmpty) {
         final chat = CachedChat.fromDbRow(rows.first);
         final lastTime = chat.lastMsgTime;
-        if (chat.lastMsgId != null && lastTime != null && lastTime <= read.mark) {
+        if (chat.lastMsgId != null &&
+            lastTime != null &&
+            lastTime <= read.mark) {
           messageId = chat.lastMsgId;
         }
       }
     }
-    if (messageId == null) return false;
+    if (messageId == null || !canSend()) return false;
     try {
-      final response = await api.sendRequest(Opcode.chatMark, {
-        'type': 'READ_MESSAGE',
-        'chatId': chatId,
-        'messageId': messageId,
-        'mark': read.mark,
-      }, silent: true);
+      final response = await api.sendRequest(
+        Opcode.chatMark,
+        {
+          'type': 'READ_MESSAGE',
+          'chatId': chatId,
+          'messageId': messageId,
+          'mark': read.mark,
+        },
+        silent: true,
+        beforeSend: () {
+          if (!canSend()) throw StateError('Read receipt policy changed');
+        },
+      );
       if (!response.isOk) return false;
       await GhostReadStore.instance.markRevealed(accountId, chatId, read.mark);
       return true;
@@ -1287,7 +1367,7 @@ class ChatsModule {
 
   // #***! при обрыве чистим кэши, пока нас не было всё устарело
   void _handleSessionState(Api api, SessionState state) {
-    if (state == SessionState.online && !_readsHeldLocally) {
+    if (state == SessionState.online && !KometSettings.readsHeldLocally) {
       unawaited(revealAllLocalReads(api));
     }
     if (state == SessionState.disconnected) {
@@ -1869,7 +1949,11 @@ class ChatsModule {
         ? GhostReadStore.instance.of(accountId, chatId)
         : null;
     final keepsLocal =
-        local != null && local.outranks(mark, held: _readsHeldLocally);
+        local != null &&
+        local.outranks(
+          mark,
+          held: KometSettings.readsHeldLocallyFor(accountId, chatId),
+        );
     if (local != null && !keepsLocal) {
       await GhostReadStore.instance.forget(accountId, chatId);
     }

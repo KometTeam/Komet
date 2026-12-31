@@ -1,7 +1,66 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:komet/backend/api.dart';
+import 'package:komet/core/config/komet_settings.dart';
+import 'package:komet/core/protocol/packet.dart';
+import 'package:komet/core/storage/token_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:komet/backend/modules/channel_stats.dart';
 import 'package:komet/backend/modules/channel_suggestions.dart';
 import 'package:komet/core/utils/format.dart';
+
+class _ViewsApi extends Api {
+  final requests = <Map<dynamic, dynamic>>[];
+  Future<void> Function()? beforeDispatch;
+
+  @override
+  Future<Packet> sendRequest(
+    int opcode,
+    Map<dynamic, dynamic> payload, {
+    bool silent = false,
+    void Function()? beforeSend,
+  }) async {
+    await beforeDispatch?.call();
+    beforeSend?.call();
+    requests.add(Map.of(payload));
+    return Packet(cmd: CmdType.ok, payload: const {});
+  }
+}
+
+class _ConnectingViewsApi extends _ViewsApi {
+  final states = StreamController<SessionState>.broadcast();
+  SessionState currentState = SessionState.connecting;
+
+  @override
+  SessionState get state => currentState;
+
+  @override
+  Stream<SessionState> get stateStream => states.stream;
+
+  void settle(SessionState state) {
+    currentState = state;
+    states.add(state);
+  }
+
+  @override
+  Future<Packet> sendRequest(
+    int opcode,
+    Map<dynamic, dynamic> payload, {
+    bool silent = false,
+    void Function()? beforeSend,
+  }) async {
+    if (currentState != SessionState.online) {
+      throw StateError('No connected session');
+    }
+    return super.sendRequest(
+      opcode,
+      payload,
+      silent: silent,
+      beforeSend: beforeSend,
+    );
+  }
+}
 
 const int _channelId = -900601;
 
@@ -15,7 +74,149 @@ Map<String, Object?> _channel(int id, {String type = 'CHANNEL'}) => {
 };
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('views', () {
+    test(
+      'only an exempt channel counts new views while anti read is enabled',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        await TokenStorage.setActiveAccount(1);
+        await KometSettings.load();
+        await KometSettings.setAntiRead(true);
+        await KometSettings.setAntiReadException(1, _channelId, true);
+        final api = _ViewsApi();
+
+        await ChannelStats.views(
+          api,
+          _channelId,
+          ['900701'],
+          accountId: 1,
+          countView: true,
+        );
+        await ChannelStats.views(
+          api,
+          _channelId + 1,
+          ['900702'],
+          accountId: 1,
+          countView: true,
+        );
+        await TokenStorage.setActiveAccount(2);
+        await ChannelStats.views(
+          api,
+          _channelId,
+          ['900703'],
+          accountId: 2,
+          countView: true,
+        );
+        expect(api.requests[0].containsKey('readOnly'), isFalse);
+        expect(api.requests[1]['readOnly'], isTrue);
+        expect(api.requests[2]['readOnly'], isTrue);
+
+        await TokenStorage.clearActiveAccount();
+        await ChannelStats.views(
+          api,
+          _channelId,
+          ['900705'],
+          accountId: 1,
+          countView: true,
+        );
+        expect(api.requests.last['readOnly'], isTrue);
+
+        await TokenStorage.setActiveAccount(1);
+        api.beforeDispatch = () async {
+          await KometSettings.setAntiReadException(1, _channelId, false);
+        };
+        await ChannelStats.views(
+          api,
+          _channelId,
+          ['900704'],
+          accountId: 1,
+          countView: true,
+        );
+        expect(api.requests.last['readOnly'], isTrue);
+      },
+    );
+
+    test(
+      'guarded view waits for login and keeps its countable request',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        await TokenStorage.setActiveAccount(1);
+        await KometSettings.load();
+        await KometSettings.setAntiRead(true);
+        await KometSettings.setAntiReadException(1, _channelId, true);
+        final api = _ConnectingViewsApi();
+        addTearDown(api.states.close);
+        final result = ChannelStats.views(
+          api,
+          _channelId,
+          ['900701'],
+          accountId: 1,
+          countView: true,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(api.requests, isEmpty);
+        api.settle(SessionState.connected);
+        await Future<void>.delayed(Duration.zero);
+        expect(api.requests, isEmpty);
+        api.settle(SessionState.online);
+        await result;
+        expect(api.requests.single.containsKey('readOnly'), isFalse);
+      },
+    );
+
+    test('revocation while connecting makes the view read only', () async {
+      SharedPreferences.setMockInitialValues({});
+      await TokenStorage.setActiveAccount(1);
+      await KometSettings.load();
+      await KometSettings.setAntiRead(true);
+      await KometSettings.setAntiReadException(1, _channelId, true);
+      final api = _ConnectingViewsApi();
+      addTearDown(api.states.close);
+      final result = ChannelStats.views(
+        api,
+        _channelId,
+        ['900701'],
+        accountId: 1,
+        countView: true,
+      );
+      await KometSettings.setAntiReadException(1, _channelId, false);
+      api.settle(SessionState.online);
+      await result;
+      expect(api.requests.single['readOnly'], isTrue);
+    });
+
+    test('disconnected wait and account switch do not dispatch', () async {
+      SharedPreferences.setMockInitialValues({});
+      await TokenStorage.setActiveAccount(1);
+      await KometSettings.load();
+      final api = _ConnectingViewsApi();
+      addTearDown(api.states.close);
+      Future<Map<String, int>?> request() => ChannelStats.views(
+        api,
+        _channelId,
+        ['900701'],
+        accountId: 1,
+        countView: true,
+      );
+      final disconnected = expectLater(
+        request(),
+        throwsA(isA<ChannelStatsNotSentException>()),
+      );
+      api.settle(SessionState.disconnected);
+      await disconnected;
+      api.settle(SessionState.connecting);
+      final switched = expectLater(
+        request(),
+        throwsA(isA<ChannelStatsNotSentException>()),
+      );
+      await TokenStorage.setActiveAccount(2);
+      api.settle(SessionState.online);
+      await switched;
+      expect(api.requests, isEmpty);
+    });
+
     test('ask with numeric ids the way the server validates them', () {
       final payload = ChannelStats.requestPayload(_channelId, [
         '115000000000000001',

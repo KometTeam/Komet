@@ -6463,6 +6463,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Read messages without marking them as read';
 
   @override
+  String get antiReadExceptionTitle => 'Anti read exception';
+
+  @override
+  String get antiReadExceptionSubtitle =>
+      'New read receipts are sent in this chat even when Anti read is enabled. Enabling this exception does not immediately send previous receipts.';
+
+  @override
+  String get antiReadExceptionSaveFailed =>
+      'Could not save the exception. The background setting or the setting after restart may remain unchanged.';
+
+  @override
   String get kometSettingsAntiStoryViewSubtitle =>
       'Watch stories without appearing among their viewers. The author still sees your reactions and replies';
 
