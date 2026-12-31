@@ -6883,6 +6883,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String get searchViewNoResults => 'Поиск ничего не вернул...';
 
   @override
+  String get searchViewSelectDate => 'Выбрать дату';
+
+  @override
+  String get searchViewClearDate => 'Сбросить фильтр по дате';
+
+  @override
+  String get searchViewCachedDateHint =>
+      'Только сохранённый текст, до 200 результатов';
+
+  @override
+  String get searchViewCachedDateEmpty =>
+      'За эту дату в кэше нет подходящего текста';
+
+  @override
   String get adaptiveShellSelectChat => 'Выберите чат';
 
   @override

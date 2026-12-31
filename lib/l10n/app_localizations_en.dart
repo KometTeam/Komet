@@ -6818,6 +6818,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchViewNoResults => 'Search returned nothing...';
 
   @override
+  String get searchViewSelectDate => 'Select date';
+
+  @override
+  String get searchViewClearDate => 'Clear date filter';
+
+  @override
+  String get searchViewCachedDateHint => 'Cached text only, up to 200 matches';
+
+  @override
+  String get searchViewCachedDateEmpty =>
+      'No cached text matches for this date';
+
+  @override
   String get adaptiveShellSelectChat => 'Select a chat';
 
   @override

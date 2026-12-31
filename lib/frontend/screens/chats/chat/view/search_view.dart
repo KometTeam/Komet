@@ -13,6 +13,7 @@ import 'package:komet/frontend/widgets/small_spinner.dart';
 import 'package:komet/frontend/screens/chats/chat/chat_search_controller.dart';
 import 'package:komet/frontend/screens/chats/chat/message_search_result.dart';
 import 'package:komet/l10n/app_localizations.dart';
+
 import '../../../../../core/config/app_fonts.dart';
 
 class SearchTopBar extends StatelessWidget {
@@ -76,6 +77,29 @@ class SearchTopBar extends StatelessWidget {
       onPressed: () => search.submit(search.searchController.text),
     );
 
+    final dateBtn = ValueListenableBuilder<DateTime?>(
+      valueListenable: search.date,
+      builder: (context, day, _) => IconButton(
+        tooltip: AppLocalizations.of(context)!.searchViewSelectDate,
+        icon: Icon(
+          Symbols.calendar_month,
+          color: day == null ? cs.onSurface : cs.primary,
+        ),
+        onPressed: () async {
+          final now = DateUtils.dateOnly(DateTime.now());
+          final chosen = await showDatePicker(
+            context: context,
+            initialDate: day != null && !day.isAfter(now) ? day : now,
+            firstDate: DateTime(1970),
+            lastDate: now,
+          );
+          if (context.mounted && chosen != null && search.searchMode.value) {
+            search.setDate(chosen);
+          }
+        },
+      ),
+    );
+
     if (!glossy) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -83,6 +107,7 @@ class SearchTopBar extends StatelessWidget {
           children: [
             backBtn,
             Expanded(child: field),
+            dateBtn,
             searchBtn,
           ],
         ),
@@ -99,6 +124,7 @@ class SearchTopBar extends StatelessWidget {
             children: [
               backBtn,
               Expanded(child: field),
+              dateBtn,
               searchBtn,
             ],
           ),
@@ -155,6 +181,46 @@ class SearchOverlay extends StatelessWidget {
   }
 
   Widget _resultsContent(BuildContext context) {
+    return ValueListenableBuilder<DateTime?>(
+      valueListenable: search.date,
+      builder: (context, day, _) {
+        final results = _resultsList(context);
+        if (day == null) return results;
+        final l10n = AppLocalizations.of(context)!;
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                children: [
+                  InputChip(
+                    label: Text(
+                      MaterialLocalizations.of(context).formatCompactDate(day),
+                    ),
+                    onDeleted: () => search.setDate(null),
+                    deleteButtonTooltipMessage: l10n.searchViewClearDate,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.searchViewCachedDateHint,
+                      style: TextStyle(
+                        color: cs.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: results),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _resultsList(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: search.loading,
       builder: (context, loading, _) =>
@@ -187,7 +253,10 @@ class SearchOverlay extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        AppLocalizations.of(context)!.searchViewNoResults,
+                        search.date.value == null
+                            ? AppLocalizations.of(context)!.searchViewNoResults
+                            : AppLocalizations.of(context)!
+                                  .searchViewCachedDateEmpty,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: cs.onSurfaceVariant,

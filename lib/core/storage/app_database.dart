@@ -1652,6 +1652,54 @@ class AppDatabase {
     );
   }
 
+  static Future<List<Map<String, dynamic>>> loadCachedTextOnDay(
+    int accountId,
+    int chatId, {
+    required DateTime day,
+    required String query,
+    int limit = 200,
+    bool Function()? stillCurrent,
+  }) async {
+    if (accountId <= 0 || limit <= 0) return const [];
+    final start = DateTime(day.year, day.month, day.day).millisecondsSinceEpoch;
+    final end = DateTime(
+      day.year,
+      day.month,
+      day.day + 1,
+    ).millisecondsSinceEpoch;
+    final needle = query.trim().toLowerCase();
+    final db = await _instance;
+    return db.transaction((txn) async {
+      final matches = <Map<String, dynamic>>[];
+      const pageSize = 200;
+      for (var offset = 0; matches.length < limit; offset += pageSize) {
+        if (stillCurrent?.call() == false) return <Map<String, dynamic>>[];
+        final page = await txn.query(
+          'messages',
+          columns: ['id', 'time', 'sender_id', 'text'],
+          where:
+              'account_id = ? AND chat_id = ? AND deleted = 0 AND e2ee = 0 '
+              "AND time >= ? AND time < ? AND text IS NOT NULL AND text != ''",
+          whereArgs: [accountId, chatId, start, end],
+          orderBy: 'time DESC, id DESC',
+          limit: pageSize,
+          offset: offset,
+        );
+        if (stillCurrent?.call() == false) return <Map<String, dynamic>>[];
+        for (final row in page) {
+          final text = row['text'] as String;
+          if (text.trim().isEmpty || !text.toLowerCase().contains(needle)) {
+            continue;
+          }
+          matches.add(row);
+          if (matches.length == limit) break;
+        }
+        if (page.length < pageSize) break;
+      }
+      return matches;
+    });
+  }
+
   static Future<List<Map<String, dynamic>>> loadMessagesBetween(
     int accountId,
     int chatId, {

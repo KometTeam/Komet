@@ -887,6 +887,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
     );
     _search = ChatSearchController(
       chatId: _screen.chatId,
+      accountId: () => _myId,
       isMounted: () => mounted,
     );
     _textSend = ChatTextSendController(
