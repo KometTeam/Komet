@@ -411,17 +411,20 @@ class ChatTextSendController {
     _composing = true;
     final List<_OutgoingText> outgoing;
     try {
-      outgoing = await _composeText(confirmed: confirmed);
+      outgoing = await _composeText(confirmed: confirmed, notify: notify);
     } finally {
       _composing = false;
     }
     if (outgoing.isEmpty) return;
 
     _showComposed(outgoing);
-    await _queueForDispatch(outgoing, epoch, notify: notify);
+    await _queueForDispatch(outgoing, epoch);
   }
 
-  Future<List<_OutgoingText>> _composeText({required bool confirmed}) async {
+  Future<List<_OutgoingText>> _composeText({
+    required bool confirmed,
+    required bool notify,
+  }) async {
     final accountId = _myId;
     final chatId = _chatId;
     bool showing() => _isShowing(accountId, chatId);
@@ -462,6 +465,7 @@ class ChatTextSendController {
             payload: {
               'cid': MessagesModule.newClientId(),
               CachedMessage.splitKey: ?splitId,
+              if (!notify) CachedMessage.notifyKey: false,
               if (index == 0 && reply != null) 'link': reply.linkIn(chatId),
               if (wire == part.text && part.elements.isNotEmpty)
                 'elements': part.elements,
@@ -508,15 +512,14 @@ class ChatTextSendController {
 
   Future<void> _queueForDispatch(
     List<_OutgoingText> outgoing,
-    int epoch, {
-    bool notify = true,
-  }) {
+    int epoch,
+  ) {
     final ahead = _splitDispatch;
     Future<void> run() async {
       if (!await _saveComposed(outgoing)) return;
       if (outgoing.first.message.status != 'sending') return;
       if (ahead != null) await ahead;
-      await _dispatch(outgoing, epoch, notify: notify);
+      await _dispatch(outgoing, epoch);
     }
 
     final own = run();
@@ -534,9 +537,8 @@ class ChatTextSendController {
 
   Future<void> _dispatch(
     List<_OutgoingText> outgoing,
-    int epoch, {
-    bool notify = true,
-  }) async {
+    int epoch,
+  ) async {
     for (final (index, part) in outgoing.indexed) {
       final rest = outgoing.sublist(index + 1);
       try {
@@ -544,7 +546,6 @@ class ChatTextSendController {
           part,
           epoch,
           isLast: rest.isEmpty,
-          notify: notify,
         );
         if (sentAt != null && rest.isNotEmpty) await _keepAfter(sentAt, rest);
       } catch (e) {
@@ -609,7 +610,6 @@ class ChatTextSendController {
     _OutgoingText part,
     int epoch, {
     required bool isLast,
-    bool notify = true,
   }) async {
     final composed = part.message;
     final accountId = composed.accountId;
@@ -650,7 +650,7 @@ class ChatTextSendController {
             accountId,
             chatId,
             wireText,
-            notify: notify,
+            notify: composed.notifyOnSend,
             replyToMessageId: part.reply?.messageId,
             replySourceChatId: part.reply?.sourceChatId,
             elements: elements,

@@ -17,6 +17,8 @@ import '../../../core/config/app_fonts.dart';
 import '../../../core/config/app_send_on_enter.dart';
 import '../../../core/config/input_platform.dart';
 import '../../../core/config/server_limits.dart';
+import '../../../core/crypto/chat_crypto_service.dart';
+import '../../../core/crypto/e2ee_service.dart';
 import '../../../core/crypto/outgoing_message_policy.dart';
 import '../../../core/media/desktop_video_probe.dart';
 import '../../../core/media/gallery_source.dart';
@@ -55,6 +57,7 @@ class ScheduledMessagesScreen extends StatefulWidget {
   final bool canCompose;
   final bool encryptionEnabled;
   final Future<String?> Function(String text)? encryptOutgoing;
+  final MessagePartLimit Function()? partLimit;
   final ChatWallpaper? wallpaper;
   final MessagesModule? messages;
   final Stream<Packet>? pushStream;
@@ -70,6 +73,7 @@ class ScheduledMessagesScreen extends StatefulWidget {
     this.canCompose = true,
     this.encryptionEnabled = false,
     this.encryptOutgoing,
+    this.partLimit,
     this.wallpaper,
     this.messages,
     this.pushStream,
@@ -615,10 +619,26 @@ class _ScheduledMessagesScreenState extends State<ScheduledMessagesScreen> {
     }
   }
 
+  MessagePartLimit _composerPartLimit() {
+    final override = widget.partLimit;
+    if (override != null) return override();
+    if (!widget.encryptionEnabled || widget.accountId == 0) {
+      return MessagePartLimit(
+        maxLength: ServerLimits.of(widget.accountId).maxTextLength,
+      );
+    }
+    return MessagePartLimit(
+      maxBytes: E2eeService.instance.isActive(widget.accountId, widget.chatId)
+          ? E2eeService.maxPlaintextBytes
+          : kMaxEncryptedPlaintextBytes,
+    );
+  }
+
   Future<void> _scheduleComposerText() async {
     final l10n = AppLocalizations.of(context)!;
     final content = _composer.buildContent();
-    final trimmed = content.text.trim();
+    final submittedText = content.text;
+    final trimmed = submittedText.trim();
     if (trimmed.isEmpty || widget.accountId == 0) return;
 
     final picked = await showScheduleOptionsPicker(
@@ -627,11 +647,10 @@ class _ScheduledMessagesScreenState extends State<ScheduledMessagesScreen> {
     );
     if (picked == null || !mounted) return;
 
-    final limits = ServerLimits.of(widget.accountId);
     final parts = splitMessage(
       trimmed,
-      trimmedElements(content.elements, content.text, trimmed),
-      MessagePartLimit(maxLength: limits.maxTextLength),
+      trimmedElements(content.elements, submittedText, trimmed),
+      _composerPartLimit(),
     );
     if (parts.isEmpty) return;
 
@@ -668,10 +687,14 @@ class _ScheduledMessagesScreenState extends State<ScheduledMessagesScreen> {
         scheduledEnd = part.end;
       }
       if (!mounted) return;
-      _composer.clear();
+      if (_composer.text == submittedText) {
+        _composer.clear();
+      } else if (_composer.text.startsWith(submittedText)) {
+        _composer.removeLeading(submittedText.length);
+      }
       setState(() {
         _sending = false;
-        _hasText = false;
+        _hasText = _composer.text.trim().isNotEmpty;
       });
       Haptics.send();
       showCustomNotification(
@@ -682,7 +705,10 @@ class _ScheduledMessagesScreenState extends State<ScheduledMessagesScreen> {
     } catch (_) {
       if (!mounted) return;
       _composer.removeLeading(scheduledEnd);
-      setState(() => _sending = false);
+      setState(() {
+        _sending = false;
+        _hasText = _composer.text.trim().isNotEmpty;
+      });
       Haptics.error();
       showCustomNotification(context, l10n.chatScreenScheduleFailed);
     }
@@ -1379,16 +1405,18 @@ class _ScheduledMessagesScreenState extends State<ScheduledMessagesScreen> {
                       child: TextField(
                         controller: _composer,
                         focusNode: _composerFocus,
+                        readOnly: _sending,
                         minLines: 1,
                         maxLines: 5,
                         textCapitalization: TextCapitalization.sentences,
                         inputFormatters: const [MessageLengthFormatter()],
                         style: TextStyle(color: cs.onSurface, fontSize: 15),
-                        contextMenuBuilder: (_, state) =>
-                            FormatSelectionToolbar(
-                              controller: _composer,
-                              editableState: state,
-                            ),
+                        contextMenuBuilder: _sending
+                            ? null
+                            : (_, state) => FormatSelectionToolbar(
+                                controller: _composer,
+                                editableState: state,
+                              ),
                         decoration: InputDecoration(
                           hintText: editing == null
                               ? l10n.scheduledComposerHint

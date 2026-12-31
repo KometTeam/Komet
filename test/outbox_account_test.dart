@@ -29,6 +29,7 @@ class _ControlledApi extends Api {
   int epoch = 1;
   final changes = StreamController<SessionState>.broadcast();
   final requests = <(int, String)>[];
+  final payloads = <Map<dynamic, dynamic>>[];
   Future<Packet> Function(Map<dynamic, dynamic>)? responder;
 
   @override
@@ -50,6 +51,7 @@ class _ControlledApi extends Api {
     beforeSend?.call();
     final message = payload['message'] as Map;
     requests.add((epoch, message['text'] as String));
+    payloads.add(payload);
     final handler = responder;
     if (handler != null) return handler(payload);
     return Future.value(
@@ -112,6 +114,7 @@ void main() {
     api.currentState = SessionState.online;
     api.epoch = 1;
     api.requests.clear();
+    api.payloads.clear();
     api.responder = null;
     addTearDown(() async {
       await AppDatabase.close();
@@ -325,5 +328,24 @@ void main() {
       }
       expect(await AppDatabase.loadPendingMessages(101), isEmpty);
     });
+  });
+
+  test('replays persisted silent notify flag when flushing outbox', () async {
+    const silent = CachedMessage(
+      id: 'synthetic-silent',
+      accountId: 101,
+      chatId: 303,
+      senderId: 101,
+      text: 'Synthetic silent message',
+      time: 10,
+      status: 'pending',
+      payload: {CachedMessage.notifyKey: false},
+    );
+    await AppDatabase.saveMessages([silent.toDbRow()]);
+
+    await outbox.flush();
+
+    expect(api.payloads, hasLength(1));
+    expect(api.payloads.single['notify'], isFalse);
   });
 }

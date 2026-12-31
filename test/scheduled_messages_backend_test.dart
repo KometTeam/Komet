@@ -31,6 +31,8 @@ class _SyntheticPathProvider extends PathProviderPlatform
 class _CapturingApi extends Api {
   final calls = <({int opcode, Map<dynamic, dynamic> payload})>[];
   bool failNextMsgSend = false;
+  int failMsgDeleteCount = 0;
+  List<Map<String, dynamic>> delayedHistoryItems = const [];
 
   @override
   Future<Packet> sendRequest(
@@ -44,6 +46,16 @@ class _CapturingApi extends Api {
     if (opcode == Opcode.msgSend && failNextMsgSend) {
       failNextMsgSend = false;
       return Packet(cmd: CmdType.error, payload: const {'message': 'fail'});
+    }
+    if (opcode == Opcode.msgDelete && failMsgDeleteCount > 0) {
+      failMsgDeleteCount--;
+      return Packet(cmd: CmdType.error, payload: const {'message': 'fail'});
+    }
+    if (opcode == Opcode.chatHistory) {
+      return Packet(
+        cmd: CmdType.ok,
+        payload: {'messages': delayedHistoryItems},
+      );
     }
     return Packet(
       cmd: CmdType.ok,
@@ -319,5 +331,87 @@ void main() {
     expect(fwdOk, isTrue);
     expect(api.calls[2].opcode, Opcode.msgSend);
     expect(api.calls[3].opcode, Opcode.msgDelete);
+  });
+
+  test('failed delete cleanup after sendNow returns false and retries only delete', () async {
+    final msg = CachedMessage(
+      id: '91',
+      accountId: _account,
+      chatId: _chat,
+      senderId: _account,
+      text: 'Cleanup retry',
+      time: 1000,
+      payload: {
+        'delayedAttributes': {'timeToFire': 9000, 'notifySender': true},
+      },
+    );
+    api.failMsgDeleteCount = 2;
+
+    final firstOk = await module.sendScheduledMessageNow(_account, _chat, msg);
+    expect(firstOk, isFalse);
+    expect(api.calls.map((c) => c.opcode), [
+      Opcode.msgSend,
+      Opcode.msgDelete,
+      Opcode.msgDelete,
+    ]);
+
+    api.calls.clear();
+    final retryOk = await module.sendScheduledMessageNow(_account, _chat, msg);
+    expect(retryOk, isTrue);
+    expect(api.calls.map((c) => c.opcode), [Opcode.msgDelete]);
+
+    api.calls.clear();
+    api.failMsgDeleteCount = 2;
+    expect(await module.sendScheduledMessageNow(_account, _chat, msg), isFalse);
+    api.calls.clear();
+    api.delayedHistoryItems = const [];
+    await module.fetchDelayedMessages(_account, _chat);
+    expect(api.calls.map((c) => c.opcode), [
+      Opcode.msgDelete,
+      Opcode.chatHistory,
+    ]);
+  });
+
+  test('fetchDelayedMessages recognizes encrypted text for sendNow and reschedule', () async {
+    await ChatEncryptionStore.instance.setEnabled(_account, _chat, true);
+    const cipherText = 'SYNTHETIC_CIPHERTEXT';
+    final cryptoModule = MessagesModule(
+      api,
+      isEncryptedText: (text) => text == cipherText,
+    );
+    api.delayedHistoryItems = [
+      {
+        'id': 95,
+        'sender': _account,
+        'time': 1000,
+        'text': cipherText,
+        'delayedAttributes': {'timeToFire': 9000, 'notifySender': false},
+      },
+    ];
+
+    final items = await cryptoModule.fetchDelayedMessages(_account, _chat);
+    expect(items, hasLength(1));
+    expect(items.single.e2ee, CachedMessage.e2eeText);
+    expect(cryptoModule.canSendScheduledNow(items.single), isTrue);
+
+    api.calls.clear();
+    final rescheduled = await cryptoModule.rescheduleMessage(
+      _chat,
+      items.single,
+      timeToFire: 12000,
+    );
+    expect(rescheduled, isTrue);
+    expect(api.calls.single.opcode, Opcode.msgEdit);
+
+    api.calls.clear();
+    final sentNow = await cryptoModule.sendScheduledMessageNow(
+      _account,
+      _chat,
+      items.single,
+      notify: false,
+    );
+    expect(sentNow, isTrue);
+    expect(api.calls.map((c) => c.opcode), [Opcode.msgSend, Opcode.msgDelete]);
+    expect(api.calls.first.payload['notify'], isFalse);
   });
 }

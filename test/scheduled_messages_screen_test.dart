@@ -8,6 +8,7 @@ import 'package:komet/backend/modules/upload_service.dart';
 import 'package:komet/core/protocol/opcode_map.dart';
 import 'package:komet/core/protocol/packet.dart';
 import 'package:komet/core/storage/chat_wallpaper_store.dart';
+import 'package:komet/core/utils/message_splitter.dart';
 import 'package:komet/frontend/screens/chats/scheduled_messages_screen.dart';
 import 'package:komet/frontend/widgets/message_bubble.dart';
 import 'package:komet/l10n/app_localizations.dart';
@@ -125,6 +126,68 @@ void main() {
     expect(
       find.text('Здесь появятся сообщения, запланированные на потом'),
       findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await push.close();
+    await uploads.close();
+    await api.dispose();
+  });
+
+  testWidgets('composer splits encrypted text using partLimit and locks input while sending', (
+    tester,
+  ) async {
+    final encryptGate = Completer<String?>();
+    final encryptedParts = <String>[];
+    final api = _FakeScheduledApi(const []);
+    final push = StreamController<Packet>.broadcast();
+    final uploads = StreamController<UploadJobEvent>.broadcast();
+
+    await tester.pumpWidget(
+      wrap(
+        ScheduledMessagesScreen(
+          chatId: 606,
+          accountId: 10,
+          chatName: 'Synthetic Secret',
+          encryptionEnabled: true,
+          partLimit: () => const MessagePartLimit(maxBytes: 10),
+          encryptOutgoing: (text) async {
+            encryptedParts.add(text);
+            if (encryptedParts.length == 1) {
+              return encryptGate.future;
+            }
+            return null;
+          },
+          wallpaper: const ChatWallpaper.none(),
+          messages: MessagesModule(api),
+          pushStream: push.stream,
+          uploadEvents: uploads.stream,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Привет мир');
+    await tester.pump();
+    await tester.tap(find.byIcon(Symbols.schedule_send));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
+    expect(encryptedParts, hasLength(1));
+    expect(encryptedParts.first.length, lessThan('Привет мир'.length));
+
+    encryptGate.complete('ENC:${encryptedParts.first}');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(encryptedParts.length, greaterThan(1));
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isFalse);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'Привет мир',
     );
 
     await tester.pumpWidget(const SizedBox.shrink());

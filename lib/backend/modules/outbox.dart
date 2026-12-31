@@ -135,6 +135,7 @@ class OutboxService {
             accountId,
             pending.chatId,
             text,
+            notify: pending.notifyOnSend,
             encryptedPayload: encrypted,
             replyToMessageId: replyToMessageId,
             replySourceChatId: replySourceChatId,

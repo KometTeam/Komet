@@ -5391,11 +5391,15 @@ class _ChatScreenState extends State<_ChatScreenBody>
           );
           return;
         }
-        for (final source in forward.messages) {
+        ForwardRequest? remainingForward = forward;
+        while (remainingForward != null &&
+            remainingForward.messages.isNotEmpty) {
+          if (!identical(_pendingForward.value, remainingForward)) return;
+          final source = remainingForward.messages.first;
           final fireAt = when
               .add(_scheduledPartGap * step)
               .millisecondsSinceEpoch;
-          if (forward.hideSender) {
+          if (remainingForward.hideSender) {
             await ForwardSender.sendCopy(
               accountId,
               chatId,
@@ -5408,7 +5412,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
             await ForwardSender.sendForward(
               accountId,
               chatId,
-              forward,
+              remainingForward,
               source,
               expectedSessionEpoch: epoch,
               notify: notify,
@@ -5417,8 +5421,18 @@ class _ChatScreenState extends State<_ChatScreenBody>
           }
           step++;
           if (mounted) _markHasScheduled();
+          if (!identical(_pendingForward.value, remainingForward)) return;
+          final rest = remainingForward.messages
+              .skip(1)
+              .toList(growable: false);
+          if (rest.isEmpty) {
+            _textSend.cancelForward();
+            remainingForward = null;
+          } else {
+            remainingForward = remainingForward.withMessages(rest);
+            _pendingForward.value = remainingForward;
+          }
         }
-        _textSend.cancelForward();
       }
       for (final (index, part) in parts.indexed) {
         final encrypted = wires[index] != part.text;
@@ -5487,6 +5501,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
               canCompose: !_isChannel || _canPostToChannel,
               encryptionEnabled: _encryptionEnabled,
               encryptOutgoing: _encryptOutgoing,
+              partLimit: _partLimit,
               wallpaper: _wallpaper,
             ),
           ),

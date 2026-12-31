@@ -848,4 +848,16 @@ void main() {
     expect(harness.chat.messages, isEmpty);
     expect(harness.composer.text, longText);
   });
+
+  test('offline silent send persists notify false with the queued message', () async {
+    final harness = _Harness()..api.currentState = SessionState.disconnected;
+
+    await harness.sender.sendTextMessage(notify: false);
+
+    expect(harness.api.requests, isEmpty);
+    final pending = await AppDatabase.loadPendingMessages(101);
+    expect(pending, hasLength(1));
+    final message = CachedMessage.fromDbRow(pending.single);
+    expect(message.notifyOnSend, isFalse);
+  });
 }
