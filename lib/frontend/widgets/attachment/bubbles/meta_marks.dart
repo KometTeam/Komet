@@ -88,6 +88,29 @@ class TypingTimeMark extends StatelessWidget {
   }
 }
 
+class SilentScheduledMark extends StatelessWidget {
+  final Color color;
+  final double size;
+
+  const SilentScheduledMark({
+    super.key,
+    required this.color,
+    this.size = 12,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: Icon(
+        Symbols.notifications_off,
+        size: size,
+        color: color,
+      ),
+    );
+  }
+}
+
 class PinMark extends StatelessWidget {
   final bool forMe;
   final Color color;

@@ -17,6 +17,8 @@ import 'package:komet/frontend/widgets/lottie_slash_icon.dart';
 import '../../../core/config/app_colors.dart';
 import '../../../l10n/app_localizations.dart';
 import '../message_length_formatter.dart';
+import '../schedule_time_picker.dart';
+import '../send_options_menu.dart';
 import '../small_spinner.dart';
 import 'editor_common.dart';
 import 'photo_hero.dart';
@@ -34,6 +36,9 @@ class VideoPreviewScreen extends StatefulWidget {
   final ValueListenable<Set<String>> selectedIds;
   final VoidCallback onToggleSelection;
   final VoidCallback onSend;
+  final void Function({bool notify, int? scheduledTime})? onSendWithOptions;
+  final SendTargetKind sendTarget;
+  final bool alreadyScheduled;
   final VideoEditState edit;
   final bool editable;
   final VoidCallback? onEditChanged;
@@ -48,6 +53,9 @@ class VideoPreviewScreen extends StatefulWidget {
     required this.onToggleSelection,
     required this.onSend,
     required this.edit,
+    this.onSendWithOptions,
+    this.sendTarget = SendTargetKind.chat,
+    this.alreadyScheduled = false,
     this.editable = true,
     this.title,
     this.onEditChanged,
@@ -265,6 +273,32 @@ class _VideoPreviewScreenState extends State<VideoPreviewScreen> {
   void _send() {
     Navigator.of(context).pop();
     widget.onSend();
+  }
+
+  void _openSendOptions(Rect anchorRect) {
+    final sendWithOptions = widget.onSendWithOptions;
+    if (sendWithOptions == null || widget.alreadyScheduled) return;
+    showSendOptionsMenu(
+      context: context,
+      anchorRect: anchorRect,
+      target: widget.sendTarget,
+      onSchedule: () async {
+        final picked = await showScheduleOptionsPicker(
+          context,
+          target: widget.sendTarget,
+        );
+        if (picked == null || !mounted) return;
+        Navigator.of(context).pop();
+        sendWithOptions(
+          notify: picked.notify,
+          scheduledTime: picked.time.millisecondsSinceEpoch,
+        );
+      },
+      onSendSilent: () {
+        Navigator.of(context).pop();
+        sendWithOptions(notify: false);
+      },
+    );
   }
 
   Future<T?> _pushEditor<T>(
@@ -756,7 +790,13 @@ class _VideoPreviewScreenState extends State<VideoPreviewScreen> {
       return Row(
         children: [
           const Spacer(),
-          PreviewSendButton(onTap: _send),
+          PreviewSendButton(
+            onTap: _send,
+            onOpenOptions:
+                widget.onSendWithOptions == null || widget.alreadyScheduled
+                ? null
+                : _openSendOptions,
+          ),
         ],
       );
     }
@@ -793,7 +833,13 @@ class _VideoPreviewScreenState extends State<VideoPreviewScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        PreviewSendButton(onTap: _send),
+        PreviewSendButton(
+          onTap: _send,
+          onOpenOptions:
+              widget.onSendWithOptions == null || widget.alreadyScheduled
+              ? null
+              : _openSendOptions,
+        ),
       ],
     );
   }

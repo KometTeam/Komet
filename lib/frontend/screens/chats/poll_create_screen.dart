@@ -8,6 +8,8 @@ import '../../../core/media/gallery_source.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../widgets/attachment/photo_pick.dart';
 import '../../widgets/hint_bubble.dart';
+import '../../widgets/schedule_time_picker.dart';
+import '../../widgets/send_options_menu.dart';
 import '../../widgets/sheet_helpers.dart';
 
 class PollDraft {
@@ -19,6 +21,8 @@ class PollDraft {
   final String description;
   final File? cover;
   final GalleryItem? coverItem;
+  final bool notify;
+  final int? scheduledTime;
 
   const PollDraft({
     required this.title,
@@ -29,10 +33,16 @@ class PollDraft {
     this.description = '',
     this.cover,
     this.coverItem,
+    this.notify = true,
+    this.scheduledTime,
   });
 }
 
-Future<PollDraft?> showCreatePollSheet(BuildContext context) {
+Future<PollDraft?> showCreatePollSheet(
+  BuildContext context, {
+  SendTargetKind sendTarget = SendTargetKind.chat,
+  bool alreadyScheduled = false,
+}) {
   final cs = Theme.of(context).colorScheme;
   return showAppBottomSheet<PollDraft>(
     context: context,
@@ -40,7 +50,10 @@ Future<PollDraft?> showCreatePollSheet(BuildContext context) {
     useSafeArea: true,
     backgroundColor: cs.surfaceContainerHigh,
     shape: kSheetShape,
-    builder: (_) => const PollCreateSheet(),
+    builder: (_) => PollCreateSheet(
+      sendTarget: sendTarget,
+      alreadyScheduled: alreadyScheduled,
+    ),
   );
 }
 
@@ -49,7 +62,14 @@ const int pollQuestionLimit = 200;
 const int pollAnswerLimit = 100;
 
 class PollCreateSheet extends StatefulWidget {
-  const PollCreateSheet({super.key});
+  final SendTargetKind sendTarget;
+  final bool alreadyScheduled;
+
+  const PollCreateSheet({
+    super.key,
+    this.sendTarget = SendTargetKind.chat,
+    this.alreadyScheduled = false,
+  });
 
   @override
   State<PollCreateSheet> createState() => _PollCreateSheetState();
@@ -138,7 +158,11 @@ class _PollCreateSheetState extends State<PollCreateSheet> {
     setState(() => _cover = picked);
   }
 
-  void _submit(BuildContext buttonContext) {
+  void _submit(
+    BuildContext buttonContext, {
+    bool notify = true,
+    int? scheduledTime,
+  }) {
     final title = _question.text.trim();
     final answers = _filledAnswers;
     if (title.isEmpty || answers.isEmpty) {
@@ -158,7 +182,31 @@ class _PollCreateSheetState extends State<PollCreateSheet> {
         description: _description.text.trim(),
         cover: _cover?.file,
         coverItem: _cover?.item,
+        notify: notify,
+        scheduledTime: scheduledTime,
       ),
+    );
+  }
+
+  void _openSubmitOptions(BuildContext buttonContext, Rect anchorRect) {
+    if (!_canCreate || widget.alreadyScheduled) return;
+    showSendOptionsMenu(
+      context: context,
+      anchorRect: anchorRect,
+      target: widget.sendTarget,
+      onSchedule: () async {
+        final picked = await showScheduleOptionsPicker(
+          context,
+          target: widget.sendTarget,
+        );
+        if (picked == null || !mounted || !buttonContext.mounted) return;
+        _submit(
+          buttonContext,
+          notify: picked.notify,
+          scheduledTime: picked.time.millisecondsSinceEpoch,
+        );
+      },
+      onSendSilent: () => _submit(buttonContext, notify: false),
     );
   }
 
@@ -253,14 +301,30 @@ class _PollCreateSheetState extends State<PollCreateSheet> {
                   child: Builder(
                     builder: (buttonContext) => SizedBox(
                       width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _canCreate
-                            ? () => _submit(buttonContext)
-                            : null,
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
+                      child: GestureDetector(
+                        onSecondaryTapUp: !_canCreate || widget.alreadyScheduled
+                            ? null
+                            : (details) => _openSubmitOptions(
+                                buttonContext,
+                                anchorRectAt(details.globalPosition),
+                              ),
+                        child: FilledButton(
+                          onPressed: _canCreate
+                              ? () => _submit(buttonContext)
+                              : null,
+                          onLongPress: !_canCreate || widget.alreadyScheduled
+                              ? null
+                              : () {
+                                  final rect = globalRectOf(buttonContext);
+                                  if (rect != null) {
+                                    _openSubmitOptions(buttonContext, rect);
+                                  }
+                                },
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                          ),
+                          child: Text(l10n.pollCreateSubmit),
                         ),
-                        child: Text(l10n.pollCreateSubmit),
                       ),
                     ),
                   ),

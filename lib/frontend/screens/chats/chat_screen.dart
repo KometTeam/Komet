@@ -108,6 +108,7 @@ import 'chat/mention_panel_controller.dart';
 import 'chat/chat_media_send_controller.dart';
 import 'chat/chat_text_send_controller.dart';
 import '../../../backend/modules/forward_sender.dart';
+import '../../../backend/modules/outgoing_reply.dart';
 import 'chat/view/greeting_sticker_card.dart';
 import 'chat/view/message_list_decorations.dart';
 import 'chat/view/message_enter.dart';
@@ -119,7 +120,9 @@ import 'chat/view/composer_area.dart';
 import 'chat/view/composer_input.dart' show BotStartPrompt;
 import 'chat/view/chat_body_layout.dart';
 import 'chat/view/chat_drop_zone.dart';
+import 'chat/view/recording_options_sheet.dart';
 import 'chat/view/shimmer_loading.dart';
+import 'chat/view/voice_draft.dart';
 import '../../../core/config/app_visual_style.dart';
 import '../../../core/config/app_chat_chrome.dart';
 import 'package:komet/core/config/app_composer_background.dart';
@@ -127,6 +130,7 @@ import 'package:komet/core/config/app_composer_style.dart';
 import '../../../core/config/komet_settings.dart';
 import '../../../models/attachment.dart';
 import '../../../models/contact_info.dart';
+import '../../../models/sticker.dart';
 import '../../commands/commands.dart';
 import '../../widgets/confirm_dialog.dart';
 import '../../widgets/split_send_confirm.dart';
@@ -152,6 +156,7 @@ import '../../widgets/swipe_to_reply.dart';
 import '../../widgets/scroll_keyboard_dismiss.dart';
 import '../../widgets/reload_on_reconnect.dart';
 import '../../widgets/schedule_time_picker.dart';
+import '../../widgets/send_options_menu.dart';
 import '../../widgets/chat_wallpaper_sheet.dart';
 import '../../widgets/chat_wallpaper_view.dart' show WallpaperImages;
 import 'pinned_messages_screen.dart';
@@ -357,12 +362,14 @@ class _ChatScreenState extends State<_ChatScreenBody>
     isMounted: () => mounted,
     myId: () => _myId,
     onRecorded: _mediaSend.sendVoice,
+    onRecordedWithOptions: _mediaSend.sendVoiceWithOptions,
   );
 
   late final VideoNoteController _note = VideoNoteController(
     contextOf: () => context,
     isMounted: () => mounted,
     onRecorded: _mediaSend.sendVideoNote,
+    onRecordedWithOptions: _mediaSend.sendVideoNoteWithOptions,
     formatElapsed: formatVoiceElapsed,
     bottomInset: () => _composerHeight.value,
   );
@@ -3892,6 +3899,10 @@ class _ChatScreenState extends State<_ChatScreenBody>
       onToggleStickerPanel: _toggleStickerPanel,
       onOpenMiniApp: _hasMiniApp ? () => unawaited(_openMiniApp()) : null,
       onScheduleMessage: _scheduleMessage,
+      onSendOptions: _openSendOptions,
+      onRecordingSendOptions: _openRecordingSendOptions,
+      scheduledCount: _commentsMode ? null : _scheduledCount,
+      onOpenScheduled: _commentsMode ? null : _openScheduledMessages,
       onOpenAttach: _openAttachmentSheet,
       onOpenAttachScheduled: _openAttachmentSheetScheduled,
       onSendHistory: _mediaSend.sendHistoryFile,
@@ -3910,6 +3921,10 @@ class _ChatScreenState extends State<_ChatScreenBody>
       channelSubscribing: _subscribing,
       onSubscribe: _subscribeChannel,
       onStickerTap: _mediaSend.sendSticker,
+      onStickerSendSilent: (sticker) =>
+          unawaited(_mediaSend.sendSticker(sticker, notify: false)),
+      onStickerSchedule: (sticker) => unawaited(_scheduleSticker(sticker)),
+      sendTarget: _sendTargetKind,
       onEmojiTap: _insertAnimoji,
       selectedIds: _selectedIds,
       onReplySelected: _replySelected,
@@ -4260,18 +4275,29 @@ class _ChatScreenState extends State<_ChatScreenBody>
     if (_commentsMode) return;
     switch (event) {
       case MessageAddedEvent(:final message):
-        // #***! в Избранном senderId всегда == _myId, дедуп только по id
-        if (_screen.chatId != 0 &&
-            message.senderId == _myId &&
-            !message.isControl) {
-          return;
-        }
         if (_chatController.containsId(message.id)) return;
-        _notePeerReadThrough(message);
-        _clearTyping(message.senderId);
-        Haptics.tap();
+        final isOwn = message.senderId == _myId;
+        if (isOwn && message.clientId != null) {
+          final tempIdx = _chatController.indexOfTempByClientId(
+            message.clientId!,
+          );
+          if (tempIdx != -1) {
+            _flight.value?.retarget(_messages[tempIdx].id, message.id);
+            _chatController.setMessageAt(
+              tempIdx,
+              confirmEcho(_messages[tempIdx], message),
+            );
+            _bumpMessages();
+            return;
+          }
+        }
+        if (!isOwn) {
+          _notePeerReadThrough(message);
+          _clearTyping(message.senderId);
+          Haptics.tap();
+        }
         if (_chatController.hasNewer) {
-          _noteOffscreenArrival(message);
+          if (!isOwn) _noteOffscreenArrival(message);
           _prank.checkTrigger(message);
           return;
         }
@@ -4285,8 +4311,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
         _bumpMessages();
         if (nearBottom) {
           _scrollNav.scrollToBottom();
-          _scheduleReadMarker();
-        } else {
+          if (!isOwn) _scheduleReadMarker();
+        } else if (!isOwn) {
           _noteOffscreenArrival(message);
         }
         _prank.checkTrigger(message);
@@ -4481,6 +4507,12 @@ class _ChatScreenState extends State<_ChatScreenBody>
           label: l10n.chatInfoMembersSearchHint,
           onTap: _openSearch,
         ),
+        if (!_commentsMode && (!_isChannel || _canPostToChannel))
+          ChatMenuItem(
+            icon: Symbols.schedule,
+            label: l10n.chatScreenMenuScheduled,
+            onTap: _openScheduledMessages,
+          ),
         if (_canUseQuickReplies)
           ChatMenuItem(
             icon: Symbols.quickreply,
@@ -5257,16 +5289,93 @@ class _ChatScreenState extends State<_ChatScreenBody>
     };
   }
 
+  SendTargetKind get _sendTargetKind {
+    final chatType = chat?.type ?? _screen.chatType;
+    final peerId = chatType == 'DIALOG' && _screen.chatId != 0 && _myId != 0
+        ? _screen.chatId ^ _myId
+        : null;
+    return sendTargetKindOf(
+      chatType: chatType,
+      chatId: _screen.chatId,
+      myId: _myId,
+      peerId: peerId,
+    );
+  }
+
+  void _openSendOptions(Rect anchorRect) {
+    showSendOptionsMenu(
+      context: context,
+      anchorRect: anchorRect,
+      target: _sendTargetKind,
+      onSchedule: () => unawaited(_scheduleMessage()),
+      onSendSilent: () => unawaited(_textSend.sendMessage(notify: false)),
+    );
+  }
+
+  void _openRecordingSendOptions(Rect anchorRect, DraftRecorder recorder) {
+    final l10n = AppLocalizations.of(context)!;
+    showSendOptionsMenu(
+      context: context,
+      anchorRect: anchorRect,
+      target: _sendTargetKind,
+      onSchedule: () => unawaited(_scheduleRecording(recorder)),
+      onSendSilent: () =>
+          unawaited(recorder.stop(cancel: false, notify: false)),
+      extraItems: [
+        ChatMenuItem(
+          icon: Symbols.tune,
+          label: l10n.recordingDurationTitle,
+          onTap: () => unawaited(sendRecordingWithOptions(context, recorder)),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _scheduleRecording(DraftRecorder recorder) async {
+    if (!recorder.isRecording.value) return;
+    if (recorder.canPause && !recorder.paused.value) await recorder.pause();
+    if (!mounted || !recorder.isRecording.value) return;
+    final picked = await showScheduleOptionsPicker(
+      context,
+      target: _sendTargetKind,
+    );
+    if (picked == null || !mounted || !recorder.isRecording.value) return;
+    await recorder.stop(
+      cancel: false,
+      notify: picked.notify,
+      scheduledTime: picked.time.millisecondsSinceEpoch,
+    );
+  }
+
+  Future<void> _scheduleSticker(StickerItem sticker) async {
+    final picked = await showScheduleOptionsPicker(
+      context,
+      target: _sendTargetKind,
+    );
+    if (picked == null || !mounted) return;
+    await _mediaSend.sendSticker(
+      sticker,
+      notify: picked.notify,
+      scheduledTime: picked.time.millisecondsSinceEpoch,
+    );
+  }
+
   Future<void> _scheduleMessage() async {
     final accountId = _myId;
     final chatId = _screen.chatId;
+    final forward = _pendingForward.value;
     final parts = _textSend.composerParts();
-    if (parts.isEmpty || accountId == 0) return;
+    if ((parts.isEmpty && forward == null) || accountId == 0) return;
 
-    final when = await _pickScheduleTime();
-    if (when == null || !mounted) return;
+    final picked = await showScheduleOptionsPicker(
+      context,
+      target: _sendTargetKind,
+    );
+    if (picked == null || !mounted) return;
     if (!await _confirmSend(parts: parts.length) || !mounted) return;
 
+    final when = picked.time;
+    final notify = picked.notify;
     final epoch = messagesModule.sessionEpoch;
     final wires = <String>[];
     for (final part in parts) {
@@ -5276,24 +5385,90 @@ class _ChatScreenState extends State<_ChatScreenBody>
     }
 
     var scheduledEnd = 0;
+    var step = 0;
+    final reply = forward == null
+        ? OutgoingReply.of(
+            _replyTo.value,
+            sourceChatId: _textSend.replySourceChatId,
+          )
+        : null;
     try {
+      if (forward != null) {
+        if (_encryptionEnabled) {
+          _textSend.cancelForward();
+          showCustomNotification(
+            context,
+            AppLocalizations.of(context)!.e2eeForwardBlocked,
+          );
+          return;
+        }
+        ForwardRequest? remainingForward = forward;
+        while (remainingForward != null &&
+            remainingForward.messages.isNotEmpty) {
+          if (!identical(_pendingForward.value, remainingForward)) return;
+          final source = remainingForward.messages.first;
+          final fireAt = when
+              .add(_scheduledPartGap * step)
+              .millisecondsSinceEpoch;
+          if (remainingForward.hideSender) {
+            await ForwardSender.sendCopy(
+              accountId,
+              chatId,
+              source,
+              expectedSessionEpoch: epoch,
+              notify: notify,
+              scheduledTime: fireAt,
+            );
+          } else {
+            await ForwardSender.sendForward(
+              accountId,
+              chatId,
+              remainingForward,
+              source,
+              expectedSessionEpoch: epoch,
+              notify: notify,
+              scheduledTime: fireAt,
+            );
+          }
+          step++;
+          if (mounted) _markHasScheduled();
+          if (!identical(_pendingForward.value, remainingForward)) return;
+          final rest = remainingForward.messages
+              .skip(1)
+              .toList(growable: false);
+          if (rest.isEmpty) {
+            _textSend.cancelForward();
+            remainingForward = null;
+          } else {
+            remainingForward = remainingForward.withMessages(rest);
+            _pendingForward.value = remainingForward;
+          }
+        }
+      }
       for (final (index, part) in parts.indexed) {
         final encrypted = wires[index] != part.text;
         await messagesModule.sendMessage(
           accountId,
           chatId,
           wires[index],
+          notify: notify,
           elements: encrypted ? const [] : part.elements,
           encryptedPayload: encrypted,
+          replyToMessageId: index == 0 ? reply?.messageId : null,
+          replySourceChatId: index == 0 ? reply?.sourceChatId : null,
           scheduledTime: when
-              .add(_scheduledPartGap * index)
+              .add(_scheduledPartGap * step)
               .millisecondsSinceEpoch,
           beforeSend: () {
             if (messagesModule.sessionEpoch != epoch) {
-              throw StateError('Сессия изменилась до отправки');
+              throw StateError('Session changed before send');
             }
           },
         );
+        if (index == 0 && reply != null) {
+          _textSend.cancelReply();
+        }
+        step++;
         scheduledEnd = part.end;
         if (mounted) _markHasScheduled();
       }
@@ -5320,9 +5495,11 @@ class _ChatScreenState extends State<_ChatScreenBody>
     }
   }
 
-  Future<DateTime?> _pickScheduleTime() => showScheduleTimePicker(context);
-
   void _openScheduledMessages() {
+    final chatType = chat?.type ?? _screen.chatType;
+    final peerId = chatType == 'DIALOG' && _screen.chatId != 0 && _myId != 0
+        ? _screen.chatId ^ _myId
+        : null;
     Navigator.of(context)
         .push(
           MaterialPageRoute(
@@ -5330,6 +5507,13 @@ class _ChatScreenState extends State<_ChatScreenBody>
               chatId: _screen.chatId,
               accountId: _myId,
               chatName: _chatName,
+              chatType: chatType,
+              peerId: peerId,
+              canCompose: !_isChannel || _canPostToChannel,
+              encryptionEnabled: _encryptionEnabled,
+              encryptOutgoing: _encryptOutgoing,
+              partLimit: _partLimit,
+              wallpaper: _wallpaper,
             ),
           ),
         )
@@ -6434,12 +6618,21 @@ class _ChatScreenState extends State<_ChatScreenBody>
 
 
   Future<void> _openAttachmentSheetScheduled() async {
-    final when = await _pickScheduleTime();
-    if (when == null || !mounted) return;
-    await _openAttachmentSheet(scheduledTime: when.millisecondsSinceEpoch);
+    final picked = await showScheduleOptionsPicker(
+      context,
+      target: _sendTargetKind,
+    );
+    if (picked == null || !mounted) return;
+    await _openAttachmentSheet(
+      scheduledTime: picked.time.millisecondsSinceEpoch,
+      notify: picked.notify,
+    );
   }
 
-  Future<void> _openAttachmentSheet({int? scheduledTime}) async {
+  Future<void> _openAttachmentSheet({
+    int? scheduledTime,
+    bool notify = true,
+  }) async {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final hadKeyboard = keyboard > 0;
     if (hadKeyboard) {
@@ -6456,21 +6649,27 @@ class _ChatScreenState extends State<_ChatScreenBody>
       List<PickedPhoto> picked,
       String caption, {
       bool separate = false,
+      bool notifyOverride = true,
+      int? scheduledOverride,
     }) {
       final onConfirmed = draft.isEmpty ? null : _consumeComposerText;
+      final targetTime = scheduledTime ?? scheduledOverride;
+      final targetNotify = scheduledTime != null ? notify : notifyOverride;
       unawaited(
-        scheduledTime == null
+        targetTime == null
             ? _mediaSend.sendPhotos(
                 picked,
                 caption,
                 separate: separate,
+                notify: targetNotify,
                 onConfirmed: onConfirmed,
               )
             : _mediaSend.sendScheduledPhotos(
                 picked,
                 caption,
-                scheduledTime,
+                targetTime,
                 separate: separate,
+                notify: targetNotify,
                 onConfirmed: onConfirmed,
               ),
       );
@@ -6481,29 +6680,73 @@ class _ChatScreenState extends State<_ChatScreenBody>
       title: _chatName,
       initialCaption: draft,
       canSend: _mediaSend.allowsPhotos,
-      onSend: sendPhotos,
-      videoNote: scheduledTime == null
-          ? VideoNoteSend(
-              limit: const Duration(milliseconds: VideoNoteController.maxMs),
-              send: _mediaSend.sendVideoNote,
-            )
-          : null,
-      onSendSeparately: (picked, caption) =>
-          sendPhotos(picked, caption, separate: true),
+      sendTarget: _sendTargetKind,
+      alreadyScheduled: scheduledTime != null,
+      onSend: (picked, caption) =>
+          sendPhotos(picked, caption, notifyOverride: notify),
+      onSendWithOptions:
+          (
+            picked,
+            caption, {
+            required bool separate,
+            required bool notify,
+            int? scheduledTime,
+          }) => sendPhotos(
+            picked,
+            caption,
+            separate: separate,
+            notifyOverride: notify,
+            scheduledOverride: scheduledTime,
+          ),
+      videoNote: VideoNoteSend(
+        limit: const Duration(milliseconds: VideoNoteController.maxMs),
+        send: (file, durationMs, flags) => unawaited(
+          _mediaSend.sendVideoNoteWithOptions(
+            file,
+            durationMs,
+            flags: flags,
+            notify: notify,
+            scheduledTime: scheduledTime,
+          ),
+        ),
+      ),
+      onSendSeparately: (picked, caption) => sendPhotos(
+        picked,
+        caption,
+        separate: true,
+        notifyOverride: notify,
+      ),
       onPickFile: _encryptionEnabled
           ? () => _refuseUnencrypted((l) => l.chatScreenNoEncryptFiles)
-          : (scheduledTime == null
-                ? _pickAndUploadFile
-                : () => _pickAndUploadFile(scheduledTime: scheduledTime)),
+          : () => _pickAndUploadFile(
+              scheduledTime: scheduledTime,
+              notify: notify,
+            ),
       onShareLocation: _encryptionEnabled
           ? () => _refuseUnencrypted((l) => l.chatScreenNoEncryptLocation)
-          : _mediaSend.shareLocation,
+          : () => unawaited(
+              _mediaSend.shareLocation(
+                notify: notify,
+                scheduledTime: scheduledTime,
+              ),
+            ),
       onCreatePoll: _encryptionEnabled
           ? () => _refuseUnencrypted((l) => l.chatScreenNoEncryptPolls)
-          : _createPoll,
+          : () => unawaited(
+              _createPoll(
+                scheduledTime: scheduledTime,
+                notify: notify,
+              ),
+            ),
       onSendContact: _encryptionEnabled
           ? (_) => _refuseUnencrypted((l) => l.chatScreenNoEncryptContacts)
-          : _mediaSend.sendContact,
+          : (contact) => unawaited(
+              _mediaSend.sendContact(
+                contact,
+                notify: notify,
+                scheduledTime: scheduledTime,
+              ),
+            ),
       overKeyboard: overKeyboard,
     );
     if (!mounted || !hadKeyboard || overKeyboard) return;
@@ -6567,9 +6810,18 @@ class _ChatScreenState extends State<_ChatScreenBody>
     Haptics.selection();
   }
 
-  Future<void> _createPoll() async {
-    final draft = await showCreatePollSheet(context);
+  Future<void> _createPoll({
+    int? scheduledTime,
+    bool notify = true,
+  }) async {
+    final draft = await showCreatePollSheet(
+      context,
+      sendTarget: _sendTargetKind,
+      alreadyScheduled: scheduledTime != null,
+    );
     if (draft == null || !mounted) return;
+    final targetTime = scheduledTime ?? draft.scheduledTime;
+    final targetNotify = scheduledTime != null ? notify : draft.notify;
     final cover = draft.cover;
     final coverSize = cover == null ? null : await imageFileDimensions(cover);
     if (!mounted) return;
@@ -6585,6 +6837,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
         PollAttachment(pollId: 0, title: draft.title),
       ],
       text: description.isEmpty ? null : description,
+      scheduledTime: targetTime,
       (beforeSend, reply) async {
         String? coverToken;
         if (cover != null) {
@@ -6606,6 +6859,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
           canChangeAnswer: draft.canChangeAnswer,
           description: description,
           coverToken: coverToken,
+          notify: targetNotify,
+          scheduledTime: targetTime,
           beforeSend: beforeSend,
           replyToMessageId: reply?.messageId,
           replySourceChatId: reply?.sourceChatId,
@@ -6707,21 +6962,39 @@ class _ChatScreenState extends State<_ChatScreenBody>
     if (media.isEmpty && documents.isEmpty) return;
 
     final draft = documents.isEmpty ? _composerCaptionDraft() : '';
-    final caption = await showPastePreviewSheet(
+    final result = await showPastePreviewSheet(
       context,
       items: [...media, ...documents],
       initialCaption: draft,
+      sendTarget: _sendTargetKind,
     );
-    if (caption == null || !mounted) return;
+    if (result == null || !mounted) return;
+
+    final scheduledTime = result.scheduledTime;
+    final notify = result.notify;
+    var step = 0;
 
     if (media.isNotEmpty) {
-      await _mediaSend.sendPhotos(
-        media
-            .map((it) => PickedPhoto(item: GalleryItem.fromFile(it.file)))
-            .toList(),
-        caption,
-        onConfirmed: draft.isEmpty ? null : _consumeComposerText,
-      );
+      final pickedPhotos = media
+          .map((it) => PickedPhoto(item: GalleryItem.fromFile(it.file)))
+          .toList();
+      if (scheduledTime != null) {
+        await _mediaSend.sendScheduledPhotos(
+          pickedPhotos,
+          result.caption,
+          scheduledTime,
+          notify: notify,
+          onConfirmed: draft.isEmpty ? null : _consumeComposerText,
+        );
+      } else {
+        await _mediaSend.sendPhotos(
+          pickedPhotos,
+          result.caption,
+          notify: notify,
+          onConfirmed: draft.isEmpty ? null : _consumeComposerText,
+        );
+      }
+      step++;
     }
     for (final document in documents) {
       if (!mounted) return;
@@ -6729,7 +7002,12 @@ class _ChatScreenState extends State<_ChatScreenBody>
         source: document.file,
         filename: document.name,
         size: document.size,
+        notify: notify,
+        scheduledTime: scheduledTime == null
+            ? null
+            : scheduledTime + step * 1000,
       );
+      step++;
     }
   }
 
@@ -6767,7 +7045,10 @@ class _ChatScreenState extends State<_ChatScreenBody>
     }
   }
 
-  Future<void> _pickAndUploadFile({int? scheduledTime}) async {
+  Future<void> _pickAndUploadFile({
+    int? scheduledTime,
+    bool notify = true,
+  }) async {
     final initialDirectory = await _filePickerStartDirectory();
     final result = await AppLock.instance.external(
       () => FilePicker.platform.pickFiles(initialDirectory: initialDirectory),
@@ -6779,6 +7060,7 @@ class _ChatScreenState extends State<_ChatScreenBody>
       source: File(picked.path!),
       filename: picked.name,
       size: picked.size,
+      notify: notify,
       scheduledTime: scheduledTime,
     );
   }

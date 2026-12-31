@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:komet_crypto/komet_crypto.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api.dart';
@@ -9,6 +10,7 @@ import '../../core/config/komet_settings.dart';
 import '../../core/contacts/device_contacts_service.dart';
 import '../../core/protocol/opcode_map.dart';
 import '../../core/protocol/packet.dart';
+import '../../core/crypto/chat_crypto_service.dart';
 import '../../core/crypto/message_decryption_cache.dart';
 import '../../core/crypto/e2ee_service.dart';
 import '../../core/crypto/outgoing_message_policy.dart';
@@ -660,8 +662,12 @@ class CachedMessage {
   }
 
   static const String splitKey = 'splitOf';
+  static const String notifyKey = 'notify';
 
   int? get splitId => parseIntOrNull(payload?[splitKey]);
+
+  bool get notifyOnSend =>
+      payload?[notifyKey] is bool ? payload![notifyKey] as bool : true;
 
   CachedMessage withSendFailure(Object error) =>
       copyWith(status: isPermanentSendFailure(error) ? 'error' : 'pending');
@@ -778,7 +784,15 @@ class CachedMessage {
     return null;
   }
 
-  // #***! отложенное, время отправки в будущем
+  bool get delayedNotifySender {
+    final attrs = payload?['delayedAttributes'];
+    if (attrs is Map) {
+      final value = attrs['notifySender'];
+      if (value is bool) return value;
+    }
+    return true;
+  }
+
   bool get isDelayed => delayedTimeToFire != null;
 
   ReplyInfo? get replyInfo => ReplyInfo.fromPayload(payload);
@@ -853,8 +867,35 @@ class CachedMessage {
 class MessagesModule {
   int get sessionEpoch => _api.sessionEpoch;
   final Api _api;
+  final bool Function(String text) _isEncryptedText;
+  final Set<String> _pendingScheduledDeletes = {};
 
-  MessagesModule(this._api);
+  MessagesModule(this._api, {bool Function(String text)? isEncryptedText})
+    : _isEncryptedText = isEncryptedText ?? looksEncryptedPayload;
+
+  static bool looksEncryptedPayload(String text) {
+    if (text.isEmpty) return false;
+    if (E2eeService.instance.available) {
+      try {
+        final textClass = KometCrypto.classifyText(text);
+        if (textClass == TextClass.session || textClass == TextClass.legacy) {
+          return true;
+        }
+      } catch (_) {}
+    }
+    return ChatCryptoService.instance.looksEncrypted(text);
+  }
+
+  bool _isEncryptedScheduledText(CachedMessage message) {
+    final text = message.text;
+    if (text == null || text.isEmpty) return false;
+    return message.e2ee != CachedMessage.e2eeNone ||
+        message.sealedText != null ||
+        _isEncryptedText(text);
+  }
+
+  String _scheduledCleanupKey(int accountId, int chatId, String messageId) =>
+      '$accountId:$chatId:$messageId';
 
   static int _lastCid = 0;
 
@@ -1277,12 +1318,11 @@ class MessagesModule {
       'attaches': [...attaches],
     };
     _linkReply(message, chatId, replyToMessageId, replySourceChatId);
-    if (scheduledTime != null) {
-      message['delayedAttributes'] = {
-        'timeToFire': scheduledTime,
-        'notifySender': true,
-      };
-    }
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {'chatId': chatId, 'message': message, 'notify': notify};
 
     return _sendAndExtract(
@@ -1293,6 +1333,18 @@ class MessagesModule {
       encryptedPayload: encryptedPayload,
       encryptionControl: encryptionControl,
     );
+  }
+
+  static void _applyDelayedAttributes(
+    Map<String, dynamic> message, {
+    int? scheduledTime,
+    bool notifySender = true,
+  }) {
+    if (scheduledTime == null) return;
+    message['delayedAttributes'] = {
+      'timeToFire': scheduledTime,
+      'notifySender': notifySender,
+    };
   }
 
   static void _linkReply(
@@ -1416,12 +1468,12 @@ class MessagesModule {
     return onExhausted;
   }
 
-  // #***! пересылка
   Future<String> forwardMessage(
     int targetChatId,
     int sourceChatId,
     int messageId, {
     bool notify = true,
+    int? scheduledTime,
     void Function()? beforeSend,
   }) async {
     final message = <String, dynamic>{
@@ -1436,6 +1488,11 @@ class MessagesModule {
         'messageId': messageId,
       },
     };
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {
       'chatId': targetChatId,
       'message': message,
@@ -1454,16 +1511,26 @@ class MessagesModule {
     int chatId,
     MessageCopy copy, {
     bool notify = true,
+    int? scheduledTime,
+    int? replyToMessageId,
+    int? replySourceChatId,
     void Function()? beforeSend,
   }) async {
+    final message = <String, dynamic>{
+      'cid': -_nextCid(),
+      if (copy.text.isNotEmpty) 'text': copy.text,
+      'elements': copy.elements,
+      'attaches': copy.wireAttaches,
+    };
+    _linkReply(message, chatId, replyToMessageId, replySourceChatId);
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final response = await _sendUserMessage({
       'chatId': chatId,
-      'message': {
-        'cid': -_nextCid(),
-        if (copy.text.isNotEmpty) 'text': copy.text,
-        'elements': copy.elements,
-        'attaches': copy.wireAttaches,
-      },
+      'message': message,
       'notify': notify,
     }, beforeSend: beforeSend);
     final sent = _sentMessageMap(response);
@@ -1604,6 +1671,7 @@ class MessagesModule {
     int accountId,
     int chatId,
   ) async {
+    await retryPendingScheduledDeletes(accountId, chatId);
     final payload = {
       'chatId': chatId,
       'forward': 0,
@@ -1627,11 +1695,29 @@ class MessagesModule {
     if (messagesData is! List) return [];
 
     final results = <CachedMessage>[];
+    final seenIds = <String>{};
     for (final m in messagesData) {
       if (m is! Map) continue;
-      final msg = _parseMessage(m.cast<dynamic, dynamic>(), accountId, chatId);
-      if (msg != null) results.add(msg);
+      final parsed = _parseMessage(
+        m.cast<dynamic, dynamic>(),
+        accountId,
+        chatId,
+      );
+      if (parsed == null) continue;
+      seenIds.add(parsed.id);
+      final msg =
+          parsed.e2ee == CachedMessage.e2eeNone &&
+              _isEncryptedScheduledText(parsed)
+          ? parsed.copyWith(e2ee: CachedMessage.e2eeText)
+          : parsed;
+      results.add(msg);
     }
+
+    final prefix = '$accountId:$chatId:';
+    _pendingScheduledDeletes.removeWhere(
+      (key) =>
+          key.startsWith(prefix) && !seenIds.contains(key.substring(prefix.length)),
+    );
 
     results.sort(
       (a, b) => (a.delayedTimeToFire ?? a.time).compareTo(
@@ -1640,6 +1726,16 @@ class MessagesModule {
     );
 
     return results;
+  }
+
+  Future<void> retryPendingScheduledDeletes(int accountId, int chatId) async {
+    final prefix = '$accountId:$chatId:';
+    final ids = [
+      for (final key in _pendingScheduledDeletes)
+        if (key.startsWith(prefix)) key.substring(prefix.length),
+    ];
+    if (ids.isEmpty) return;
+    await deleteScheduledMessages(chatId, ids);
   }
 
   // #***! редактирование
@@ -1695,19 +1791,26 @@ class MessagesModule {
     int chatId,
     String messageId, {
     required String text,
+    List<Map<String, dynamic>> elements = const [],
+    List<Map<String, dynamic>>? attachments,
     bool encryptedPayload = false,
     bool encryptionControl = false,
     required int timeToFire,
+    bool notifySender = true,
   }) async {
     final id = int.tryParse(messageId);
     if (id == null) return false;
 
-    final payload = {
+    final payload = <String, dynamic>{
       'messageId': id,
       'chatId': chatId,
-      'elements': <dynamic>[],
+      'elements': elements,
       'text': text,
-      'delayedAttributes': {'timeToFire': timeToFire, 'notifySender': true},
+      'attachments': ?attachments,
+      'delayedAttributes': {
+        'timeToFire': timeToFire,
+        'notifySender': notifySender,
+      },
     };
 
     final response = await _sendUserMessage(
@@ -1717,6 +1820,192 @@ class MessagesModule {
       encryptionControl: encryptionControl,
     );
     return response.isOk;
+  }
+
+  Future<bool> rescheduleMessage(
+    int chatId,
+    CachedMessage message, {
+    required int timeToFire,
+    bool? notifySender,
+  }) {
+    final rawElements = message.payload?['elements'];
+    final elements = rawElements is List
+        ? [
+            for (final item in rawElements.whereType<Map>())
+              Map<String, dynamic>.from(item),
+          ]
+        : const <Map<String, dynamic>>[];
+    return editScheduledMessage(
+      chatId,
+      message.id,
+      text: message.text ?? '',
+      elements: elements,
+      encryptedPayload: _isEncryptedScheduledText(message),
+      timeToFire: timeToFire,
+      notifySender: notifySender ?? message.delayedNotifySender,
+    );
+  }
+
+  Future<bool> deleteScheduledMessages(
+    int chatId,
+    List<String> messageIds,
+  ) async {
+    final deleted = await deleteMessages(
+      chatId,
+      messageIds,
+      forEveryone: true,
+      itemType: 'DELAYED',
+    );
+    if (deleted) {
+      final idSet = messageIds.toSet();
+      _pendingScheduledDeletes.removeWhere((key) {
+        final parts = key.split(':');
+        return parts.length == 3 &&
+            parts[1] == '$chatId' &&
+            idSet.contains(parts[2]);
+      });
+    }
+    return deleted;
+  }
+
+  bool canSendScheduledNow(CachedMessage message) {
+    final link = message.payload?['link'];
+    if (link is Map && link['type']?.toString().toUpperCase() == 'FORWARD') {
+      final srcChatId = parseIntOrNull(link['chatId']);
+      final srcMsgId = parseIntOrNull(link['messageId']);
+      if (srcChatId != null && srcMsgId != null) return true;
+    }
+    if (_pollDraftFromMessage(message) != null) return true;
+    if (_isEncryptedScheduledText(message)) return true;
+    return MessageCopy.of(message) != null;
+  }
+
+  Future<bool> sendScheduledMessageNow(
+    int accountId,
+    int chatId,
+    CachedMessage message, {
+    bool notify = true,
+  }) async {
+    if (!canSendScheduledNow(message)) return false;
+    final cleanupKey = _scheduledCleanupKey(accountId, chatId, message.id);
+    if (!_pendingScheduledDeletes.contains(cleanupKey)) {
+      final link = message.payload?['link'];
+      final isReplyLink =
+          link is Map && link['type']?.toString().toUpperCase() == 'REPLY';
+      final replyId = isReplyLink ? parseIntOrNull(link['messageId']) : null;
+      final replyChatId = isReplyLink ? parseIntOrNull(link['chatId']) : null;
+      var sentOk = false;
+      try {
+        if (link is Map && link['type']?.toString().toUpperCase() == 'FORWARD') {
+          final srcChatId = parseIntOrNull(link['chatId']);
+          final srcMsgId = parseIntOrNull(link['messageId']);
+          if (srcChatId == null || srcMsgId == null) return false;
+          final forwardedId = await forwardMessage(
+            chatId,
+            srcChatId,
+            srcMsgId,
+            notify: notify,
+          );
+          sentOk = forwardedId.isNotEmpty;
+        } else if (_pollDraftFromMessage(message) case final poll?) {
+          final sent = await sendPollMessage(
+            chatId,
+            poll.title,
+            poll.answers,
+            multiple: poll.multiple,
+            anonymous: poll.anonymous,
+            canChangeAnswer: poll.canChangeAnswer,
+            description: message.text,
+            coverToken: poll.coverToken,
+            notify: notify,
+            replyToMessageId: replyId,
+            replySourceChatId: replyChatId,
+          );
+          sentOk = sent != null;
+        } else if (_isEncryptedScheduledText(message)) {
+          final sent = await sendMessage(
+            accountId,
+            chatId,
+            message.text ?? '',
+            notify: notify,
+            encryptedPayload: true,
+            replyToMessageId: replyId,
+            replySourceChatId: replyChatId,
+          );
+          sentOk = sent.id.isNotEmpty;
+        } else {
+          final copy = MessageCopy.of(message);
+          if (copy == null) return false;
+          final sent = await sendMessageCopy(
+            chatId,
+            copy,
+            notify: notify,
+            replyToMessageId: replyId,
+            replySourceChatId: replyChatId,
+          );
+          sentOk = sent.isNotEmpty;
+        }
+      } catch (_) {
+        return false;
+      }
+      if (!sentOk) return false;
+      _pendingScheduledDeletes.add(cleanupKey);
+    }
+    var deleted = await deleteScheduledMessages(chatId, [message.id]);
+    if (!deleted) {
+      deleted = await deleteScheduledMessages(chatId, [message.id]);
+    }
+    if (!deleted) {
+      _pendingScheduledDeletes.add(cleanupKey);
+      return false;
+    }
+    _pendingScheduledDeletes.remove(cleanupKey);
+    return true;
+  }
+
+  static ({
+    String title,
+    List<String> answers,
+    bool multiple,
+    bool anonymous,
+    bool canChangeAnswer,
+    String? coverToken,
+  })? _pollDraftFromMessage(CachedMessage message) {
+    final attaches = message.payload?['attaches'];
+    if (attaches is! List) return null;
+    Map<dynamic, dynamic>? pollMap;
+    String? coverToken;
+    for (final raw in attaches) {
+      if (raw is! Map) continue;
+      final type = raw['_type']?.toString().toUpperCase();
+      if (type == 'POLL') pollMap = raw;
+      if (type == 'PHOTO' && coverToken == null) {
+        coverToken = raw['photoToken']?.toString();
+      }
+    }
+    if (pollMap == null) return null;
+    final title = pollMap['title']?.toString().trim() ?? '';
+    final rawAnswers = pollMap['answers'];
+    if (title.isEmpty || rawAnswers is! List) return null;
+    final answers = <String>[];
+    for (final item in rawAnswers) {
+      if (item is Map) {
+        final text = item['text']?.toString().trim() ?? '';
+        if (text.isNotEmpty) answers.add(text);
+      } else if (item is String && item.trim().isNotEmpty) {
+        answers.add(item.trim());
+      }
+    }
+    if (answers.isEmpty) return null;
+    final settings = parseIntOrNull(pollMap['settings']) ?? 0;
+    return (
+      title: title,
+      answers: answers,
+      multiple: (settings & PollSettings.multiple) != 0,
+      anonymous: (settings & PollSettings.anonymous) != 0,
+      canChangeAnswer: (settings & PollSettings.canChangeAnswer) != 0,
+      coverToken: coverToken,
+    );
   }
 
   // #***! удаление, deleteForAll значит у всех
@@ -2004,12 +2293,11 @@ class MessagesModule {
     };
     if (text != null && text.isNotEmpty) message['text'] = text;
     _linkReply(message, chatId, replyToMessageId, replySourceChatId);
-    if (scheduledTime != null) {
-      message['delayedAttributes'] = {
-        'timeToFire': scheduledTime,
-        'notifySender': true,
-      };
-    }
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {'chatId': chatId, 'message': message, 'notify': notify};
 
     return _sendWithNotReadyRetry<String?>(
@@ -2058,12 +2346,11 @@ class MessagesModule {
     };
     if (caption != null && caption.isNotEmpty) message['text'] = caption;
     _linkReply(message, chatId, replyToMessageId, replySourceChatId);
-    if (scheduledTime != null) {
-      message['delayedAttributes'] = {
-        'timeToFire': scheduledTime,
-        'notifySender': true,
-      };
-    }
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {'chatId': chatId, 'message': message, 'notify': notify};
 
     return _sendWithNotReadyRetry<Map<String, dynamic>?>(
@@ -2126,12 +2413,11 @@ class MessagesModule {
     };
     if (caption != null && caption.isNotEmpty) message['text'] = caption;
     _linkReply(message, chatId, replyToMessageId, replySourceChatId);
-    if (scheduledTime != null) {
-      message['delayedAttributes'] = {
-        'timeToFire': scheduledTime,
-        'notifySender': true,
-      };
-    }
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {'chatId': chatId, 'message': message, 'notify': notify};
 
     return _sendWithNotReadyRetry<Map<String, dynamic>?>(
@@ -2199,12 +2485,11 @@ class MessagesModule {
       ],
     };
     _linkReply(message, chatId, replyToMessageId, replySourceChatId);
-    if (scheduledTime != null) {
-      message['delayedAttributes'] = {
-        'timeToFire': scheduledTime,
-        'notifySender': true,
-      };
-    }
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {'chatId': chatId, 'message': message, 'notify': notify};
 
     return _sendWithNotReadyRetry<Map<String, dynamic>?>(
@@ -2251,6 +2536,7 @@ class MessagesModule {
     String? thumbhash,
     SendFlags flags = SendFlags.standard,
     bool notify = true,
+    int? scheduledTime,
     int maxAttempts = 30,
     Duration retryDelay = const Duration(seconds: 1),
     void Function()? beforeSend,
@@ -2274,6 +2560,11 @@ class MessagesModule {
       ],
     };
     _linkReply(message, chatId, replyToMessageId, replySourceChatId);
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {'chatId': chatId, 'message': message, 'notify': notify};
 
     return _sendWithNotReadyRetry<Map<String, dynamic>?>(
@@ -2292,6 +2583,7 @@ class MessagesModule {
     double longitude, {
     double zoom = 15,
     bool notify = true,
+    int? scheduledTime,
     void Function()? beforeSend,
     int? replyToMessageId,
     int? replySourceChatId,
@@ -2308,6 +2600,11 @@ class MessagesModule {
       ],
     };
     _linkReply(message, chatId, replyToMessageId, replySourceChatId);
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {'chatId': chatId, 'message': message, 'notify': notify};
 
     final response = await _sendUserMessage(payload, beforeSend: beforeSend);
@@ -2318,6 +2615,7 @@ class MessagesModule {
     int chatId,
     int contactId, {
     bool notify = true,
+    int? scheduledTime,
     void Function()? beforeSend,
     int? replyToMessageId,
     int? replySourceChatId,
@@ -2329,6 +2627,11 @@ class MessagesModule {
       ],
     };
     _linkReply(message, chatId, replyToMessageId, replySourceChatId);
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {'chatId': chatId, 'message': message, 'notify': notify};
 
     final response = await _sendUserMessage(payload, beforeSend: beforeSend);
@@ -2345,6 +2648,7 @@ class MessagesModule {
     String? description,
     String? coverToken,
     bool notify = true,
+    int? scheduledTime,
     void Function()? beforeSend,
     int? replyToMessageId,
     int? replySourceChatId,
@@ -2371,13 +2675,17 @@ class MessagesModule {
       ],
     };
     _linkReply(message, chatId, replyToMessageId, replySourceChatId);
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {'chatId': chatId, 'message': message, 'notify': notify};
 
     final response = await _sendUserMessage(payload, beforeSend: beforeSend);
     return _sentMessageMap(response);
   }
 
-  // #***! печатает и записывает, ответ не ждём
   void sendTyping(int chatId, String type) {
     unawaited(() async {
       try {
@@ -2393,6 +2701,7 @@ class MessagesModule {
     int chatId,
     int stickerId, {
     bool notify = true,
+    int? scheduledTime,
     void Function()? beforeSend,
     int? replyToMessageId,
     int? replySourceChatId,
@@ -2404,6 +2713,11 @@ class MessagesModule {
       ],
     };
     _linkReply(message, chatId, replyToMessageId, replySourceChatId);
+    _applyDelayedAttributes(
+      message,
+      scheduledTime: scheduledTime,
+      notifySender: notify,
+    );
     final payload = {'chatId': chatId, 'message': message, 'notify': notify};
 
     final response = await _sendUserMessage(payload, beforeSend: beforeSend);

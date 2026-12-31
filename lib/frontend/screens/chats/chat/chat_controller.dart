@@ -78,8 +78,16 @@ class ChatController extends ChangeNotifier {
     return i == null ? null : _messages[i];
   }
 
+  int indexOfTempByClientId(int clientId) {
+    for (var i = _messages.length - 1; i >= 0; i--) {
+      final msg = _messages[i];
+      if (msg.id.startsWith('temp_') && msg.clientId == clientId) return i;
+    }
+    return -1;
+  }
+
   void addMessage(CachedMessage msg) {
-    if (_isPendingDeletion(msg)) return;
+    if (_isPendingDeletion(msg) || _indexById.containsKey(msg.id)) return;
     _indexById[msg.id] = _messages.length;
     _messages.add(msg);
   }
@@ -93,8 +101,14 @@ class ChatController extends ChangeNotifier {
 
   void setMessageAt(int index, CachedMessage msg) {
     final old = _messages[index];
+    final duplicateIdx = _indexById[msg.id];
     _messages[index] = msg;
     if (old.id != msg.id) _indexById.remove(old.id);
+    if (duplicateIdx != null && duplicateIdx != index) {
+      _messages.removeAt(duplicateIdx);
+      _reindexFrom(duplicateIdx < index ? duplicateIdx : index);
+      return;
+    }
     _indexById[msg.id] = index;
   }
 

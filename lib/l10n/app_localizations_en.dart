@@ -7988,4 +7988,106 @@ class AppLocalizationsEn extends AppLocalizations {
   String limitMessageLength(int count) {
     return 'A message can have at most $count characters.';
   }
+
+  @override
+  String get sendOptionScheduleMessage => 'Schedule message';
+
+  @override
+  String get sendOptionSchedulePost => 'Schedule post';
+
+  @override
+  String get sendOptionSetReminder => 'Set reminder';
+
+  @override
+  String get sendOptionSendSilent => 'Send without sound';
+
+  @override
+  String get sendOptionPostSilent => 'Post without sound';
+
+  @override
+  String get scheduleTimePickerChannelTitle => 'Schedule post';
+
+  @override
+  String get scheduleTimePickerReminderTitle => 'Set reminder';
+
+  @override
+  String get scheduleTimePickerPreset15m => 'In 15 min';
+
+  @override
+  String get scheduleTimePickerPreset1h => 'In 1 hour';
+
+  @override
+  String get scheduleTimePickerPresetTonight => 'Tonight';
+
+  @override
+  String get scheduleTimePickerPresetTomorrowMorning => 'Tomorrow morning';
+
+  @override
+  String get scheduleTimePickerSilent => 'Send without sound';
+
+  @override
+  String scheduleTimePickerSendSilentAt(String day, String time) {
+    return 'Send silently $day at $time';
+  }
+
+  @override
+  String scheduleTimePickerPostAt(String day, String time) {
+    return 'Post $day at $time';
+  }
+
+  @override
+  String scheduleTimePickerPostSilentAt(String day, String time) {
+    return 'Post silently $day at $time';
+  }
+
+  @override
+  String scheduleTimePickerRemindAt(String day, String time) {
+    return 'Remind $day at $time';
+  }
+
+  @override
+  String get scheduledPostsTitle => 'Scheduled posts';
+
+  @override
+  String get scheduledRemindersTitle => 'Reminders';
+
+  @override
+  String get scheduledEmptyHint =>
+      'Messages scheduled for later will appear here';
+
+  @override
+  String get scheduledSendNow => 'Send now';
+
+  @override
+  String get scheduledReschedule => 'Reschedule';
+
+  @override
+  String get scheduledSentNow => 'Message sent';
+
+  @override
+  String get scheduledSendNowFailed => 'Couldn\'t send message';
+
+  @override
+  String scheduledRescheduledFor(String when) {
+    return 'Rescheduled for $when';
+  }
+
+  @override
+  String scheduledDateHeader(String date) {
+    return 'Scheduled for $date';
+  }
+
+  @override
+  String get scheduledComposerHint => 'Schedule a message...';
+
+  @override
+  String scheduledDeleteManyConfirmTitle(int count) {
+    return 'Delete $count scheduled messages?';
+  }
+
+  @override
+  String get scheduledActionSelect => 'Select';
+
+  @override
+  String get chatScreenMenuScheduled => 'Scheduled messages';
 }

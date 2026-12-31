@@ -13,6 +13,8 @@ import 'package:komet/l10n/app_localizations.dart';
 import 'editor_common.dart';
 import 'preview_chrome.dart';
 import '../message_length_formatter.dart';
+import '../schedule_time_picker.dart';
+import '../send_options_menu.dart';
 import '../small_spinner.dart';
 
 class MediaPreviewScreen extends StatefulWidget {
@@ -22,6 +24,9 @@ class MediaPreviewScreen extends StatefulWidget {
   final ValueListenable<Set<String>> selectedIds;
   final VoidCallback onToggleSelection;
   final VoidCallback onSend;
+  final void Function({bool notify, int? scheduledTime})? onSendWithOptions;
+  final SendTargetKind sendTarget;
+  final bool alreadyScheduled;
   final PhotoEditState? editState;
   final ValueChanged<PhotoEditState>? onEditChanged;
   final String initialCaption;
@@ -36,6 +41,9 @@ class MediaPreviewScreen extends StatefulWidget {
     required this.onToggleSelection,
     required this.onSend,
     required this.tempFiles,
+    this.onSendWithOptions,
+    this.sendTarget = SendTargetKind.chat,
+    this.alreadyScheduled = false,
     this.title,
     this.editState,
     this.onEditChanged,
@@ -122,6 +130,32 @@ class _MediaPreviewScreenState extends State<MediaPreviewScreen> {
   void _send() {
     Navigator.of(context).pop();
     widget.onSend();
+  }
+
+  void _openSendOptions(Rect anchorRect) {
+    final sendWithOptions = widget.onSendWithOptions;
+    if (sendWithOptions == null || widget.alreadyScheduled) return;
+    showSendOptionsMenu(
+      context: context,
+      anchorRect: anchorRect,
+      target: widget.sendTarget,
+      onSchedule: () async {
+        final picked = await showScheduleOptionsPicker(
+          context,
+          target: widget.sendTarget,
+        );
+        if (picked == null || !mounted) return;
+        Navigator.of(context).pop();
+        sendWithOptions(
+          notify: picked.notify,
+          scheduledTime: picked.time.millisecondsSinceEpoch,
+        );
+      },
+      onSendSilent: () {
+        Navigator.of(context).pop();
+        sendWithOptions(notify: false);
+      },
+    );
   }
 
   Future<T?> _pushEditor<T>(Widget Function() builder) async {
@@ -370,7 +404,13 @@ class _MediaPreviewScreenState extends State<MediaPreviewScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        PreviewSendButton(onTap: _send),
+        PreviewSendButton(
+          onTap: _send,
+          onOpenOptions:
+              widget.onSendWithOptions == null || widget.alreadyScheduled
+              ? null
+              : _openSendOptions,
+        ),
       ],
     );
   }

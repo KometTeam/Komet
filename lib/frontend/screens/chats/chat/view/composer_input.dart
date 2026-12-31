@@ -28,6 +28,7 @@ import 'package:komet/frontend/widgets/lottie_slash_icon.dart';
 import 'package:komet/frontend/widgets/paste_media_scope.dart';
 import 'package:komet/frontend/widgets/reply_preview.dart';
 import 'package:komet/frontend/widgets/rich_message_controller.dart';
+import 'package:komet/frontend/widgets/send_options_menu.dart';
 import 'package:komet/l10n/app_localizations.dart';
 
 import 'composer_metrics.dart';
@@ -55,6 +56,10 @@ class ComposerInputBar extends StatelessWidget {
     this.onOpenMiniApp,
     required this.onSendText,
     required this.onScheduleMessage,
+    this.onSendOptions,
+    this.onRecordingSendOptions,
+    this.scheduledCount,
+    this.onOpenScheduled,
     required this.onOpenAttach,
     required this.onOpenAttachScheduled,
     required this.onSendHistory,
@@ -102,6 +107,11 @@ class ComposerInputBar extends StatelessWidget {
   final VoidCallback? onOpenMiniApp;
   final VoidCallback onSendText;
   final VoidCallback onScheduleMessage;
+  final void Function(Rect anchorRect)? onSendOptions;
+  final void Function(Rect anchorRect, DraftRecorder recorder)?
+  onRecordingSendOptions;
+  final ValueListenable<int>? scheduledCount;
+  final VoidCallback? onOpenScheduled;
   final VoidCallback onOpenAttach;
   final VoidCallback onOpenAttachScheduled;
   final Future<void> Function(FileHistoryEntry entry) onSendHistory;
@@ -333,6 +343,14 @@ class ComposerInputBar extends StatelessWidget {
                                       const SizedBox(width: 12),
                                     ],
                                     Expanded(child: _textField(cs, hasForward)),
+                                    if (scheduledCount != null &&
+                                        onOpenScheduled != null)
+                                      _ScheduledComposerButton(
+                                        count: scheduledCount!,
+                                        color: mutedIcon,
+                                        badgeColor: cs.primary,
+                                        onTap: onOpenScheduled!,
+                                      ),
                                     if (showAttachButton)
                                       _AttachButton(
                                         onOpen: onOpenAttach,
@@ -479,64 +497,107 @@ class ComposerInputBar extends StatelessWidget {
                                                   hasForward ||
                                                   locked ||
                                                   forceSend;
-                                              final pill = _actionSurface(
-                                                color: _flat
-                                                    ? Colors.transparent
-                                                    : recording
-                                                    ? recordTint
-                                                    : _frost
-                                                    ? AppFrost.glassTint(cs)
-                                                    : cs.surfaceContainerHighest,
-                                                onTap:
-                                                    (hasText ||
-                                                        hasForward ||
-                                                        forceSend)
-                                                    ? onSendText
-                                                    : locked
-                                                    ? () => noteRecording
-                                                          ? note.stop(
-                                                              cancel: false,
-                                                            )
-                                                          : voiceRec.stop(
-                                                              cancel: false,
-                                                            )
-                                                    : null,
-                                                onLongPress:
-                                                    (hasText &&
-                                                        !forceSend &&
-                                                        !hasForward)
-                                                    ? onScheduleMessage
-                                                    : recording && locked
-                                                    ? () =>
+                                              final canSendOptions =
+                                                  (hasText || hasForward) &&
+                                                  !forceSend;
+                                              final openSendOptions =
+                                                  onSendOptions;
+                                              final openRecordingOptions =
+                                                  onRecordingSendOptions;
+                                              final pill = Builder(
+                                                builder: (btnContext) => _actionSurface(
+                                                  color: _flat
+                                                      ? Colors.transparent
+                                                      : recording
+                                                      ? recordTint
+                                                      : _frost
+                                                      ? AppFrost.glassTint(cs)
+                                                      : cs.surfaceContainerHighest,
+                                                  onTap:
+                                                      (hasText ||
+                                                          hasForward ||
+                                                          forceSend)
+                                                      ? onSendText
+                                                      : locked
+                                                      ? () => noteRecording
+                                                            ? note.stop(
+                                                                cancel: false,
+                                                              )
+                                                            : voiceRec.stop(
+                                                                cancel: false,
+                                                              )
+                                                      : null,
+                                                  onLongPress: canSendOptions
+                                                      ? () {
+                                                          if (openSendOptions !=
+                                                              null) {
+                                                            final rect =
+                                                                globalRectOf(
+                                                                  btnContext,
+                                                                );
+                                                            if (rect != null) {
+                                                              openSendOptions(
+                                                                rect,
+                                                              );
+                                                            }
+                                                            return;
+                                                          }
+                                                          if (hasText &&
+                                                              !hasForward) {
+                                                            onScheduleMessage();
+                                                          }
+                                                        }
+                                                      : recording && locked
+                                                      ? () {
+                                                          final active =
+                                                              noteRecording
+                                                              ? note
+                                                              : voiceRec;
+                                                          if (openRecordingOptions !=
+                                                              null) {
+                                                            final rect =
+                                                                globalRectOf(
+                                                                  btnContext,
+                                                                );
+                                                            if (rect != null) {
+                                                              openRecordingOptions(
+                                                                rect,
+                                                                active,
+                                                              );
+                                                            }
+                                                            return;
+                                                          }
                                                           sendRecordingWithOptions(
                                                             context,
-                                                            noteRecording
-                                                                ? note
-                                                                : voiceRec,
-                                                          )
-                                                    : null,
-                                                child: SizedBox(
-                                                  width: _controlSize,
-                                                  height: _controlSize,
-                                                  child: Center(
-                                                    child: ComposerMorphIcon(
-                                                      action: sendMode
-                                                          ? ComposerAction.send
-                                                          : videoMode
-                                                          ? ComposerAction
-                                                                .videocam
-                                                          : ComposerAction.mic,
-                                                      color: recording
-                                                          ? (_flat
-                                                                ? recordTint
-                                                                : draft
-                                                                ? cs.onPrimary
-                                                                : cs.onError)
-                                                          : sendMode
-                                                          ? cs.primary
-                                                          : _flat
-                                                          ? cs.onSurfaceVariant
-                                                          : cs.onSurface,
+                                                            active,
+                                                          );
+                                                        }
+                                                      : null,
+                                                  child: SizedBox(
+                                                    width: _controlSize,
+                                                    height: _controlSize,
+                                                    child: Center(
+                                                      child: ComposerMorphIcon(
+                                                        action: sendMode
+                                                            ? ComposerAction
+                                                                  .send
+                                                            : videoMode
+                                                            ? ComposerAction
+                                                                  .videocam
+                                                            : ComposerAction
+                                                                  .mic,
+                                                        color: recording
+                                                            ? (_flat
+                                                                  ? recordTint
+                                                                  : draft
+                                                                  ? cs.onPrimary
+                                                                  : cs.onError)
+                                                            : sendMode
+                                                            ? cs.primary
+                                                            : _flat
+                                                            ? cs.onSurfaceVariant
+                                                            : cs.onSurface,
+                                                      ),
                                                     ),
                                                   ),
                                                 ),
@@ -551,6 +612,31 @@ class ComposerInputBar extends StatelessWidget {
                                               final voiceEnabled =
                                                   !sendMode && !forceSend;
                                               return GestureDetector(
+                                                onSecondaryTapUp:
+                                                    canSendOptions &&
+                                                        openSendOptions != null
+                                                    ? (details) =>
+                                                          openSendOptions(
+                                                            anchorRectAt(
+                                                              details
+                                                                  .globalPosition,
+                                                            ),
+                                                          )
+                                                    : recording &&
+                                                          locked &&
+                                                          openRecordingOptions !=
+                                                              null
+                                                    ? (details) =>
+                                                          openRecordingOptions(
+                                                            anchorRectAt(
+                                                              details
+                                                                  .globalPosition,
+                                                            ),
+                                                            noteRecording
+                                                                ? note
+                                                                : voiceRec,
+                                                          )
+                                                    : null,
                                                 onTap: voiceEnabled
                                                     ? note.toggleMode
                                                     : null,
@@ -1682,6 +1768,55 @@ class ComposerPillBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ScheduledComposerButton extends StatelessWidget {
+  final ValueListenable<int> count;
+  final Color color;
+  final Color badgeColor;
+  final VoidCallback onTap;
+
+  const _ScheduledComposerButton({
+    required this.count,
+    required this.color,
+    required this.badgeColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: count,
+      builder: (context, value, _) {
+        if (value <= 0) return const SizedBox.shrink();
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(Symbols.schedule, color: color, size: 22),
+                Positioned(
+                  top: -2,
+                  right: -2,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: badgeColor,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
