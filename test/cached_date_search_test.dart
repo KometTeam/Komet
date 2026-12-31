@@ -147,6 +147,62 @@ void main() {
     },
   );
 
+  for (final insert in [true, false]) {
+    test(
+      'same-time pages remain stable during concurrent ${insert ? 'insert' : 'delete'}',
+      () async {
+        const matchIds = {221, 220, 20};
+        await AppDatabase.saveMessages([
+          for (var i = 0; i < 420; i++)
+            row(
+              'tie${i.toString().padLeft(3, '0')}',
+              midnight + 1000,
+              matchIds.contains(i) ? 'Test match' : 'Different text',
+            ),
+        ]);
+        var checks = 0;
+        Future<void>? write;
+        final rows = await AppDatabase.loadCachedTextOnDay(
+          _account,
+          _chat,
+          day: today,
+          query: 'Test match',
+          stillCurrent: () {
+            if (++checks == 2) {
+              write = insert
+                  ? AppDatabase.saveMessages([
+                      row('newer', midnight + 1001, 'Test match'),
+                    ])
+                  : AppDatabase.deleteMessage(_account, _chat, 'tie419');
+            }
+            return true;
+          },
+        );
+        expect(write, isNotNull);
+        await write!;
+        if (!insert) {
+          expect(
+            await AppDatabase.loadMessage(_account, _chat, 'tie419'),
+            isNull,
+          );
+        }
+        expect(rows.map((row) => row['id']), ['tie221', 'tie220', 'tie020']);
+        final updated = await AppDatabase.loadCachedTextOnDay(
+          _account,
+          _chat,
+          day: today,
+          query: 'Test match',
+        );
+        expect(updated.map((row) => row['id']), [
+          if (insert) 'newer',
+          'tie221',
+          'tie220',
+          'tie020',
+        ]);
+      },
+    );
+  }
+
   test('cancelled searches do not return matches', () async {
     var calls = 0;
     final rows = await AppDatabase.loadCachedTextOnDay(
