@@ -1135,14 +1135,12 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
             if (BuildProfile.stealthPresence &&
                 _myId != 0 &&
                 widget.chatId != 0 &&
-                !_notMember) ...[
+                !_notMember)
               AntiReadExceptionCard(
                 key: ValueKey((_myId, widget.chatId)),
                 accountId: _myId,
                 chatId: widget.chatId,
               ),
-              const SizedBox(height: 16),
-            ],
             if (TonePicker.instance.supported &&
                 _myId != 0 &&
                 widget.chatId != 0) ...[
