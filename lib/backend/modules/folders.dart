@@ -10,6 +10,7 @@ import 'chats.dart';
 import '../../core/protocol/opcode_map.dart';
 import '../../core/protocol/packet.dart';
 import '../../core/storage/app_database.dart';
+import '../../core/storage/archived_chats_store.dart';
 import '../../core/storage/token_storage.dart';
 
 // #***! снимок папок, список порядок и маркер синхры
@@ -31,6 +32,14 @@ class FoldersModule {
   static const _listReadyKey = 'chat_folders_list_ready';
 
   static const String allChatsFolderId = 'all.chat.folder';
+  static const String archiveFolderId = 'chat.archive.folder';
+  static const int _savedMessagesId = 0;
+  static const List<int> _newArchiveOptions = [
+    FolderOption.hideEmpty,
+    FolderOption.noDelete,
+    FolderOption.noTitleEdit,
+    FolderOption.hidden,
+  ];
   static const int titleMaxLength = 20;
 
   // #***! revision на любое изменение, вкладки подписаны
@@ -38,6 +47,7 @@ class FoldersModule {
 
   static StreamSubscription<Packet>? _pushSub;
   static Future<void> _pushQueue = Future.value();
+  static Future<void> _archiveQueue = Future.value();
 
   static void attachGlobalPushHandlers(Api api) {
     _pushSub?.cancel();
@@ -80,6 +90,9 @@ class FoldersModule {
     final t = f.title.trim().toLowerCase();
     return t == 'все' || t == 'все чаты' || t == 'all' || t == 'all chats';
   }
+
+  static bool isHiddenFolder(ChatFolder f) =>
+      f.id == archiveFolderId || f.isHidden;
 
   static Future<({bool channelsSuggested, bool filtersEnabled})>
   loadSuggestionFlags(int accountId) async {
@@ -332,9 +345,13 @@ class FoldersModule {
     final known = snapshot.folders.map((f) => f.id).toSet();
     final ordered = snapshot.order.where(known.contains).toList();
     final orderedSet = ordered.toSet();
+    final visible = snapshot.folders
+        .where((f) => !isHiddenFolder(f))
+        .map((f) => f.id)
+        .toSet();
     final order = [
       ...ordered,
-      ...known.where((id) => !orderedSet.contains(id)),
+      ...visible.where((id) => !orderedSet.contains(id)),
     ];
     await AppDatabase.setSyncValue(
       accountId,
@@ -345,11 +362,16 @@ class FoldersModule {
         'folderSync': snapshot.folderSync,
       }),
     );
+    await ArchivedChatsStore.instance.syncServerArchive(accountId, {
+      for (final folder in snapshot.folders)
+        if (folder.id == archiveFolderId) ...folder.include,
+    });
     revision.value++;
   }
 
   static Future<List<ChatFolder>> loadFolders(int accountId) async {
-    return (await _loadSnapshot(accountId)).folders;
+    final folders = (await _loadSnapshot(accountId)).folders;
+    return folders.where((f) => !isHiddenFolder(f)).toList();
   }
 
   static Future<List<String>> loadFoldersOrder(int accountId) async {
@@ -395,7 +417,12 @@ class FoldersModule {
       final known = order.toSet();
       final fresh = incoming.map((f) => f.id).toSet();
       folders = folders
-          .where((f) => known.contains(f.id) || fresh.contains(f.id))
+          .where(
+            (f) =>
+                known.contains(f.id) ||
+                fresh.contains(f.id) ||
+                isHiddenFolder(f),
+          )
           .toList();
     }
 
@@ -493,18 +520,18 @@ class FoldersModule {
     int accountId, {
     required String id,
     required String title,
-    required List<int> include,
-    required List<int> filters,
-    required List<int> options,
-    required List<int> favorites,
+    List<int>? include,
+    List<int>? filters,
+    List<int>? options,
+    List<int>? favorites,
   }) async {
     final packet = await api.sendRequest(Opcode.foldersUpdate, {
       'id': id,
       'title': title.trim(),
-      'include': include,
-      'filters': filters,
-      'options': options,
-      'favorites': favorites,
+      'include': ?include,
+      'filters': ?filters,
+      'options': ?options,
+      'favorites': ?favorites,
     });
     throwIfPacketError(packet);
 
@@ -524,6 +551,108 @@ class FoldersModule {
     List<int> favorites,
   ) {
     return updateFolder(api, accountId, folder, favorites: favorites);
+  }
+
+  static Future<void> setChatsArchived(
+    Api api,
+    int accountId,
+    Iterable<int> chatIds, {
+    required bool archived,
+  }) {
+    final ids = chatIds.toSet();
+    if (ids.isEmpty) return Future.value();
+    final change = _archiveQueue.then(
+      (_) => archived
+          ? _archiveChats(api, accountId, ids)
+          : _unarchiveChats(api, accountId, ids),
+    );
+    _archiveQueue = change.catchError((Object _) {});
+    return change;
+  }
+
+  static Future<void> _archiveChats(
+    Api api,
+    int accountId,
+    Set<int> chatIds,
+  ) async {
+    final onServer = chatIds.where((id) => id != _savedMessagesId).toSet();
+    if (onServer.isNotEmpty) {
+      final archive = await _fetchArchive(api, accountId);
+      final include = {...?archive?.include, ...onServer};
+      if (include.length != (archive?.include.toSet().length ?? 0)) {
+        await _sendArchive(
+          api,
+          accountId,
+          include: include.toList(),
+          filters: archive?.filters ?? const [],
+          options: archive?.options ?? _newArchiveOptions,
+          favorites: archive?.favorites ?? const [],
+        );
+      }
+    }
+    for (final id in chatIds.difference(onServer)) {
+      await ArchivedChatsStore.instance.setArchived(accountId, id, true);
+    }
+  }
+
+  static Future<void> _unarchiveChats(
+    Api api,
+    int accountId,
+    Set<int> chatIds,
+  ) async {
+    final store = ArchivedChatsStore.instance;
+    final onServer = chatIds
+        .where((id) => store.isArchivedOnServer(accountId, id))
+        .toSet();
+    if (onServer.isNotEmpty) {
+      final archive = await _fetchArchive(api, accountId);
+      if (archive != null && archive.include.any(onServer.contains)) {
+        List<int> without(List<int> ids) =>
+            ids.where((id) => !onServer.contains(id)).toList();
+        await _sendArchive(
+          api,
+          accountId,
+          include: without(archive.include),
+          filters: archive.filters,
+          options: archive.options,
+          favorites: without(archive.favorites),
+        );
+      }
+    }
+    for (final id in chatIds.difference(onServer)) {
+      await store.setArchived(accountId, id, false);
+    }
+  }
+
+  static Future<ChatFolder?> _fetchArchive(Api api, int accountId) async {
+    final folders = await fetchFoldersByIds(api, accountId, const [
+      archiveFolderId,
+    ]);
+    for (final folder in folders) {
+      if (folder.id == archiveFolderId) return folder;
+    }
+    return null;
+  }
+
+  static Future<void> _sendArchive(
+    Api api,
+    int accountId, {
+    required List<int> include,
+    required List<int> filters,
+    required List<int> options,
+    required List<int> favorites,
+  }) {
+    List<int>? filled(List<int> values) => values.isEmpty ? null : values;
+    return _sendUpdate(
+      api,
+      accountId,
+      id: archiveFolderId,
+      title: archiveFolderId,
+      include: filled(include),
+      filters: filled(filters),
+      options: filled(options),
+      favorites: filled(favorites),
+    );
   }
 
   // #***! удаляем локально сразу чтоб вкладка исчезла без задержки

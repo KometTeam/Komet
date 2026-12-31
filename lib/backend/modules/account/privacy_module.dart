@@ -18,15 +18,14 @@ class PrivacyModule extends AccountApiBase {
   final ValueNotifier<String?> doubleTapReaction = ValueNotifier(
     PrivacyConfig.defaultDoubleTapReaction,
   );
+  final ValueNotifier<bool> returnChatsFromArchive = ValueNotifier(false);
   int _configRevision = 0;
   Future<void> _localQueue = Future.value();
 
-  Future<void> restoreDoubleTapReaction() async {
+  Future<void> restoreSharedSettings() async {
     final revision = _configRevision;
     final config = await getPrivacyConfig();
-    if (revision == _configRevision) {
-      doubleTapReaction.value = config.doubleTapReaction;
-    }
+    if (revision == _configRevision) _show(config);
   }
 
   Future<void> storeLoginConfig(
@@ -73,7 +72,12 @@ class PrivacyModule extends AccountApiBase {
 
   void _publish(PrivacyConfig config) {
     _configRevision++;
+    _show(config);
+  }
+
+  void _show(PrivacyConfig config) {
     doubleTapReaction.value = config.doubleTapReaction;
+    returnChatsFromArchive.value = config.returnChatsFromArchive;
   }
 
   // #***! приватность из базы, приходит в login и живёт локально
@@ -182,6 +186,15 @@ class PrivacyModule extends AccountApiBase {
                 'DOUBLE_TAP_REACTION_VALUE': emoji,
               },
       );
+
+  Future<void> setReturnChatsFromArchive(bool value) async {
+    final config = await updatePrivacyConfig({
+      'RETURN_CHATS_FROM_ARCHIVE': value,
+    });
+    if (config.returnChatsFromArchive != value) {
+      throw StateError('RETURN_CHATS_FROM_ARCHIVE: сервер не принял значение');
+    }
+  }
 
   // #***! безопасный режим это пачка настроек разом
   Future<PrivacyConfig> setSafeMode(bool value) => updatePrivacyConfig(

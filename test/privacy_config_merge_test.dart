@@ -36,6 +36,7 @@ class _CategoryApi extends Api {
   };
 
   bool online = true;
+  bool ignoresChanges = false;
 
   @override
   SessionState get state =>
@@ -60,7 +61,7 @@ class _CategoryApi extends Api {
         errorKey: 'error.push.wrong.category',
       );
     }
-    category.addAll(settings.cast<String, dynamic>());
+    if (!ignoresChanges) category.addAll(settings.cast<String, dynamic>());
     return Packet(
       cmd: CmdType.ok,
       opcode: opcode,
@@ -116,6 +117,41 @@ void main() {
       (await module.getPrivacyConfig()).chatsPushNotification,
       PrivacyConfig.pushReplies,
     );
+  });
+
+  test('returning chats from the archive follows the server', () async {
+    api.privacy['RETURN_CHATS_FROM_ARCHIVE'] = true;
+    await module.storeLoginConfig(_accountId, api.privacy);
+    expect(module.returnChatsFromArchive.value, isTrue);
+
+    await module.setReturnChatsFromArchive(false);
+
+    expect(api.privacy['RETURN_CHATS_FROM_ARCHIVE'], isFalse);
+    expect(module.returnChatsFromArchive.value, isFalse);
+    expect((await module.getPrivacyConfig()).returnChatsFromArchive, isFalse);
+  });
+
+  test('a refused archive setting is an error and stays as it was', () async {
+    api.privacy['RETURN_CHATS_FROM_ARCHIVE'] = false;
+    api.ignoresChanges = true;
+
+    await expectLater(module.setReturnChatsFromArchive(true), throwsStateError);
+    expect(module.returnChatsFromArchive.value, isFalse);
+
+    api.online = false;
+    await expectLater(module.setReturnChatsFromArchive(true), throwsStateError);
+    expect(module.returnChatsFromArchive.value, isFalse);
+  });
+
+  test('the archive setting is restored from the stored config', () async {
+    await module.storeLoginConfig(_accountId, {
+      'RETURN_CHATS_FROM_ARCHIVE': true,
+    });
+
+    final restarted = PrivacyModule(api);
+    await restarted.restoreSharedSettings();
+
+    expect(restarted.returnChatsFromArchive.value, isTrue);
   });
 
   test('a privacy answer keeps the stored push settings', () async {

@@ -18,6 +18,7 @@ import '../../../backend/modules/messages.dart' show ContactCache;
 import '../../../core/cache/info_cache.dart';
 import '../../../core/config/app_show_extra_info.dart';
 import '../../../core/config/app_stories.dart';
+import '../../../core/config/build_profile.dart';
 import '../../../core/protocol/packet.dart';
 import '../../../core/notifications/tone_picker.dart';
 import '../../../core/storage/app_database.dart';
@@ -36,6 +37,7 @@ import '../../widgets/attachment/photo_hero.dart';
 import '../../widgets/avatar_gallery.dart';
 import '../../widgets/photo_viewer.dart';
 import '../../widgets/chat_info/chat_tones_card.dart';
+import '../../widgets/chat_info/anti_read_exception_card.dart';
 import '../../widgets/chat_info/contact_profile_metadata_card.dart';
 import '../../widgets/chat_info/shared_content_tabs.dart';
 import '../../widgets/connection_status.dart';
@@ -1127,6 +1129,17 @@ class _ChatInfoScreenState extends State<ChatInfoScreen>
                   onCopyId: () =>
                       unawaited(_copyInfoValue(rowContext, '$peerId')),
                 ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (BuildProfile.stealthPresence &&
+                _myId != 0 &&
+                widget.chatId != 0 &&
+                !_notMember) ...[
+              AntiReadExceptionCard(
+                key: ValueKey((_myId, widget.chatId)),
+                accountId: _myId,
+                chatId: widget.chatId,
               ),
               const SizedBox(height: 16),
             ],

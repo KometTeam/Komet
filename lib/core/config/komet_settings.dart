@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../storage/token_storage.dart';
 import 'build_profile.dart';
 
 // #***! фирменные настройки комета которых нет в оригинале
@@ -12,6 +13,7 @@ class KometSettings {
   static const _kShowTypingTime = 'komet_show_typing_time';
   static const _kGhostMode = 'komet_ghost_mode';
   static const _kAntiRead = 'komet_anti_read';
+  static const _kAntiReadExceptionPrefix = 'komet_anti_read_exception_';
   static const _kAntiStoryView = 'komet_anti_story_view';
   static const _kSelfOnlineCheck = 'komet_self_online_check';
   static const _kHideAllChatsFolder = 'komet_hide_all_chats_folder';
@@ -42,6 +44,104 @@ class KometSettings {
   static final ValueNotifier<bool> antiRead = ValueNotifier(false);
   static bool get readReceiptsStayLocal => antiRead.value;
   static bool get readsHeldLocally => ghostMode.value || antiRead.value;
+  static final _antiReadExceptions = ValueNotifier<Set<String>>(const {});
+  static final _antiReadExceptionWrites = <String, Future<bool>>{};
+  static final _revokedAntiReadExceptions = <String>{};
+  static ValueListenable<Set<String>> get antiReadExceptions =>
+      _antiReadExceptions;
+
+  static String _antiReadExceptionKey(int accountId, int chatId) =>
+      '$_kAntiReadExceptionPrefix${accountId}_$chatId';
+
+  static bool _validReadException(int accountId, int chatId) =>
+      BuildProfile.stealthPresence && accountId > 0 && chatId != 0;
+
+  static bool isAntiReadException(int accountId, int chatId) =>
+      _validReadException(accountId, chatId) &&
+      _antiReadExceptions.value.contains(
+        _antiReadExceptionKey(accountId, chatId),
+      );
+
+  static bool readReceiptsStayLocalFor(
+    int accountId,
+    int chatId, {
+    int? authenticatedSessionAccountId,
+  }) =>
+      antiRead.value &&
+      ((authenticatedSessionAccountId ?? TokenStorage.knownActiveAccountId) !=
+              accountId ||
+          !isAntiReadException(accountId, chatId));
+
+  static bool readsHeldLocallyFor(int accountId, int chatId) =>
+      ghostMode.value || readReceiptsStayLocalFor(accountId, chatId);
+
+  static Future<bool> readReceiptsStayLocalFromPrefs(
+    int accountId,
+    int chatId,
+  ) async {
+    if (!BuildProfile.stealthPresence) return false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final setting = prefs.get(_kAntiRead);
+      if (setting == null || setting == false) return false;
+      if (setting != true || !_validReadException(accountId, chatId)) {
+        return true;
+      }
+      final key = _antiReadExceptionKey(accountId, chatId);
+      return _revokedAntiReadExceptions.contains(key) ||
+          (_antiReadExceptionWrites.containsKey(key) &&
+              !_antiReadExceptions.value.contains(key)) ||
+          prefs.get(key) != true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<bool> setAntiReadException(
+    int accountId,
+    int chatId,
+    bool value,
+  ) async {
+    if (!_validReadException(accountId, chatId)) return false;
+    final key = _antiReadExceptionKey(accountId, chatId);
+    if (!value) {
+      _revokedAntiReadExceptions.add(key);
+      _setExceptionInMemory(key, false);
+    }
+
+    final previous = _antiReadExceptionWrites[key] ?? Future.value(true);
+    late final Future<bool> operation;
+    operation = previous.then((_) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final saved = value
+            ? await prefs.setBool(key, true)
+            : await prefs.remove(key);
+        if (saved && identical(_antiReadExceptionWrites[key], operation)) {
+          _revokedAntiReadExceptions.remove(key);
+          _setExceptionInMemory(key, value);
+        }
+        return saved;
+      } catch (_) {
+        return false;
+      }
+    });
+    _antiReadExceptionWrites[key] = operation;
+    final saved = await operation;
+    if (identical(_antiReadExceptionWrites[key], operation)) {
+      _antiReadExceptionWrites.remove(key);
+    }
+    return saved;
+  }
+
+  static void _setExceptionInMemory(String key, bool value) {
+    _antiReadExceptions.value = Set.unmodifiable({
+      ..._antiReadExceptions.value.where((entry) => entry != key),
+      if (value) key,
+    });
+  }
+
   static final ValueNotifier<bool> antiStoryView = ValueNotifier(false);
   static final ValueNotifier<bool> selfOnlineCheck = ValueNotifier(true);
   static final ValueNotifier<bool> hideAllChatsFolder = ValueNotifier(false);
@@ -82,6 +182,16 @@ class KometSettings {
         BuildProfile.stealthPresence && (prefs.getBool(_kGhostMode) ?? false);
     antiRead.value =
         BuildProfile.stealthPresence && (prefs.getBool(_kAntiRead) ?? false);
+    _antiReadExceptions.value = Set.unmodifiable({
+      if (BuildProfile.stealthPresence)
+        for (final key in prefs.getKeys())
+          if (key.startsWith(_kAntiReadExceptionPrefix) &&
+              !_revokedAntiReadExceptions.contains(key) &&
+              (!_antiReadExceptionWrites.containsKey(key) ||
+                  _antiReadExceptions.value.contains(key)) &&
+              prefs.get(key) == true)
+            key,
+    });
     antiStoryView.value =
         BuildProfile.stealthPresence &&
         (prefs.getBool(_kAntiStoryView) ?? false);

@@ -107,19 +107,44 @@ Future<void> _handleMarkRead(String payloadJson) async {
   } catch (_) {
     return;
   }
-  if (account == 0 || chatId == 0 || messageId == 0) return;
+  if (account <= 0 || chatId == 0 || messageId == 0) return;
 
   await _prepareIsolate();
+  if (await KometSettings.readReceiptsStayLocalFromPrefs(account, chatId)) {
+    return;
+  }
   await KometSettings.load();
-  if (KometSettings.readReceiptsStayLocal) return;
 
   await _withSession(account, (api) async {
-    final response = await api.sendRequest(Opcode.chatMark, {
-      'type': 'READ_MESSAGE',
-      'chatId': chatId,
-      'messageId': messageId,
-      'mark': mark,
-    });
+    if (await KometSettings.readReceiptsStayLocalFromPrefs(account, chatId)) {
+      return false;
+    }
+    await KometSettings.load();
+    if (KometSettings.readReceiptsStayLocalFor(
+      account,
+      chatId,
+      authenticatedSessionAccountId: account,
+    )) {
+      return false;
+    }
+    final response = await api.sendRequest(
+      Opcode.chatMark,
+      {
+        'type': 'READ_MESSAGE',
+        'chatId': chatId,
+        'messageId': messageId,
+        'mark': mark,
+      },
+      beforeSend: () {
+        if (KometSettings.readReceiptsStayLocalFor(
+          account,
+          chatId,
+          authenticatedSessionAccountId: account,
+        )) {
+          throw StateError('Read receipt policy changed');
+        }
+      },
+    );
     return response.isOk;
   });
 }

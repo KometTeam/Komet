@@ -3,11 +3,12 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 
-typedef ChannelViewsFetch =
-    Future<Map<String, int>?> Function(
-      List<String> messageIds, {
-      required bool count,
-    });
+import '../../../../backend/modules/channel_stats.dart';
+
+typedef ChannelViewsFetch = Future<Map<String, int>?> Function(
+  List<String> messageIds, {
+  required bool count,
+});
 
 class ChannelViews {
   ChannelViews(this._fetch, {DateTime Function()? clock})
@@ -23,6 +24,7 @@ class ChannelViews {
   final Map<String, DateTime> _requestedAt = {};
   final LinkedHashSet<String> _queue = LinkedHashSet();
   final Set<String> _counted = {};
+  final Set<String> _inFlight = {};
   Timer? _timer;
   bool _disposed = false;
   bool _refused = false;
@@ -34,7 +36,12 @@ class ChannelViews {
   }
 
   void _enqueue(String messageId) {
-    if (_disposed || _refused || int.tryParse(messageId) == null) return;
+    if (_disposed ||
+        _refused ||
+        _inFlight.contains(messageId) ||
+        int.tryParse(messageId) == null) {
+      return;
+    }
     final requested = _requestedAt[messageId];
     if (requested != null && _clock().difference(requested) < freshFor) {
       return;
@@ -49,18 +56,15 @@ class ChannelViews {
     final batch = _queue.take(batchSize).toList(growable: false);
     _queue.removeAll(batch);
     if (_queue.isNotEmpty) _timer = Timer(batchDelay, _flush);
-    final now = _clock();
-    for (final id in batch) {
-      _requestedAt[id] = now;
-    }
+    _inFlight.addAll(batch);
     final unseen = <String>[];
     final seen = <String>[];
     for (final id in batch) {
-      (_counted.add(id) ? unseen : seen).add(id);
+      (_counted.contains(id) ? seen : unseen).add(id);
     }
     final results = await Future.wait([
-      if (unseen.isNotEmpty) _fetch(unseen, count: true),
-      if (seen.isNotEmpty) _fetch(seen, count: false),
+      if (unseen.isNotEmpty) _fetchBatch(unseen, count: true),
+      if (seen.isNotEmpty) _fetchBatch(seen, count: false),
     ]);
     if (_disposed) return;
     if (results.contains(null)) {
@@ -74,6 +78,27 @@ class ChannelViews {
       for (final MapEntry(:key, :value) in views!.entries) {
         _views[key]?.value = value;
       }
+    }
+  }
+
+  Future<Map<String, int>?> _fetchBatch(
+    List<String> ids, {
+    required bool count,
+  }) async {
+    try {
+      final result = await _fetch(ids, count: count);
+      if (!_disposed) {
+        if (count) _counted.addAll(ids);
+        final now = _clock();
+        for (final id in ids) {
+          _requestedAt[id] = now;
+        }
+      }
+      return result;
+    } on ChannelStatsNotSentException {
+      return const {};
+    } finally {
+      _inFlight.removeAll(ids);
     }
   }
 

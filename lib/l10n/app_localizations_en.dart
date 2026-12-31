@@ -1051,6 +1051,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceTitle => 'Appearance';
 
   @override
+  String get appearanceNavigationTitle => 'Bottom navigation';
+
+  @override
+  String get appearanceNavigationSubtitle =>
+      'Choose which tabs to show. Chats and Settings are always available.';
+
+  @override
   String get appearanceVisualStyleTitle => 'Visual style';
 
   @override
@@ -1403,6 +1410,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatSettingsArchiveOnPull => 'Pull-down archive';
+
+  @override
+  String get chatSettingsReturnFromArchive => 'Return chats from archive';
+
+  @override
+  String get chatSettingsReturnFromArchiveHint =>
+      'A new message brings the chat back to the main list. Shared with your other devices.';
+
+  @override
+  String get chatSettingsReturnFromArchiveFailed =>
+      'Couldn\'t save the setting';
 
   @override
   String get chatSettingsAutoDownloadTitle => 'Media auto-download';
@@ -4776,6 +4794,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatScreenMenuMute => 'Disable notifications';
 
   @override
+  String get quickRepliesTitle => 'Quick replies';
+
+  @override
+  String get quickRepliesHint =>
+      'Templates are saved locally for this account. Tap to append to your draft without sending.';
+
+  @override
+  String get quickRepliesEmpty => 'No templates yet';
+
+  @override
+  String get quickRepliesAdd => 'Add template';
+
+  @override
+  String get quickRepliesEdit => 'Edit template';
+
+  @override
+  String get quickRepliesDelete => 'Delete template';
+
+  @override
+  String get quickRepliesDeleteConfirm => 'Delete this saved template?';
+
+  @override
+  String get quickRepliesName => 'Name';
+
+  @override
+  String get quickRepliesText => 'Message text';
+
+  @override
+  String get quickRepliesSave => 'Save template';
+
+  @override
+  String get quickRepliesInvalidName =>
+      'Enter a non-empty, single-line name (up to 120 bytes).';
+
+  @override
+  String get quickRepliesInvalidText =>
+      'Enter a non-empty message (up to 2048 bytes).';
+
+  @override
+  String get quickRepliesError =>
+      'Could not load or update templates. No message was sent.';
+
+  @override
+  String get quickRepliesRetry => 'Retry';
+
+  @override
   String get chatScreenMenuSendMoney => 'Send money';
 
   @override
@@ -5424,6 +5488,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatListArchiveRelease => 'Release to go to archive';
+
+  @override
+  String get chatListArchiveFailed => 'Couldn\'t update the archive';
 
   @override
   String get chatListNewStory => 'New story';
@@ -6454,6 +6521,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get kometSettingsAntiReadSubtitle =>
       'Read messages without marking them as read';
+
+  @override
+  String get antiReadExceptionTitle => 'Anti read exception';
+
+  @override
+  String get antiReadExceptionSubtitle =>
+      'New read receipts are sent in this chat even when Anti read is enabled. Enabling this exception does not immediately send previous receipts.';
+
+  @override
+  String get antiReadExceptionSaveFailed =>
+      'Could not save the exception. The background setting or the setting after restart may remain unchanged.';
 
   @override
   String get kometSettingsAntiStoryViewSubtitle =>

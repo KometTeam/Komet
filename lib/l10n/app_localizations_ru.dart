@@ -1058,6 +1058,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appearanceTitle => 'Внешний вид';
 
   @override
+  String get appearanceNavigationTitle => 'Нижняя панель';
+
+  @override
+  String get appearanceNavigationSubtitle =>
+      'Выберите, какие вкладки показывать. Чаты и Настройки доступны всегда.';
+
+  @override
   String get appearanceVisualStyleTitle => 'Визуал';
 
   @override
@@ -1410,6 +1417,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get chatSettingsArchiveOnPull => 'Архив при свайпе вниз';
+
+  @override
+  String get chatSettingsReturnFromArchive => 'Возвращать чаты из архива';
+
+  @override
+  String get chatSettingsReturnFromArchiveHint =>
+      'Новое сообщение вернёт чат в общий список. Настройка общая с другими устройствами.';
+
+  @override
+  String get chatSettingsReturnFromArchiveFailed =>
+      'Не удалось сохранить настройку';
 
   @override
   String get chatSettingsAutoDownloadTitle => 'Автозагрузка медиа';
@@ -4815,6 +4833,52 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatScreenMenuMute => 'Отключить уведомления';
 
   @override
+  String get quickRepliesTitle => 'Быстрые ответы';
+
+  @override
+  String get quickRepliesHint =>
+      'Шаблоны сохраняются на этом устройстве для текущего аккаунта. Нажмите, чтобы добавить в черновик без отправки.';
+
+  @override
+  String get quickRepliesEmpty => 'Шаблонов пока нет';
+
+  @override
+  String get quickRepliesAdd => 'Добавить шаблон';
+
+  @override
+  String get quickRepliesEdit => 'Изменить шаблон';
+
+  @override
+  String get quickRepliesDelete => 'Удалить шаблон';
+
+  @override
+  String get quickRepliesDeleteConfirm => 'Удалить этот сохранённый шаблон?';
+
+  @override
+  String get quickRepliesName => 'Название';
+
+  @override
+  String get quickRepliesText => 'Текст сообщения';
+
+  @override
+  String get quickRepliesSave => 'Сохранить шаблон';
+
+  @override
+  String get quickRepliesInvalidName =>
+      'Введите непустое название в одну строку (до 120 байт).';
+
+  @override
+  String get quickRepliesInvalidText =>
+      'Введите непустой текст (до 2048 байт).';
+
+  @override
+  String get quickRepliesError =>
+      'Не удалось загрузить или изменить шаблоны. Сообщение не отправлено.';
+
+  @override
+  String get quickRepliesRetry => 'Повторить';
+
+  @override
   String get chatScreenMenuSendMoney => 'Перевести деньги';
 
   @override
@@ -5472,6 +5536,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get chatListArchiveRelease => 'Отпустите, чтобы открыть архив';
+
+  @override
+  String get chatListArchiveFailed => 'Не удалось изменить архив';
 
   @override
   String get chatListNewStory => 'Новая история';
@@ -6518,6 +6585,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get kometSettingsAntiReadSubtitle => 'Нечиталка сообщений';
+
+  @override
+  String get antiReadExceptionTitle => 'Исключение для Anti read';
+
+  @override
+  String get antiReadExceptionSubtitle =>
+      'Новые отметки о прочтении в этом чате отправляются даже при включённой нечитайке. Включение исключения не отправляет старые отметки сразу.';
+
+  @override
+  String get antiReadExceptionSaveFailed =>
+      'Не удалось сохранить исключение. Настройка в фоне или после перезапуска может остаться прежней.';
 
   @override
   String get kometSettingsAntiStoryViewSubtitle =>

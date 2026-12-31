@@ -13,6 +13,7 @@ import 'package:komet/core/cache/message_session_cache.dart';
 import 'package:komet/core/config/app_commands.dart';
 import 'package:komet/core/protocol/packet.dart';
 import 'package:komet/core/storage/app_database.dart';
+import 'package:komet/core/storage/quick_reply_store.dart';
 import 'package:komet/core/utils/haptics.dart';
 import 'package:komet/core/utils/message_splitter.dart';
 import 'package:komet/frontend/screens/chats/chat/chat_controller.dart';
@@ -717,6 +718,27 @@ void main() {
     expect(chat.lastMsgText, 'eeee');
     expect(chat.lastMsgStatus, 'sent');
   });
+
+  test(
+    'a template appended at the draft limit is split only on send',
+    () async {
+      final harness = _Harness(encrypt: false, limit: ten);
+      addTearDown(harness.dispose);
+      harness.composer.text = QuickReply.appendToDraft('0123456789', 'next');
+      expect(harness.composer.text, '0123456789\nnext');
+      expect(harness.api.requests, isEmpty);
+      final base = DateTime.now().millisecondsSinceEpoch + 5000;
+      harness.api.responder = (message) =>
+          accept(message, idSentAt(base + harness.api.requests.length));
+
+      await harness.sender.sendTextMessage();
+      await pumpEventQueue();
+
+      expect(harness.api.sentTexts, ['0123456789', 'next']);
+      expect(harness.confirmedParts, [2]);
+      expect(await storedColumn('text'), ['0123456789', 'next']);
+    },
+  );
 
   test('the unsent parts stay below the ones already sent', () async {
     final harness = splitHarness();

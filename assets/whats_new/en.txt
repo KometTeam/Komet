@@ -4,10 +4,7 @@
 // #name starts a scenario, its steps follow indented. Commands and targets: CLAUDE.md, "What's new".
 // Check the file and get the Google Play text: dart run tool/whats_new.dart
 
-• Pin several messages in a chat, for yourself or for everyone.
-• Pause, listen to and trim voice messages before sending.
-• Long messages are split into parts automatically.
-• Polls with a cover, a description and a list of voters.
-• See who viewed your story and who reacted.
-• Search with history and categories; downloads are in the Files tab.
-• Video messages send again, and photos keep their order.
+• The archive is now shared across all your devices.
+• Chat settings can bring a chat back from the archive when a new message arrives.
+• Calls and Contacts can be hidden from the bottom bar in Appearance.
+• Quick replies: save your own templates and insert them from the chat menu.

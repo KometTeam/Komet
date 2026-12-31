@@ -69,6 +69,8 @@ class FolderOption {
   static const int noTitleEdit = 2;
   static const int noFiltersEdit = 3;
   static const int chatSuggest = 4;
+  static const int noExclude = 5;
+  static const int hidden = 6;
 
   static const Map<String, int> _byName = {
     'HIDE_EMPTY': hideEmpty,
@@ -76,6 +78,8 @@ class FolderOption {
     'NO_TITLE_EDIT': noTitleEdit,
     'NO_FILTERS_EDIT': noFiltersEdit,
     'CHAT_SUGGEST': chatSuggest,
+    'NO_EXCLUDE': noExclude,
+    'HIDDEN_FOLDER': hidden,
   };
 
   static int? parse(dynamic raw) {
@@ -121,6 +125,8 @@ class ChatFolder {
   bool get canEditTitle => !options.contains(FolderOption.noTitleEdit);
 
   bool get canEditFilters => !options.contains(FolderOption.noFiltersEdit);
+
+  bool get isHidden => options.contains(FolderOption.hidden);
 
   // #***! приходит разнотипным, приводим аккуратно
   static List<int> _parseIds(dynamic raw) {
