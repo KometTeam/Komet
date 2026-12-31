@@ -4275,18 +4275,29 @@ class _ChatScreenState extends State<_ChatScreenBody>
     if (_commentsMode) return;
     switch (event) {
       case MessageAddedEvent(:final message):
-        // #***! в Избранном senderId всегда == _myId, дедуп только по id
-        if (_screen.chatId != 0 &&
-            message.senderId == _myId &&
-            !message.isControl) {
-          return;
-        }
         if (_chatController.containsId(message.id)) return;
-        _notePeerReadThrough(message);
-        _clearTyping(message.senderId);
-        Haptics.tap();
+        final isOwn = message.senderId == _myId;
+        if (isOwn && message.clientId != null) {
+          final tempIdx = _chatController.indexOfTempByClientId(
+            message.clientId!,
+          );
+          if (tempIdx != -1) {
+            _flight.value?.retarget(_messages[tempIdx].id, message.id);
+            _chatController.setMessageAt(
+              tempIdx,
+              confirmEcho(_messages[tempIdx], message),
+            );
+            _bumpMessages();
+            return;
+          }
+        }
+        if (!isOwn) {
+          _notePeerReadThrough(message);
+          _clearTyping(message.senderId);
+          Haptics.tap();
+        }
         if (_chatController.hasNewer) {
-          _noteOffscreenArrival(message);
+          if (!isOwn) _noteOffscreenArrival(message);
           _prank.checkTrigger(message);
           return;
         }
@@ -4300,8 +4311,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
         _bumpMessages();
         if (nearBottom) {
           _scrollNav.scrollToBottom();
-          _scheduleReadMarker();
-        } else {
+          if (!isOwn) _scheduleReadMarker();
+        } else if (!isOwn) {
           _noteOffscreenArrival(message);
         }
         _prank.checkTrigger(message);
