@@ -1603,6 +1603,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get callMicrophoneTitle => 'Микрофон';
 
   @override
+  String get callVoiceEffectsTitle => 'Изменение голоса';
+
+  @override
+  String get callVoiceEffectsSubtitle =>
+      'Эффект слышат собеседники. После звонка он отключится.';
+
+  @override
+  String get callVoiceEffectOriginal => 'Оригинал';
+
+  @override
+  String get callVoiceEffectRobot => 'Робот';
+
+  @override
+  String get callVoiceEffectFailed => 'Не удалось изменить голос';
+
+  @override
   String get callMicrophoneSystem => 'Системный по умолчанию';
 
   @override

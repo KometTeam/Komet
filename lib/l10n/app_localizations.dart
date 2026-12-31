@@ -3068,6 +3068,36 @@ abstract class AppLocalizations {
   /// **'Microphone'**
   String get callMicrophoneTitle;
 
+  /// No description provided for @callVoiceEffectsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice effects'**
+  String get callVoiceEffectsTitle;
+
+  /// No description provided for @callVoiceEffectsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes how your voice sounds to others. Resets after this call.'**
+  String get callVoiceEffectsSubtitle;
+
+  /// No description provided for @callVoiceEffectOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get callVoiceEffectOriginal;
+
+  /// No description provided for @callVoiceEffectRobot.
+  ///
+  /// In en, this message translates to:
+  /// **'Robot'**
+  String get callVoiceEffectRobot;
+
+  /// No description provided for @callVoiceEffectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change the voice effect'**
+  String get callVoiceEffectFailed;
+
   /// No description provided for @callMicrophoneSystem.
   ///
   /// In en, this message translates to:

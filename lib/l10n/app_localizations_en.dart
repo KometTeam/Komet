@@ -1597,6 +1597,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callMicrophoneTitle => 'Microphone';
 
   @override
+  String get callVoiceEffectsTitle => 'Voice effects';
+
+  @override
+  String get callVoiceEffectsSubtitle =>
+      'Changes how your voice sounds to others. Resets after this call.';
+
+  @override
+  String get callVoiceEffectOriginal => 'Original';
+
+  @override
+  String get callVoiceEffectRobot => 'Robot';
+
+  @override
+  String get callVoiceEffectFailed => 'Could not change the voice effect';
+
+  @override
   String get callMicrophoneSystem => 'System default';
 
   @override
