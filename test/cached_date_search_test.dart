@@ -415,8 +415,9 @@ void main() {
     () async {
       final resolution = Completer<Object?>();
       final api = _SearchApi((opcode, _) async {
-        if (opcode != Opcode.contactInfo)
+        if (opcode != Opcode.contactInfo) {
           throw StateError('Unexpected request');
+        }
         return await resolution.future;
       });
       addTearDown(api.dispose);
@@ -446,8 +447,9 @@ void main() {
     (tester) async {
       final resolution = Completer<Object?>();
       final api = _SearchApi((opcode, _) async {
-        if (opcode != Opcode.contactInfo)
+        if (opcode != Opcode.contactInfo) {
           throw StateError('Unexpected request');
+        }
         return await resolution.future;
       });
       final controller = ChatSearchController(
