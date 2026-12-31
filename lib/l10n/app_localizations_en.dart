@@ -1412,6 +1412,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatSettingsArchiveOnPull => 'Pull-down archive';
 
   @override
+  String get chatSettingsReturnFromArchive => 'Return chats from archive';
+
+  @override
+  String get chatSettingsReturnFromArchiveHint =>
+      'A new message brings the chat back to the main list. Shared with your other devices.';
+
+  @override
+  String get chatSettingsReturnFromArchiveFailed =>
+      'Couldn\'t save the setting';
+
+  @override
   String get chatSettingsAutoDownloadTitle => 'Media auto-download';
 
   @override
@@ -5477,6 +5488,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatListArchiveRelease => 'Release to go to archive';
+
+  @override
+  String get chatListArchiveFailed => 'Couldn\'t update the archive';
 
   @override
   String get chatListNewStory => 'New story';

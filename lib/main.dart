@@ -338,7 +338,7 @@ void main(List<String> args) async {
   await KometSettings.load();
   await AppLock.instance.load();
   await ArchiveLock.instance.load();
-  unawaited(accountModule.restoreDoubleTapReaction());
+  unawaited(accountModule.restoreSharedSettings());
   if (BuildProfile.plugins) await PluginStore.instance.load();
   CommandRegistry.instance.initialize();
   if (KometSettings.ghostMode.value) SelfPresence.markOffline();

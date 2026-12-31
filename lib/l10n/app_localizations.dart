@@ -2732,6 +2732,24 @@ abstract class AppLocalizations {
   /// **'Pull-down archive'**
   String get chatSettingsArchiveOnPull;
 
+  /// No description provided for @chatSettingsReturnFromArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Return chats from archive'**
+  String get chatSettingsReturnFromArchive;
+
+  /// No description provided for @chatSettingsReturnFromArchiveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A new message brings the chat back to the main list. Shared with your other devices.'**
+  String get chatSettingsReturnFromArchiveHint;
+
+  /// No description provided for @chatSettingsReturnFromArchiveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the setting'**
+  String get chatSettingsReturnFromArchiveFailed;
+
   /// No description provided for @chatSettingsAutoDownloadTitle.
   ///
   /// In en, this message translates to:
@@ -8732,32 +8750,88 @@ abstract class AppLocalizations {
   /// **'Disable notifications'**
   String get chatScreenMenuMute;
 
+  /// No description provided for @quickRepliesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick replies'**
   String get quickRepliesTitle;
 
+  /// No description provided for @quickRepliesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates are saved locally for this account. Tap to append to your draft without sending.'**
   String get quickRepliesHint;
 
+  /// No description provided for @quickRepliesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No templates yet'**
   String get quickRepliesEmpty;
 
+  /// No description provided for @quickRepliesAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add template'**
   String get quickRepliesAdd;
 
+  /// No description provided for @quickRepliesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit template'**
   String get quickRepliesEdit;
 
+  /// No description provided for @quickRepliesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete template'**
   String get quickRepliesDelete;
 
+  /// No description provided for @quickRepliesDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this saved template?'**
   String get quickRepliesDeleteConfirm;
 
+  /// No description provided for @quickRepliesName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
   String get quickRepliesName;
 
+  /// No description provided for @quickRepliesText.
+  ///
+  /// In en, this message translates to:
+  /// **'Message text'**
   String get quickRepliesText;
 
+  /// No description provided for @quickRepliesSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save template'**
   String get quickRepliesSave;
 
+  /// No description provided for @quickRepliesInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a non-empty, single-line name (up to 120 bytes).'**
   String get quickRepliesInvalidName;
 
+  /// No description provided for @quickRepliesInvalidText.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a non-empty message (up to 2048 bytes).'**
   String get quickRepliesInvalidText;
 
+  /// No description provided for @quickRepliesError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load or update templates. No message was sent.'**
   String get quickRepliesError;
 
+  /// No description provided for @quickRepliesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
   String get quickRepliesRetry;
 
   /// No description provided for @chatScreenMenuSendMoney.
@@ -9857,6 +9931,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Release to go to archive'**
   String get chatListArchiveRelease;
+
+  /// No description provided for @chatListArchiveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the archive'**
+  String get chatListArchiveFailed;
 
   /// No description provided for @chatListNewStory.
   ///
@@ -11586,10 +11666,22 @@ abstract class AppLocalizations {
   /// **'Read messages without marking them as read'**
   String get kometSettingsAntiReadSubtitle;
 
+  /// No description provided for @antiReadExceptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anti read exception'**
   String get antiReadExceptionTitle;
 
+  /// No description provided for @antiReadExceptionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New read receipts are sent in this chat even when Anti read is enabled. Enabling this exception does not immediately send previous receipts.'**
   String get antiReadExceptionSubtitle;
 
+  /// No description provided for @antiReadExceptionSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the exception. The background setting or the setting after restart may remain unchanged.'**
   String get antiReadExceptionSaveFailed;
 
   /// No description provided for @kometSettingsAntiStoryViewSubtitle.

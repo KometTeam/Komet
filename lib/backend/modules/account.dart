@@ -105,11 +105,16 @@ class AccountModule {
 
   ValueListenable<String?> get doubleTapReaction => _privacy.doubleTapReaction;
 
-  Future<void> restoreDoubleTapReaction() =>
-      _privacy.restoreDoubleTapReaction();
+  ValueListenable<bool> get returnChatsFromArchive =>
+      _privacy.returnChatsFromArchive;
+
+  Future<void> restoreSharedSettings() => _privacy.restoreSharedSettings();
 
   Future<PrivacyConfig> setDoubleTapReaction(String? emoji) =>
       _privacy.setDoubleTapReaction(emoji);
+
+  Future<void> setReturnChatsFromArchive(bool value) =>
+      _privacy.setReturnChatsFromArchive(value);
 
   Future<PrivacyConfig> setDialogsPushNotification(String mode) =>
       _privacy.setDialogsPushNotification(mode);
@@ -527,7 +532,7 @@ class AccountModule {
 
     await AppDatabase.setActiveAccount(accountId);
     await TokenStorage.setActiveAccount(accountId);
-    await _privacy.restoreDoubleTapReaction();
+    await _privacy.restoreSharedSettings();
 
     ChatCryptoService.instance.clearKeys();
     MessageDecryptionCache.instance.clear();

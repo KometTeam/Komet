@@ -102,6 +102,7 @@ class PrivacyConfig {
   final bool hidden;
   final String chatsInvite;
   final bool pushNewContacts;
+  final bool returnChatsFromArchive;
   final bool unsafeFiles;
   final String phoneNumberPrivacy;
   final String inactiveTtl;
@@ -129,6 +130,7 @@ class PrivacyConfig {
     required this.hidden,
     required this.chatsInvite,
     required this.pushNewContacts,
+    required this.returnChatsFromArchive,
     required this.unsafeFiles,
     required this.phoneNumberPrivacy,
     required this.inactiveTtl,
@@ -171,6 +173,7 @@ class PrivacyConfig {
       hidden: map['HIDDEN'] ?? true,
       chatsInvite: map['CHATS_INVITE']?.toString() ?? 'CONTACTS',
       pushNewContacts: map['PUSH_NEW_CONTACTS'] ?? false,
+      returnChatsFromArchive: map['RETURN_CHATS_FROM_ARCHIVE'] ?? false,
       unsafeFiles: map['UNSAFE_FILES'] ?? true,
       phoneNumberPrivacy: map['PHONE_NUMBER_PRIVACY']?.toString() ?? 'ALL',
       inactiveTtl: map['INACTIVE_TTL']?.toString() ?? '6M',
@@ -204,6 +207,7 @@ class PrivacyConfig {
     'HIDDEN': hidden,
     'CHATS_INVITE': chatsInvite,
     'PUSH_NEW_CONTACTS': pushNewContacts,
+    'RETURN_CHATS_FROM_ARCHIVE': returnChatsFromArchive,
     'UNSAFE_FILES': unsafeFiles,
     'PHONE_NUMBER_PRIVACY': phoneNumberPrivacy,
     'INACTIVE_TTL': inactiveTtl,
@@ -242,6 +246,7 @@ class PrivacyConfig {
       hidden: true,
       chatsInvite: 'CONTACTS',
       pushNewContacts: false,
+      returnChatsFromArchive: false,
       unsafeFiles: true,
       phoneNumberPrivacy: 'ALL',
       inactiveTtl: '6M',

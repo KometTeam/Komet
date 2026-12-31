@@ -1419,6 +1419,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatSettingsArchiveOnPull => 'Архив при свайпе вниз';
 
   @override
+  String get chatSettingsReturnFromArchive => 'Возвращать чаты из архива';
+
+  @override
+  String get chatSettingsReturnFromArchiveHint =>
+      'Новое сообщение вернёт чат в общий список. Настройка общая с другими устройствами.';
+
+  @override
+  String get chatSettingsReturnFromArchiveFailed =>
+      'Не удалось сохранить настройку';
+
+  @override
   String get chatSettingsAutoDownloadTitle => 'Автозагрузка медиа';
 
   @override
@@ -5525,6 +5536,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get chatListArchiveRelease => 'Отпустите, чтобы открыть архив';
+
+  @override
+  String get chatListArchiveFailed => 'Не удалось изменить архив';
 
   @override
   String get chatListNewStory => 'Новая история';

@@ -130,4 +130,26 @@ abstract class PerChatJsonStore<T> {
     revision.value++;
     _schedulePersist();
   }
+
+  @protected
+  Future<void> writeAll(int accountId, Map<int, T?> values) async {
+    if (accountId == 0) return;
+    await load();
+    var changed = false;
+    values.forEach((chatId, value) {
+      final key = _buildKey(accountId, chatId);
+      final previous = _values[key];
+      if (previous == value) return;
+      onBeforeWrite(key, previous, value);
+      if (value == null) {
+        _values.remove(key);
+      } else {
+        _values[key] = value;
+      }
+      changed = true;
+    });
+    if (!changed) return;
+    revision.value++;
+    _schedulePersist();
+  }
 }

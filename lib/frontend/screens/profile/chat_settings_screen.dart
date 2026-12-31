@@ -122,6 +122,7 @@ class _ChatsSettingsSection extends StatelessWidget {
                 onChanged: KometSettings.setArchiveOnPull,
               ),
             ),
+            const _ReturnFromArchiveTile(),
             const _ArchiveLockTile(),
           ],
         ),
@@ -252,6 +253,50 @@ class _ChatsSettingsSection extends StatelessWidget {
         subtitle: subtitle,
         value: value,
         onChanged: onChanged,
+      ),
+    );
+  }
+}
+
+class _ReturnFromArchiveTile extends StatefulWidget {
+  const _ReturnFromArchiveTile();
+
+  @override
+  State<_ReturnFromArchiveTile> createState() => _ReturnFromArchiveTileState();
+}
+
+class _ReturnFromArchiveTileState extends State<_ReturnFromArchiveTile> {
+  bool? _saving;
+
+  Future<void> _save(bool value) async {
+    if (_saving != null) return;
+    setState(() => _saving = value);
+    try {
+      await accountModule.setReturnChatsFromArchive(value);
+    } catch (e) {
+      logger.w('Возврат чатов из архива не сохранился: $e');
+      if (mounted) {
+        showCustomNotification(
+          context,
+          AppLocalizations.of(context)!.chatSettingsReturnFromArchiveFailed,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return ValueListenableBuilder<bool>(
+      valueListenable: accountModule.returnChatsFromArchive,
+      builder: (context, value, _) => SettingsToggleTile(
+        icon: Symbols.unarchive,
+        label: l10n.chatSettingsReturnFromArchive,
+        subtitle: l10n.chatSettingsReturnFromArchiveHint,
+        value: _saving ?? value,
+        onChanged: _save,
       ),
     );
   }

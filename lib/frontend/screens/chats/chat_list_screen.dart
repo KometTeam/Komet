@@ -978,8 +978,8 @@ class _ChatListScreenState extends State<ChatListScreen>
     if (p == null) return;
     final archive = !widget.archiveMode;
     final chatIds = selected.map((c) => c.id).toList();
-    await _setArchived(p.id, chatIds, archive);
-    if (!mounted) return;
+    final done = await _setArchived(p.id, chatIds, archive);
+    if (!done || !mounted) return;
     _clearSelection();
     final l10n = AppLocalizations.of(context)!;
     showUndoNotification(
@@ -992,17 +992,29 @@ class _ChatListScreenState extends State<ChatListScreen>
     );
   }
 
-  Future<void> _setArchived(
+  Future<bool> _setArchived(
     int accountId,
     List<int> chatIds,
     bool archived,
   ) async {
-    for (final chatId in chatIds) {
-      await ArchivedChatsStore.instance.setArchived(
+    try {
+      await FoldersModule.setChatsArchived(
+        api,
         accountId,
-        chatId,
-        archived,
+        chatIds,
+        archived: archived,
       );
+      return true;
+    } catch (e) {
+      if (mounted) {
+        showCustomNotification(
+          context,
+          e is PacketError
+              ? e.message
+              : AppLocalizations.of(context)!.chatListArchiveFailed,
+        );
+      }
+      return false;
     }
   }
 
