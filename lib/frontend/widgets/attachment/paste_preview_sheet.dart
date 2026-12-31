@@ -6,30 +6,53 @@ import 'package:komet/core/config/app_shape.dart';
 import 'package:komet/frontend/widgets/message_length_formatter.dart';
 import 'package:komet/core/media/clipboard/pasted_attachment.dart';
 import 'package:komet/core/utils/format.dart';
+import 'package:komet/frontend/widgets/schedule_time_picker.dart';
+import 'package:komet/frontend/widgets/send_options_menu.dart';
 import 'package:komet/frontend/widgets/sheet_helpers.dart';
 import 'package:komet/l10n/app_localizations.dart';
 
-Future<String?> showPastePreviewSheet(
+class PastePreviewResult {
+  final String caption;
+  final bool notify;
+  final int? scheduledTime;
+
+  const PastePreviewResult({
+    required this.caption,
+    this.notify = true,
+    this.scheduledTime,
+  });
+}
+
+Future<PastePreviewResult?> showPastePreviewSheet(
   BuildContext context, {
   required List<PastedAttachment> items,
   String initialCaption = '',
+  SendTargetKind sendTarget = SendTargetKind.chat,
 }) {
   final cs = Theme.of(context).colorScheme;
-  return showAppBottomSheet<String>(
+  return showAppBottomSheet<PastePreviewResult>(
     context: context,
     isScrollControlled: true,
     backgroundColor: cs.surfaceContainerHigh,
     shape: kSheetShape,
-    builder: (_) =>
-        _PastePreviewSheet(items: items, initialCaption: initialCaption),
+    builder: (_) => _PastePreviewSheet(
+      items: items,
+      initialCaption: initialCaption,
+      sendTarget: sendTarget,
+    ),
   );
 }
 
 class _PastePreviewSheet extends StatefulWidget {
-  const _PastePreviewSheet({required this.items, required this.initialCaption});
+  const _PastePreviewSheet({
+    required this.items,
+    required this.initialCaption,
+    required this.sendTarget,
+  });
 
   final List<PastedAttachment> items;
   final String initialCaption;
+  final SendTargetKind sendTarget;
 
   @override
   State<_PastePreviewSheet> createState() => _PastePreviewSheetState();
@@ -44,6 +67,31 @@ class _PastePreviewSheetState extends State<_PastePreviewSheet> {
   void dispose() {
     _caption.dispose();
     super.dispose();
+  }
+
+  void _openSendOptions(Rect anchorRect) {
+    showSendOptionsMenu(
+      context: context,
+      anchorRect: anchorRect,
+      target: widget.sendTarget,
+      onSchedule: () async {
+        final picked = await showScheduleOptionsPicker(
+          context,
+          target: widget.sendTarget,
+        );
+        if (picked == null || !mounted) return;
+        Navigator.of(context).pop(
+          PastePreviewResult(
+            caption: _caption.text.trim(),
+            notify: picked.notify,
+            scheduledTime: picked.time.millisecondsSinceEpoch,
+          ),
+        );
+      },
+      onSendSilent: () => Navigator.of(context).pop(
+        PastePreviewResult(caption: _caption.text.trim(), notify: false),
+      ),
+    );
   }
 
   bool get _captionAllowed => widget.items.every((it) => it.isMedia);
@@ -135,11 +183,20 @@ class _PastePreviewSheetState extends State<_PastePreviewSheet> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: SheetButton(
-                    label: l10n.pasteAttachSend,
-                    filled: true,
-                    onTap: () =>
-                        Navigator.of(context).pop(_caption.text.trim()),
+                  child: Builder(
+                    builder: (btnContext) => SheetButton(
+                      label: l10n.pasteAttachSend,
+                      filled: true,
+                      onTap: () => Navigator.of(
+                        context,
+                      ).pop(PastePreviewResult(caption: _caption.text.trim())),
+                      onLongPress: () {
+                        final rect = globalRectOf(btnContext);
+                        if (rect != null) _openSendOptions(rect);
+                      },
+                      onSecondaryTapUp: (details) =>
+                          _openSendOptions(anchorRectAt(details.globalPosition)),
+                    ),
                   ),
                 ),
               ],

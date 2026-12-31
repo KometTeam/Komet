@@ -950,7 +950,12 @@ class ChatMediaSendController {
     onConfirmed?.call();
     var reply = takeReply();
     if (encryptionEnabled()) {
-      return sendEncryptedPhotos(picked, caption, reply: reply);
+      return sendEncryptedPhotos(
+        picked,
+        caption,
+        notify: notify,
+        reply: reply,
+      );
     }
     final videos = picked.where((ph) => ph.item.isVideo).toList();
     final photos = picked.where((ph) => !ph.item.isVideo).toList();
@@ -1243,12 +1248,13 @@ class ChatMediaSendController {
   Future<void> sendEncryptedPhotos(
     List<PickedPhoto> picked,
     String caption, {
+    bool notify = true,
     OutgoingReply? reply,
   }) async {
     var pendingReply = reply;
     final photos = picked.where((ph) => !ph.item.isVideo).toList();
     if (photos.length != picked.length && isMounted()) {
-      notify(_l10n.chatMediaSendVideoNotEncryptable);
+      this.notify(_l10n.chatMediaSendVideoNotEncryptable);
     }
     if (photos.isEmpty) return;
 
@@ -1276,7 +1282,7 @@ class ChatMediaSendController {
         if (e2eePhoto == null || wire == null) {
           uploadStatus.value = const UploadStatus();
           if (isMounted()) {
-            notify(_l10n.chatMediaSendPhotoEncryptFailed);
+            this.notify(_l10n.chatMediaSendPhotoEncryptFailed);
           }
           return;
         }
@@ -1291,6 +1297,7 @@ class ChatMediaSendController {
           filename: 'photo_$stamp$kE2eePhotoExtension',
           encryptedPayload: true,
           size: await e2eePhoto.file.length(),
+          notify: notify,
           text: wire,
           sealedText: sealed,
           e2ee: CachedMessage.e2eeFile,
@@ -1309,7 +1316,7 @@ class ChatMediaSendController {
       if (!isMounted()) return;
       if (!prepared.isOk) {
         uploadStatus.value = const UploadStatus();
-        notify(
+        this.notify(
           prepared.failure == CryptoFailure.noKey
               ? _l10n.chatMediaSendNoEncryptionKey
               : _l10n.chatMediaSendPhotoEncryptFailed,
@@ -1323,6 +1330,7 @@ class ChatMediaSendController {
         filename: 'photo_$stamp$kEncryptedPhotoExtension',
         encryptedPayload: true,
         size: await encrypted.length(),
+        notify: notify,
         reply: pendingReply,
       );
       pendingReply = null;
@@ -1336,6 +1344,7 @@ class ChatMediaSendController {
           _myId,
           _chatId,
           wire,
+          notify: notify,
           encryptedPayload: wire != caption,
         );
       }

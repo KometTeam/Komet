@@ -67,6 +67,8 @@ class SheetButton extends StatelessWidget {
   final String label;
   final bool filled;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final GestureTapUpCallback? onSecondaryTapUp;
   final Color? color;
 
   const SheetButton({
@@ -74,6 +76,8 @@ class SheetButton extends StatelessWidget {
     required this.label,
     required this.filled,
     required this.onTap,
+    this.onLongPress,
+    this.onSecondaryTapUp,
     this.color,
   });
 
@@ -84,7 +88,10 @@ class SheetButton extends StatelessWidget {
     final fill = color ?? cs.primary;
     final labelColor = filled ? cs.onPrimary : (color ?? cs.onSurface);
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
+      onLongPress: onLongPress,
+      onSecondaryTapUp: onSecondaryTapUp,
       child: Container(
         height: 44,
         alignment: Alignment.center,

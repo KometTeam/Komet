@@ -6951,21 +6951,39 @@ class _ChatScreenState extends State<_ChatScreenBody>
     if (media.isEmpty && documents.isEmpty) return;
 
     final draft = documents.isEmpty ? _composerCaptionDraft() : '';
-    final caption = await showPastePreviewSheet(
+    final result = await showPastePreviewSheet(
       context,
       items: [...media, ...documents],
       initialCaption: draft,
+      sendTarget: _sendTargetKind,
     );
-    if (caption == null || !mounted) return;
+    if (result == null || !mounted) return;
+
+    final scheduledTime = result.scheduledTime;
+    final notify = result.notify;
+    var step = 0;
 
     if (media.isNotEmpty) {
-      await _mediaSend.sendPhotos(
-        media
-            .map((it) => PickedPhoto(item: GalleryItem.fromFile(it.file)))
-            .toList(),
-        caption,
-        onConfirmed: draft.isEmpty ? null : _consumeComposerText,
-      );
+      final pickedPhotos = media
+          .map((it) => PickedPhoto(item: GalleryItem.fromFile(it.file)))
+          .toList();
+      if (scheduledTime != null) {
+        await _mediaSend.sendScheduledPhotos(
+          pickedPhotos,
+          result.caption,
+          scheduledTime,
+          notify: notify,
+          onConfirmed: draft.isEmpty ? null : _consumeComposerText,
+        );
+      } else {
+        await _mediaSend.sendPhotos(
+          pickedPhotos,
+          result.caption,
+          notify: notify,
+          onConfirmed: draft.isEmpty ? null : _consumeComposerText,
+        );
+      }
+      step++;
     }
     for (final document in documents) {
       if (!mounted) return;
@@ -6973,7 +6991,12 @@ class _ChatScreenState extends State<_ChatScreenBody>
         source: document.file,
         filename: document.name,
         size: document.size,
+        notify: notify,
+        scheduledTime: scheduledTime == null
+            ? null
+            : scheduledTime + step * 1000,
       );
+      step++;
     }
   }
 
