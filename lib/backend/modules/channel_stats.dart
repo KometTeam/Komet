@@ -1,9 +1,14 @@
 import '../api.dart';
+import '../../core/config/config.dart';
 import '../../core/config/komet_settings.dart';
 import '../../core/storage/token_storage.dart';
 import '../../core/protocol/opcode_map.dart';
 import '../../core/protocol/packet.dart';
 import '../../core/utils/logger.dart';
+
+class ChannelStatsNotSentException implements Exception {
+  const ChannelStatsNotSentException();
+}
 
 class ChannelStats {
   const ChannelStats._();
@@ -25,7 +30,7 @@ class ChannelStats {
           (current == null || current == accountId);
     }
 
-    if (!sameAccount()) return const {};
+    if (!sameAccount()) throw const ChannelStatsNotSentException();
     final payload = requestPayload(
       chatId,
       messageIds,
@@ -34,7 +39,20 @@ class ChannelStats {
           !KometSettings.readReceiptsStayLocalFor(accountId, chatId),
     );
     if ((payload['messageIds'] as List).isEmpty) return const {};
+    var dispatched = false;
     try {
+      if (api.state == SessionState.connecting) {
+        final settled = await api.stateStream
+            .firstWhere(
+              (state) =>
+                  state == SessionState.online ||
+                  state == SessionState.disconnected,
+            )
+            .timeout(ServerConfig.requestTimeout);
+        if (settled != SessionState.online || !sameAccount()) {
+          throw const ChannelStatsNotSentException();
+        }
+      }
       final packet = await api.sendRequest(
         Opcode.msgGetStat,
         payload,
@@ -44,6 +62,7 @@ class ChannelStats {
           if (KometSettings.readReceiptsStayLocalFor(accountId, chatId)) {
             payload['readOnly'] = true;
           }
+          dispatched = true;
         },
       );
       return packet.isOk ? parseViews(packet.payload) : null;
@@ -52,6 +71,7 @@ class ChannelStats {
       return null;
     } catch (e) {
       logger.w('ChannelStats.views: $e');
+      if (!dispatched) throw const ChannelStatsNotSentException();
       return const {};
     }
   }
@@ -62,9 +82,9 @@ class ChannelStats {
     required bool countView,
   }) => {
     'chatId': chatId,
-    'messageIds': [
-      for (final id in messageIds) ?int.tryParse(id),
-    ].take(maxBatch).toList(),
+    'messageIds': [for (final id in messageIds) ?int.tryParse(id)]
+        .take(maxBatch)
+        .toList(),
     if (!countView) 'readOnly': true,
   };
 

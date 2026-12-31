@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:komet/backend/modules/channel_stats.dart';
 import 'package:komet/frontend/screens/chats/chat/channel_views.dart';
 
 void main() {
@@ -59,6 +62,39 @@ void main() {
     expect(requests, hasLength(2));
     expect(counted, ['900801']);
   });
+
+  testWidgets(
+    'undispatched requests can retry without losing the first count',
+    (tester) async {
+      final pending = Completer<Map<String, int>?>();
+      final attempts = <bool>[];
+      final retrying = ChannelViews((ids, {required count}) async {
+        attempts.add(count);
+        if (attempts.length == 1) return pending.future;
+        return {'900801': 801};
+      }, clock: () => now);
+      addTearDown(retrying.dispose);
+
+      final first = retrying.of('900801');
+      await tester.pump(ChannelViews.batchDelay);
+      now = now.add(ChannelViews.freshFor);
+      retrying.of('900801');
+      await tester.pump(ChannelViews.batchDelay);
+      expect(attempts, [true]);
+
+      pending.completeError(const ChannelStatsNotSentException());
+      await tester.pump();
+      retrying.of('900801');
+      await tester.pump(ChannelViews.batchDelay);
+      expect(attempts, [true, true]);
+      expect(first.value, 801);
+
+      now = now.add(ChannelViews.freshFor);
+      retrying.of('900801');
+      await tester.pump(ChannelViews.batchDelay);
+      expect(attempts, [true, true, false]);
+    },
+  );
 
   testWidgets('a refused request stops asking in this chat', (tester) async {
     var calls = 0;

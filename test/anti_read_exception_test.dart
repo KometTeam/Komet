@@ -4,6 +4,9 @@ import 'package:komet/core/config/komet_settings.dart';
 import 'package:komet/core/storage/token_storage.dart';
 import 'package:komet/core/utils/haptics.dart';
 import 'package:komet/frontend/widgets/chat_info/anti_read_exception_card.dart';
+import 'package:komet/frontend/widgets/custom_notification.dart';
+import 'package:komet/frontend/widgets/hint_bubble.dart';
+import 'package:komet/frontend/widgets/settings_card.dart';
 import 'package:komet/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -181,5 +184,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
     expect(KometSettings.readReceiptsStayLocalFor(_account, _chat), isTrue);
+  });
+
+  testWidgets('save failure is anchored to the exception toggle tile', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 600,
+              height: 160,
+              child: AntiReadExceptionCard(accountId: _account, chatId: 0),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final tile = tester.getRect(find.byType(SettingsToggleTile));
+    final hint = find.text(
+      'Could not save the exception. The background setting or the setting after restart may remain unchanged.',
+    );
+    expect(hint, findsOneWidget);
+    final bubble = tester.getRect(
+      find.ancestor(of: hint, matching: find.byType(Padding)).first,
+    );
+    expect(bubble.bottom, tile.top - HintBubbleStyle.anchorGap);
+    expect(find.byType(CustomNotification), findsNothing);
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }

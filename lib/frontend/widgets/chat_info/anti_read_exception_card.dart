@@ -4,7 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../../core/config/komet_settings.dart';
 import '../../../core/utils/haptics.dart';
 import '../../../l10n/app_localizations.dart';
-import '../custom_notification.dart';
+import '../hint_bubble.dart';
 import '../settings_card.dart';
 
 class AntiReadExceptionCard extends StatefulWidget {
@@ -22,6 +22,7 @@ class AntiReadExceptionCard extends StatefulWidget {
 }
 
 class _AntiReadExceptionCardState extends State<AntiReadExceptionCard> {
+  final _tileKey = GlobalKey();
   bool _saving = false;
 
   Future<void> _save(bool value) async {
@@ -38,10 +39,11 @@ class _AntiReadExceptionCardState extends State<AntiReadExceptionCard> {
     } catch (_) {}
     if (!mounted) return;
     setState(() => _saving = false);
-    if (!saved) {
-      showCustomNotification(
-        context,
-        AppLocalizations.of(context)!.antiReadExceptionSaveFailed,
+    final anchor = _tileKey.currentContext;
+    if (!saved && anchor != null && anchor.mounted) {
+      showHintBubble(
+        anchor,
+        AppLocalizations.of(anchor)!.antiReadExceptionSaveFailed,
       );
     }
   }
@@ -54,6 +56,7 @@ class _AntiReadExceptionCardState extends State<AntiReadExceptionCard> {
         ValueListenableBuilder<Set<String>>(
           valueListenable: KometSettings.antiReadExceptions,
           builder: (context, _, _) => SettingsToggleTile(
+            key: _tileKey,
             icon: Symbols.mark_chat_read,
             label: l10n.antiReadExceptionTitle,
             subtitle: l10n.antiReadExceptionSubtitle,
