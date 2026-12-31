@@ -146,6 +146,8 @@ void showMessageActions({
   VoidCallback? onCopySelection,
   VoidCallback? onSelectAllText,
   List<MessageActionItem> extraActions = const [],
+  Future<MessageActionItem?> Function()? loadExtraAction,
+  Listenable? extraActionScopeChanges,
   List<MessageActionNote> notes = const [],
   bool isPinned = false,
   VoidCallback? onPinSticker,
@@ -204,6 +206,8 @@ void showMessageActions({
       onCopySelection: onCopySelection,
       onSelectAllText: onSelectAllText,
       extraActions: extraActions,
+      loadExtraAction: loadExtraAction,
+      extraActionScopeChanges: extraActionScopeChanges,
       notes: notes,
       isPinned: isPinned,
       onPinSticker: onPinSticker,
@@ -261,6 +265,8 @@ class _MessageActionsLayer extends StatefulWidget {
   final VoidCallback? onCopySelection;
   final VoidCallback? onSelectAllText;
   final List<MessageActionItem> extraActions;
+  final Future<MessageActionItem?> Function()? loadExtraAction;
+  final Listenable? extraActionScopeChanges;
   final List<MessageActionNote> notes;
   final bool isPinned;
   final VoidCallback? onPinSticker;
@@ -306,6 +312,8 @@ class _MessageActionsLayer extends StatefulWidget {
     this.onCopySelection,
     this.onSelectAllText,
     this.extraActions = const [],
+    this.loadExtraAction,
+    this.extraActionScopeChanges,
     this.notes = const [],
     this.isPinned = false,
     this.onPinSticker,
@@ -330,6 +338,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   bool _reactionsPanelReady = false;
   Widget? _pickerCache;
   bool _closing = false;
+  bool _extraActionScopeRevoked = false;
   static const double _radius = 92.0;
   static const double _arcSpan = math.pi * 0.62;
   static const double _btnSize = 52.0;
@@ -393,6 +402,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
     );
     _expandController.addStatusListener(_onExpandStatus);
     _animController.forward();
+    widget.extraActionScopeChanges?.addListener(_revokeExtraActionScope);
   }
 
   void _onExpandStatus(AnimationStatus status) {
@@ -424,12 +434,39 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
     } else {
       _computeListGeometry(screenSize);
     }
+    if (widget.loadExtraAction != null) {
+      unawaited(_loadExtraAction());
+    }
     if (widget.interaction == MessageActionsInteraction.dragAndRelease) {
       widget.controller.addListener(_onControllerUpdate);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _onControllerUpdate();
       });
     }
+  }
+
+  Future<void> _loadExtraAction() async {
+    try {
+      final action = await widget.loadExtraAction?.call();
+      if (!mounted || _closing || action == null) return;
+      setState(() {
+        _actions.add(_extraAction(action));
+        _hoveredIndex = -1;
+        final screenSize = MediaQuery.sizeOf(context);
+        if (_effectiveStyle == MessageActionsStyle.radial) {
+          _computeRadialGeometry(screenSize);
+        } else {
+          _computeListGeometry(screenSize);
+        }
+      });
+    } catch (_) {}
+  }
+
+  void _revokeExtraActionScope() {
+    _extraActionScopeRevoked = true;
+    if (!mounted || _closing) return;
+    _closing = true;
+    widget.onDismiss();
   }
 
   void _computeRadialGeometry(Size screenSize) {
@@ -590,6 +627,7 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
 
   @override
   void dispose() {
+    widget.extraActionScopeChanges?.removeListener(_revokeExtraActionScope);
     _animController.dispose();
     _expandController.dispose();
     widget.controller.removeListener(_onControllerUpdate);
@@ -671,15 +709,16 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
           _delete,
           destructive: true,
         ),
-      for (final action in widget.extraActions)
-        _Action(
-          action.icon,
-          action.label,
-          () => _runExtraAction(action.onTap),
-          destructive: action.destructive,
-        ),
+      for (final action in widget.extraActions) _extraAction(action),
     ];
   }
+
+  _Action _extraAction(MessageActionItem action) => _Action(
+    action.icon,
+    action.label,
+    () => _runExtraAction(action.onTap),
+    destructive: action.destructive,
+  );
 
   void _showHistoryView() {
     if (!mounted) return;
@@ -808,8 +847,9 @@ class _MessageActionsLayerState extends State<_MessageActionsLayer>
   }
 
   Future<void> _runExtraAction(VoidCallback action) async {
+    if (_closing) return;
     await _close();
-    action();
+    if (!_extraActionScopeRevoked) action();
   }
 
   Future<void> _copySelection() async {

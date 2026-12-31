@@ -1292,6 +1292,66 @@ abstract class AppLocalizations {
   /// **'Copy link'**
   String get msgActionsCopyLink;
 
+  /// No description provided for @localBookmarksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks'**
+  String get localBookmarksTitle;
+
+  /// No description provided for @localBookmarksAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to local bookmarks'**
+  String get localBookmarksAdd;
+
+  /// No description provided for @localBookmarksSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in local bookmarks'**
+  String get localBookmarksSaved;
+
+  /// No description provided for @localBookmarksRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmark removed'**
+  String get localBookmarksRemoved;
+
+  /// No description provided for @localBookmarksEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No bookmarks in this chat'**
+  String get localBookmarksEmpty;
+
+  /// No description provided for @localBookmarksUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Message is not available in the local cache'**
+  String get localBookmarksUnavailable;
+
+  /// No description provided for @localBookmarksMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarked message'**
+  String get localBookmarksMessage;
+
+  /// No description provided for @localBookmarksRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove bookmark'**
+  String get localBookmarksRemove;
+
+  /// No description provided for @localBookmarksError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update local bookmarks'**
+  String get localBookmarksError;
+
+  /// No description provided for @localBookmarksRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get localBookmarksRetry;
+
   /// No description provided for @msgActionsSave.
   ///
   /// In en, this message translates to:
@@ -8732,32 +8792,88 @@ abstract class AppLocalizations {
   /// **'Disable notifications'**
   String get chatScreenMenuMute;
 
+  /// No description provided for @quickRepliesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick replies'**
   String get quickRepliesTitle;
 
+  /// No description provided for @quickRepliesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates are saved locally for this account. Tap to append to your draft without sending.'**
   String get quickRepliesHint;
 
+  /// No description provided for @quickRepliesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No templates yet'**
   String get quickRepliesEmpty;
 
+  /// No description provided for @quickRepliesAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add template'**
   String get quickRepliesAdd;
 
+  /// No description provided for @quickRepliesEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit template'**
   String get quickRepliesEdit;
 
+  /// No description provided for @quickRepliesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete template'**
   String get quickRepliesDelete;
 
+  /// No description provided for @quickRepliesDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this saved template?'**
   String get quickRepliesDeleteConfirm;
 
+  /// No description provided for @quickRepliesName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
   String get quickRepliesName;
 
+  /// No description provided for @quickRepliesText.
+  ///
+  /// In en, this message translates to:
+  /// **'Message text'**
   String get quickRepliesText;
 
+  /// No description provided for @quickRepliesSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save template'**
   String get quickRepliesSave;
 
+  /// No description provided for @quickRepliesInvalidName.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a non-empty, single-line name (up to 120 bytes).'**
   String get quickRepliesInvalidName;
 
+  /// No description provided for @quickRepliesInvalidText.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a non-empty message (up to 2048 bytes).'**
   String get quickRepliesInvalidText;
 
+  /// No description provided for @quickRepliesError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load or update templates. No message was sent.'**
   String get quickRepliesError;
 
+  /// No description provided for @quickRepliesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
   String get quickRepliesRetry;
 
   /// No description provided for @chatScreenMenuSendMoney.
@@ -11586,10 +11702,22 @@ abstract class AppLocalizations {
   /// **'Read messages without marking them as read'**
   String get kometSettingsAntiReadSubtitle;
 
+  /// No description provided for @antiReadExceptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anti read exception'**
   String get antiReadExceptionTitle;
 
+  /// No description provided for @antiReadExceptionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New read receipts are sent in this chat even when Anti read is enabled. Enabling this exception does not immediately send previous receipts.'**
   String get antiReadExceptionSubtitle;
 
+  /// No description provided for @antiReadExceptionSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the exception. The background setting or the setting after restart may remain unchanged.'**
   String get antiReadExceptionSaveFailed;
 
   /// No description provided for @kometSettingsAntiStoryViewSubtitle.
