@@ -4807,8 +4807,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickRepliesSave => 'Save template';
 
   @override
-  String get quickRepliesInvalid =>
-      'Enter a name and a non-empty message within the size limits.';
+  String get quickRepliesInvalidName =>
+      'Enter a non-empty, single-line name (up to 120 bytes).';
+
+  @override
+  String get quickRepliesInvalidText =>
+      'Enter a non-empty message (up to 2048 bytes).';
 
   @override
   String get quickRepliesError =>

@@ -8,16 +8,19 @@ class QuickReply {
   final String title;
   final String text;
 
-  static QuickReply? validated(String title, String text) {
+  static bool validTitle(String title) {
     final name = title.trim();
-    if (name.isEmpty ||
-        name.contains(RegExp(r'[\r\n]')) ||
-        utf8.encode(name).length > 120 ||
-        text.trim().isEmpty ||
-        utf8.encode(text).length > 2048) {
-      return null;
-    }
-    return QuickReply(name, text);
+    return name.isNotEmpty &&
+        !name.contains(RegExp(r'[\r\n]')) &&
+        utf8.encode(name).length <= 120;
+  }
+
+  static bool validText(String text) =>
+      text.trim().isNotEmpty && utf8.encode(text).length <= 2048;
+
+  static QuickReply? validated(String title, String text) {
+    if (!validTitle(title) || !validText(text)) return null;
+    return QuickReply(title.trim(), text);
   }
 
   static String appendToDraft(String draft, String text) =>

@@ -4846,8 +4846,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get quickRepliesSave => 'Сохранить шаблон';
 
   @override
-  String get quickRepliesInvalid =>
-      'Введите название и непустой текст допустимого размера.';
+  String get quickRepliesInvalidName =>
+      'Введите непустое название в одну строку (до 120 байт).';
+
+  @override
+  String get quickRepliesInvalidText =>
+      'Введите непустой текст (до 2048 байт).';
 
   @override
   String get quickRepliesError =>

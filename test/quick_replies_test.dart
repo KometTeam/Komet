@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:komet/core/storage/app_database.dart';
 import 'package:komet/core/storage/quick_reply_store.dart';
 import 'package:komet/frontend/widgets/quick_replies_dialog.dart';
+import 'package:komet/frontend/widgets/hint_bubble.dart';
 import 'package:komet/l10n/app_localizations.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -16,6 +18,19 @@ class _SyntheticPathProvider extends PathProviderPlatform
   final String directory;
   @override
   Future<String?> getApplicationSupportPath() async => directory;
+}
+
+class _DelayedQuickReplyStore extends QuickReplyStore {
+  _DelayedQuickReplyStore() : super(_owner, () => true);
+
+  Completer<String> selection = Completer<String>();
+  int selections = 0;
+
+  @override
+  Future<String> select(QuickReplySnapshot expected, int index) {
+    selections++;
+    return selection.future;
+  }
 }
 
 const _owner = 710001;
@@ -155,8 +170,40 @@ void main() {
       await waitFor(find.text('No templates yet'));
       await tester.tap(find.text('Add template'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).at(0), 'Meeting');
-      await tester.enterText(find.byType(TextField).at(1), 'Synthetic reply');
+      final name = find.byType(TextField).at(0);
+      final body = find.byType(TextField).at(1);
+      const invalidName =
+          'Enter a non-empty, single-line name (up to 120 bytes).';
+      const invalidBody = 'Enter a non-empty message (up to 2048 bytes).';
+      Rect bubbleRect(String text) => tester.getRect(
+        find
+            .ancestor(of: find.text(text), matching: find.byType(Padding))
+            .first,
+      );
+
+      await tester.tap(find.text('Save template'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text(invalidName), findsOneWidget);
+      expect(
+        bubbleRect(invalidName).bottom,
+        tester.getRect(name).top - HintBubbleStyle.anchorGap,
+      );
+      await tester.enterText(name, 'Meeting');
+      await tester.tap(find.text('Save template'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text(invalidName), findsNothing);
+      expect(find.text(invalidBody), findsOneWidget);
+      expect(
+        bubbleRect(invalidBody).bottom,
+        tester.getRect(body).top - HintBubbleStyle.anchorGap,
+      );
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text(invalidBody), findsNothing);
+
+      await tester.enterText(body, 'Synthetic reply');
       await tester.tap(find.text('Save template'));
       await tester.pump();
       await waitFor(find.byTooltip('Edit template'));
@@ -196,4 +243,61 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('a dismissed selection cannot pop the underlying chat', (
+    tester,
+  ) async {
+    final store = _DelayedQuickReplyStore();
+    await tester.runAsync(() async {
+      await store.save(await store.load(), [
+        const QuickReply('Meeting', 'Synthetic reply'),
+      ]);
+    });
+    String? selected;
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(body: Text('Root route')),
+      ),
+    );
+    navigator.currentState!.push<void>(
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () async {
+              selected = await showQuickRepliesDialog(context, store);
+            },
+            child: const Text('Chat route'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chat route'));
+    await tester.pump();
+    for (var i = 0; i < 40 && find.text('Meeting').evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('Meeting'), findsOneWidget);
+    await tester.tap(find.text('Meeting'));
+    await tester.pump();
+    expect(store.selections, 1);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    store.selection.complete('Synthetic reply');
+    await tester.pumpAndSettle();
+    expect(find.text('Chat route'), findsOneWidget);
+    expect(find.text('Root route'), findsNothing);
+    expect(selected, isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

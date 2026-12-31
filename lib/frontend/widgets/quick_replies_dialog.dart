@@ -5,6 +5,7 @@ import '../../core/storage/quick_reply_store.dart';
 import '../../l10n/app_localizations.dart';
 import 'confirm_dialog.dart';
 import 'custom_notification.dart';
+import 'hint_bubble.dart';
 
 Future<String?> showQuickRepliesDialog(
   BuildContext context,
@@ -115,6 +116,13 @@ class _QuickRepliesDialogState extends State<_QuickRepliesDialog> {
     try {
       final text = await widget.store.select(snapshot, index);
       if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route?.isCurrent != true) {
+        if (route?.isActive == true) {
+          setState(() => _busy = false);
+        }
+        return;
+      }
       if (widget.store.stillCurrent()) {
         Navigator.pop(context, text);
       } else {
@@ -125,10 +133,14 @@ class _QuickRepliesDialogState extends State<_QuickRepliesDialog> {
       }
     } catch (_) {
       if (!mounted) return;
-      showCustomNotification(
-        context,
-        AppLocalizations.of(context)!.quickRepliesError,
-      );
+      final route = ModalRoute.of(context);
+      if (route?.isActive != true) return;
+      if (route?.isCurrent == true) {
+        showCustomNotification(
+          context,
+          AppLocalizations.of(context)!.quickRepliesError,
+        );
+      }
       await _reload();
     }
   }
@@ -222,7 +234,8 @@ class _QuickReplyEditor extends StatefulWidget {
 class _QuickReplyEditorState extends State<_QuickReplyEditor> {
   late final _name = TextEditingController(text: widget.initial?.title);
   late final _text = TextEditingController(text: widget.initial?.text);
-  bool _invalid = false;
+  final _nameKey = GlobalKey();
+  final _textKey = GlobalKey();
 
   @override
   void dispose() {
@@ -244,22 +257,19 @@ class _QuickReplyEditorState extends State<_QuickReplyEditor> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
+              key: _nameKey,
               controller: _name,
               autofocus: true,
               decoration: InputDecoration(labelText: l10n.quickRepliesName),
             ),
             const SizedBox(height: 8),
             TextField(
+              key: _textKey,
               controller: _text,
               minLines: 2,
               maxLines: 5,
               decoration: InputDecoration(labelText: l10n.quickRepliesText),
             ),
-            if (_invalid)
-              Text(
-                l10n.quickRepliesInvalid,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
           ],
         ),
       ),
@@ -270,12 +280,21 @@ class _QuickReplyEditorState extends State<_QuickReplyEditor> {
         ),
         FilledButton(
           onPressed: () {
-            final reply = QuickReply.validated(_name.text, _text.text);
-            if (reply == null) {
-              setState(() => _invalid = true);
+            if (!QuickReply.validTitle(_name.text)) {
+              showHintBubble(
+                _nameKey.currentContext!,
+                l10n.quickRepliesInvalidName,
+              );
               return;
             }
-            Navigator.pop(context, reply);
+            if (!QuickReply.validText(_text.text)) {
+              showHintBubble(
+                _textKey.currentContext!,
+                l10n.quickRepliesInvalidText,
+              );
+              return;
+            }
+            Navigator.pop(context, QuickReply(_name.text.trim(), _text.text));
           },
           child: Text(l10n.quickRepliesSave),
         ),

@@ -4446,7 +4446,6 @@ class _ChatScreenState extends State<_ChatScreenBody>
     final text = await showQuickRepliesDialog(context, QuickReplyStore(owner, allowed));
     if (text == null || !allowed()) return;
     final draft = QuickReply.appendToDraft(_messageController.text, text);
-    if (_refuseTooLong(draft)) return;
     _messageController.value = TextEditingValue(text: draft,
       selection: TextSelection.collapsed(offset: draft.length));
     _messageFocusNode.requestFocus();
