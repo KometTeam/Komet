@@ -8057,4 +8057,106 @@ class AppLocalizationsRu extends AppLocalizations {
   String limitMessageLength(int count) {
     return 'В сообщении может быть не больше $count символов.';
   }
+
+  @override
+  String get sendOptionScheduleMessage => 'Отправить позже';
+
+  @override
+  String get sendOptionSchedulePost => 'Запланировать пост';
+
+  @override
+  String get sendOptionSetReminder => 'Задать напоминание';
+
+  @override
+  String get sendOptionSendSilent => 'Отправить без звука';
+
+  @override
+  String get sendOptionPostSilent => 'Опубликовать без звука';
+
+  @override
+  String get scheduleTimePickerChannelTitle => 'Запланировать пост';
+
+  @override
+  String get scheduleTimePickerReminderTitle => 'Задать напоминание';
+
+  @override
+  String get scheduleTimePickerPreset15m => 'Через 15 мин';
+
+  @override
+  String get scheduleTimePickerPreset1h => 'Через 1 ч';
+
+  @override
+  String get scheduleTimePickerPresetTonight => 'Вечером';
+
+  @override
+  String get scheduleTimePickerPresetTomorrowMorning => 'Завтра утром';
+
+  @override
+  String get scheduleTimePickerSilent => 'Без звука';
+
+  @override
+  String scheduleTimePickerSendSilentAt(String day, String time) {
+    return 'Отправить без звука $day в $time';
+  }
+
+  @override
+  String scheduleTimePickerPostAt(String day, String time) {
+    return 'Опубликовать $day в $time';
+  }
+
+  @override
+  String scheduleTimePickerPostSilentAt(String day, String time) {
+    return 'Опубликовать без звука $day в $time';
+  }
+
+  @override
+  String scheduleTimePickerRemindAt(String day, String time) {
+    return 'Напомнить $day в $time';
+  }
+
+  @override
+  String get scheduledPostsTitle => 'Запланированные посты';
+
+  @override
+  String get scheduledRemindersTitle => 'Напоминания';
+
+  @override
+  String get scheduledEmptyHint =>
+      'Здесь появятся сообщения, запланированные на потом';
+
+  @override
+  String get scheduledSendNow => 'Отправить сейчас';
+
+  @override
+  String get scheduledReschedule => 'Изменить время';
+
+  @override
+  String get scheduledSentNow => 'Сообщение отправлено';
+
+  @override
+  String get scheduledSendNowFailed => 'Не удалось отправить сообщение';
+
+  @override
+  String scheduledRescheduledFor(String when) {
+    return 'Перенесено на $when';
+  }
+
+  @override
+  String scheduledDateHeader(String date) {
+    return 'Отправка $date';
+  }
+
+  @override
+  String get scheduledComposerHint => 'Запланировать сообщение...';
+
+  @override
+  String scheduledDeleteManyConfirmTitle(int count) {
+    return 'Удалить отложенные сообщения ($count)?';
+  }
+
+  @override
+  String get scheduledActionSelect => 'Выбрать';
+
+  @override
+  String get chatScreenMenuScheduled => 'Отложенные сообщения';
 }

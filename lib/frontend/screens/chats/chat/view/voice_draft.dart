@@ -36,6 +36,8 @@ abstract interface class DraftRecorder {
     required bool cancel,
     int? reportedMs,
     SendFlags flags,
+    bool notify,
+    int? scheduledTime,
   });
 }
 

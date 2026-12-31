@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:komet/frontend/screens/chats/chat/sticker_panel_controller.dart';
 import 'package:komet/frontend/widgets/lottie_image.dart';
+import 'package:komet/frontend/widgets/send_options_menu.dart';
 import 'package:komet/frontend/widgets/sticker_panel.dart';
 import 'package:komet/models/animoji.dart';
 import 'package:komet/models/sticker.dart';
@@ -11,11 +12,17 @@ class StickerPanelView extends StatelessWidget {
     super.key,
     required this.stickers,
     required this.onStickerTap,
+    this.onStickerSendSilent,
+    this.onStickerSchedule,
+    this.sendTarget = SendTargetKind.chat,
     this.onEmojiTap,
   });
 
   final StickerPanelController stickers;
   final void Function(StickerItem sticker) onStickerTap;
+  final void Function(StickerItem sticker)? onStickerSendSilent;
+  final void Function(StickerItem sticker)? onStickerSchedule;
+  final SendTargetKind sendTarget;
   final void Function(Animoji animoji)? onEmojiTap;
 
   @override
@@ -32,6 +39,9 @@ class StickerPanelView extends StatelessWidget {
         child: StickerPanel(
           searching: stickers.searching,
           onStickerTap: onStickerTap,
+          onStickerSendSilent: onStickerSendSilent,
+          onStickerSchedule: onStickerSchedule,
+          sendTarget: sendTarget,
           onEmojiTap: onEmojiTap,
           onResize: stickers.resizeBy,
         ),

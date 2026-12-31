@@ -226,6 +226,8 @@ class ForwardSender {
     CachedMessage? optimistic,
     MessagesModule? sender,
     int? expectedSessionEpoch,
+    bool notify = true,
+    int? scheduledTime,
   }) async {
     final transport = sender ?? messagesModule;
     final beforeSend = await _prepareDispatch(
@@ -247,6 +249,8 @@ class ForwardSender {
       chatId,
       request.sourceChatId,
       int.parse(source.id),
+      notify: notify,
+      scheduledTime: scheduledTime,
       beforeSend: beforeSend,
     );
     return MessagesModule.reidentifyMessage(
@@ -262,6 +266,8 @@ class ForwardSender {
     CachedMessage source, {
     MessagesModule? sender,
     int? expectedSessionEpoch,
+    bool notify = true,
+    int? scheduledTime,
   }) {
     final copy = MessageCopy.of(source);
     if (copy == null) throw StateError('message ${source.id} cannot be copied');
@@ -272,6 +278,8 @@ class ForwardSender {
       copy,
       transport,
       expectedSessionEpoch ?? transport.sessionEpoch,
+      notify: notify,
+      scheduledTime: scheduledTime,
     );
   }
 
@@ -280,8 +288,10 @@ class ForwardSender {
     int chatId,
     MessageCopy copy,
     MessagesModule sender,
-    int expectedSessionEpoch,
-  ) async {
+    int expectedSessionEpoch, {
+    bool notify = true,
+    int? scheduledTime,
+  }) async {
     final beforeSend = await _prepareDispatch(
       accountId,
       chatId,
@@ -291,6 +301,8 @@ class ForwardSender {
     final sent = await sender.sendMessageCopy(
       chatId,
       copy,
+      notify: notify,
+      scheduledTime: scheduledTime,
       beforeSend: beforeSend,
     );
     return CachedMessage.fromPushPayload(accountId, chatId, sent);

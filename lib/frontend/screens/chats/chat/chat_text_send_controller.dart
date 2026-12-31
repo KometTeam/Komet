@@ -210,17 +210,16 @@ class ChatTextSendController {
     }
   }
 
-  Future<bool> sendForwardRequest() async {
+  Future<bool> sendForwardRequest({bool notify = true}) async {
     var request = pendingForward.value;
     if (request == null) return true;
-    // #***! пересылка это серверная копия, текст подставляет сервер а не мы
     if (_encrypted) {
       cancelForward();
-      notify(l10nOf().e2eeForwardBlocked);
+      this.notify(l10nOf().e2eeForwardBlocked);
       return false;
     }
     if (_api.state != SessionState.online) {
-      notify(l10nOf().forwardOffline);
+      this.notify(l10nOf().forwardOffline);
       return false;
     }
     final accountId = _myId;
@@ -236,8 +235,15 @@ class ChatTextSendController {
       }
       final source = request.messages.first;
       final sent = request.hideSender
-          ? await _sendOneCopy(source, accountId, chatId, epoch)
-          : await _sendOneForward(source, request, accountId, chatId, epoch);
+          ? await _sendOneCopy(source, accountId, chatId, epoch, notify: notify)
+          : await _sendOneForward(
+              source,
+              request,
+              accountId,
+              chatId,
+              epoch,
+              notify: notify,
+            );
       if (!sent || !isMounted()) return false;
       if (!identical(pendingForward.value, request)) return false;
       final remaining = request.messages.skip(1).toList(growable: false);
@@ -254,8 +260,9 @@ class ChatTextSendController {
     ForwardRequest request,
     int accountId,
     int chatId,
-    int epoch,
-  ) {
+    int epoch, {
+    bool notify = true,
+  }) {
     final optimistic = request.optimisticForward(
       source,
       myId: accountId,
@@ -273,6 +280,7 @@ class ChatTextSendController {
         optimistic: optimistic,
         sender: _messages,
         expectedSessionEpoch: epoch,
+        notify: notify,
       ),
     );
   }
@@ -281,8 +289,9 @@ class ChatTextSendController {
     CachedMessage source,
     int accountId,
     int chatId,
-    int epoch,
-  ) async {
+    int epoch, {
+    bool notify = true,
+  }) async {
     final copy = MessageCopy.of(source);
     if (copy == null) return false;
     final optimistic = copy.toOutgoing(
@@ -299,6 +308,7 @@ class ChatTextSendController {
         source,
         sender: _messages,
         expectedSessionEpoch: epoch,
+        notify: notify,
       ),
     );
   }
@@ -353,9 +363,9 @@ class ChatTextSendController {
     }
   }
 
-  Future<void> sendMessage() async {
+  Future<void> sendMessage({bool notify = true}) async {
     if (pendingForward.value == null) {
-      await sendTextMessage();
+      await sendTextMessage(notify: notify);
       return;
     }
     if (_forwardSending || _myId == 0) return;
@@ -364,10 +374,10 @@ class ChatTextSendController {
       if (!await confirmSend(parts: composerParts().length) || !isMounted()) {
         return;
       }
-      final forwarded = await sendForwardRequest();
+      final forwarded = await sendForwardRequest(notify: notify);
       if (!forwarded || !isMounted()) return;
       if (messageController.text.trim().isEmpty) return;
-      await sendTextMessage(confirmed: true);
+      await sendTextMessage(confirmed: true, notify: notify);
     } finally {
       _forwardSending = false;
     }
@@ -378,7 +388,10 @@ class ChatTextSendController {
     return splitMessage(content.text, content.elements, partLimit());
   }
 
-  Future<void> sendTextMessage({bool confirmed = false}) async {
+  Future<void> sendTextMessage({
+    bool confirmed = false,
+    bool notify = true,
+  }) async {
     if (_myId == 0 || _composing) return;
     final text = messageController.buildContent().text.trim();
     if (text.isEmpty) return;
@@ -405,7 +418,7 @@ class ChatTextSendController {
     if (outgoing.isEmpty) return;
 
     _showComposed(outgoing);
-    await _queueForDispatch(outgoing, epoch);
+    await _queueForDispatch(outgoing, epoch, notify: notify);
   }
 
   Future<List<_OutgoingText>> _composeText({required bool confirmed}) async {
@@ -493,13 +506,17 @@ class ChatTextSendController {
     checkPrankTrigger(first);
   }
 
-  Future<void> _queueForDispatch(List<_OutgoingText> outgoing, int epoch) {
+  Future<void> _queueForDispatch(
+    List<_OutgoingText> outgoing,
+    int epoch, {
+    bool notify = true,
+  }) {
     final ahead = _splitDispatch;
     Future<void> run() async {
       if (!await _saveComposed(outgoing)) return;
       if (outgoing.first.message.status != 'sending') return;
       if (ahead != null) await ahead;
-      await _dispatch(outgoing, epoch);
+      await _dispatch(outgoing, epoch, notify: notify);
     }
 
     final own = run();
@@ -515,11 +532,20 @@ class ChatTextSendController {
     return own;
   }
 
-  Future<void> _dispatch(List<_OutgoingText> outgoing, int epoch) async {
+  Future<void> _dispatch(
+    List<_OutgoingText> outgoing,
+    int epoch, {
+    bool notify = true,
+  }) async {
     for (final (index, part) in outgoing.indexed) {
       final rest = outgoing.sublist(index + 1);
       try {
-        final sentAt = await _deliver(part, epoch, isLast: rest.isEmpty);
+        final sentAt = await _deliver(
+          part,
+          epoch,
+          isLast: rest.isEmpty,
+          notify: notify,
+        );
         if (sentAt != null && rest.isNotEmpty) await _keepAfter(sentAt, rest);
       } catch (e) {
         await _settleFailure(e, [part, ...rest]);
@@ -583,6 +609,7 @@ class ChatTextSendController {
     _OutgoingText part,
     int epoch, {
     required bool isLast,
+    bool notify = true,
   }) async {
     final composed = part.message;
     final accountId = composed.accountId;
@@ -623,6 +650,7 @@ class ChatTextSendController {
             accountId,
             chatId,
             wireText,
+            notify: notify,
             replyToMessageId: part.reply?.messageId,
             replySourceChatId: part.reply?.sourceChatId,
             elements: elements,

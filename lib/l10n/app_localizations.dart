@@ -14185,6 +14185,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A message can have at most {count} characters.'**
   String limitMessageLength(int count);
+
+  /// No description provided for @sendOptionScheduleMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule message'**
+  String get sendOptionScheduleMessage;
+
+  /// No description provided for @sendOptionSchedulePost.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule post'**
+  String get sendOptionSchedulePost;
+
+  /// No description provided for @sendOptionSetReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Set reminder'**
+  String get sendOptionSetReminder;
+
+  /// No description provided for @sendOptionSendSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Send without sound'**
+  String get sendOptionSendSilent;
+
+  /// No description provided for @sendOptionPostSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Post without sound'**
+  String get sendOptionPostSilent;
+
+  /// No description provided for @scheduleTimePickerChannelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule post'**
+  String get scheduleTimePickerChannelTitle;
+
+  /// No description provided for @scheduleTimePickerReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set reminder'**
+  String get scheduleTimePickerReminderTitle;
+
+  /// No description provided for @scheduleTimePickerPreset15m.
+  ///
+  /// In en, this message translates to:
+  /// **'In 15 min'**
+  String get scheduleTimePickerPreset15m;
+
+  /// No description provided for @scheduleTimePickerPreset1h.
+  ///
+  /// In en, this message translates to:
+  /// **'In 1 hour'**
+  String get scheduleTimePickerPreset1h;
+
+  /// No description provided for @scheduleTimePickerPresetTonight.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonight'**
+  String get scheduleTimePickerPresetTonight;
+
+  /// No description provided for @scheduleTimePickerPresetTomorrowMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow morning'**
+  String get scheduleTimePickerPresetTomorrowMorning;
+
+  /// No description provided for @scheduleTimePickerSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Send without sound'**
+  String get scheduleTimePickerSilent;
+
+  /// No description provided for @scheduleTimePickerSendSilentAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Send silently {day} at {time}'**
+  String scheduleTimePickerSendSilentAt(String day, String time);
+
+  /// No description provided for @scheduleTimePickerPostAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Post {day} at {time}'**
+  String scheduleTimePickerPostAt(String day, String time);
+
+  /// No description provided for @scheduleTimePickerPostSilentAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Post silently {day} at {time}'**
+  String scheduleTimePickerPostSilentAt(String day, String time);
+
+  /// No description provided for @scheduleTimePickerRemindAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Remind {day} at {time}'**
+  String scheduleTimePickerRemindAt(String day, String time);
+
+  /// No description provided for @scheduledPostsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled posts'**
+  String get scheduledPostsTitle;
+
+  /// No description provided for @scheduledRemindersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders'**
+  String get scheduledRemindersTitle;
+
+  /// No description provided for @scheduledEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages scheduled for later will appear here'**
+  String get scheduledEmptyHint;
+
+  /// No description provided for @scheduledSendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send now'**
+  String get scheduledSendNow;
+
+  /// No description provided for @scheduledReschedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Reschedule'**
+  String get scheduledReschedule;
+
+  /// No description provided for @scheduledSentNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Message sent'**
+  String get scheduledSentNow;
+
+  /// No description provided for @scheduledSendNowFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send message'**
+  String get scheduledSendNowFailed;
+
+  /// No description provided for @scheduledRescheduledFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescheduled for {when}'**
+  String scheduledRescheduledFor(String when);
+
+  /// No description provided for @scheduledDateHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled for {date}'**
+  String scheduledDateHeader(String date);
+
+  /// No description provided for @scheduledComposerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule a message...'**
+  String get scheduledComposerHint;
+
+  /// No description provided for @scheduledDeleteManyConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} scheduled messages?'**
+  String scheduledDeleteManyConfirmTitle(int count);
+
+  /// No description provided for @scheduledActionSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get scheduledActionSelect;
+
+  /// No description provided for @chatScreenMenuScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled messages'**
+  String get chatScreenMenuScheduled;
 }
 
 class _AppLocalizationsDelegate

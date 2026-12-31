@@ -30,6 +30,8 @@ import 'package:komet/frontend/widgets/attachment/video_preview_screen.dart';
 import 'package:komet/frontend/widgets/chat_menu_overlay.dart';
 import 'package:komet/frontend/widgets/custom_notification.dart';
 import 'package:komet/frontend/widgets/keyboard_cover.dart';
+import 'package:komet/frontend/widgets/schedule_time_picker.dart';
+import 'package:komet/frontend/widgets/send_options_menu.dart';
 import 'package:komet/frontend/widgets/sheet_helpers.dart';
 import 'package:komet/frontend/widgets/sliding_pill_nav.dart';
 import 'package:komet/l10n/app_localizations.dart';
@@ -80,6 +82,15 @@ PillNavItem _navItem(AppLocalizations l10n, AttachSection section) =>
 typedef PickedPhotosCallback =
     void Function(List<PickedPhoto> photos, String caption);
 
+typedef PickedPhotosOptionsCallback =
+    void Function(
+      List<PickedPhoto> photos,
+      String caption, {
+      required bool separate,
+      required bool notify,
+      int? scheduledTime,
+    });
+
 typedef PhotoPickCallback =
     Future<void> Function(BuildContext sheetContext, GalleryItem item);
 
@@ -97,6 +108,9 @@ Future<void> showAttachmentSheet(
   String? title,
   PickedPhotosCallback? onSend,
   PickedPhotosCallback? onSendSeparately,
+  PickedPhotosOptionsCallback? onSendWithOptions,
+  SendTargetKind sendTarget = SendTargetKind.chat,
+  bool alreadyScheduled = false,
   PickedPhotosCheck? canSend,
   VideoNoteSend? videoNote,
   VoidCallback? onPickFile,
@@ -126,6 +140,9 @@ Future<void> showAttachmentSheet(
       title: title,
       onSend: onSend,
       onSendSeparately: onSendSeparately,
+      onSendWithOptions: onSendWithOptions,
+      sendTarget: sendTarget,
+      alreadyScheduled: alreadyScheduled,
       canSend: canSend,
       videoNote: videoNote,
       onPickFile: onPickFile,
@@ -145,6 +162,9 @@ class AttachmentSheet extends StatefulWidget {
   final String? title;
   final PickedPhotosCallback? onSend;
   final PickedPhotosCallback? onSendSeparately;
+  final PickedPhotosOptionsCallback? onSendWithOptions;
+  final SendTargetKind sendTarget;
+  final bool alreadyScheduled;
   final PickedPhotosCheck? canSend;
   final VideoNoteSend? videoNote;
   final VoidCallback? onPickFile;
@@ -161,6 +181,9 @@ class AttachmentSheet extends StatefulWidget {
     this.title,
     this.onSend,
     this.onSendSeparately,
+    this.onSendWithOptions,
+    this.sendTarget = SendTargetKind.chat,
+    this.alreadyScheduled = false,
     this.canSend,
     this.videoNote,
     this.onPickFile,
@@ -554,6 +577,17 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
             edit: edit,
             onToggleSelection: () => _toggleSelection(item),
             onSend: () => _sendSelection(fallback: item),
+            onSendWithOptions:
+                widget.onSendWithOptions == null || widget.alreadyScheduled
+                ? null
+                : ({bool notify = true, int? scheduledTime}) =>
+                      _sendSelection(
+                        fallback: item,
+                        notify: notify,
+                        scheduledTime: scheduledTime,
+                      ),
+            sendTarget: widget.sendTarget,
+            alreadyScheduled: widget.alreadyScheduled,
             onEditChanged: () {
               if (mounted) setState(() {});
             },
@@ -574,6 +608,16 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
           selectedIds: _selected,
           onToggleSelection: () => _toggleSelection(item),
           onSend: () => _sendSelection(fallback: item),
+          onSendWithOptions:
+              widget.onSendWithOptions == null || widget.alreadyScheduled
+              ? null
+              : ({bool notify = true, int? scheduledTime}) => _sendSelection(
+                  fallback: item,
+                  notify: notify,
+                  scheduledTime: scheduledTime,
+                ),
+          sendTarget: widget.sendTarget,
+          alreadyScheduled: widget.alreadyScheduled,
           editState: _edits[item.id],
           onEditChanged: (state) {
             if (mounted) setState(() => _edits[item.id] = state);
@@ -840,6 +884,8 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
   Future<void> _sendSelection({
     GalleryItem? fallback,
     bool separately = false,
+    bool notify = true,
+    int? scheduledTime,
   }) async {
     if (_exporting || _checking) return;
     var chosen = inSelectionOrder(_selected.value, _items);
@@ -857,8 +903,10 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
         )
         .toList();
     if (!await _passesCheck(picked) || !mounted) return;
+    final withOptions = widget.onSendWithOptions;
     final callback = separately ? widget.onSendSeparately : widget.onSend;
-    if (callback != null) {
+    final useOptions = withOptions != null && (!notify || scheduledTime != null);
+    if (useOptions || callback != null) {
       for (final photo in picked) {
         final path = photo.editedFile?.path;
         if (path != null) _sentFiles.add(path);
@@ -866,6 +914,16 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     }
     final caption = _captionCtrl.text.trim();
     Navigator.of(context).pop();
+    if (useOptions) {
+      withOptions(
+        picked,
+        caption,
+        separate: separately,
+        notify: notify,
+        scheduledTime: scheduledTime,
+      );
+      return;
+    }
     callback?.call(picked, caption);
   }
 
@@ -1362,26 +1420,63 @@ class _AttachmentSheetState extends State<AttachmentSheet> {
     );
   }
 
+  void _openSendOptions(Rect anchorRect) {
+    if (widget.onSendWithOptions == null || widget.alreadyScheduled) return;
+    showSendOptionsMenu(
+      context: context,
+      anchorRect: anchorRect,
+      target: widget.sendTarget,
+      onSchedule: () async {
+        final picked = await showScheduleOptionsPicker(
+          context,
+          target: widget.sendTarget,
+        );
+        if (picked == null || !mounted) return;
+        await _sendSelection(
+          notify: picked.notify,
+          scheduledTime: picked.time.millisecondsSinceEpoch,
+        );
+      },
+      onSendSilent: () => unawaited(_sendSelection(notify: false)),
+    );
+  }
+
   Widget _buildSendButton(ColorScheme cs) {
-    return Tooltip(
+    final canOptions =
+        widget.onSendWithOptions != null && !widget.alreadyScheduled;
+    final button = Tooltip(
       message: AppLocalizations.of(context)!.pasteAttachSend,
       child: Material(
         color: cs.primary,
         shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () => _sendSelection(),
-          child: SizedBox.square(
-            dimension: _captionMinHeight,
-            child: Icon(
-              Symbols.send,
-              color: cs.onPrimary,
-              size: 24,
-              weight: 500,
+        child: Builder(
+          builder: (btnContext) => InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => _sendSelection(),
+            onLongPress: !canOptions
+                ? null
+                : () {
+                    final rect = globalRectOf(btnContext);
+                    if (rect != null) _openSendOptions(rect);
+                  },
+            child: SizedBox.square(
+              dimension: _captionMinHeight,
+              child: Icon(
+                Symbols.send,
+                color: cs.onPrimary,
+                size: 24,
+                weight: 500,
+              ),
             ),
           ),
         ),
       ),
+    );
+    if (!canOptions) return button;
+    return GestureDetector(
+      onSecondaryTapUp: (details) =>
+          _openSendOptions(anchorRectAt(details.globalPosition)),
+      child: button,
     );
   }
 

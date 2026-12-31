@@ -17,6 +17,7 @@ import 'custom_notification.dart';
 import 'horizontal_wheel_scroll.dart';
 import 'emoji_panel.dart';
 import 'segmented_pill_toggle.dart';
+import 'send_options_menu.dart';
 import 'small_spinner.dart';
 import 'lottie_image.dart';
 import 'sticker_peek.dart';
@@ -48,6 +49,9 @@ class _Section {
 
 class StickerPanel extends StatefulWidget {
   final void Function(StickerItem sticker) onStickerTap;
+  final void Function(StickerItem sticker)? onStickerSendSilent;
+  final void Function(StickerItem sticker)? onStickerSchedule;
+  final SendTargetKind sendTarget;
   final void Function(Animoji animoji)? onEmojiTap;
   final void Function(double delta)? onResize;
   final ValueNotifier<bool>? searching;
@@ -55,6 +59,9 @@ class StickerPanel extends StatefulWidget {
   const StickerPanel({
     super.key,
     required this.onStickerTap,
+    this.onStickerSendSilent,
+    this.onStickerSchedule,
+    this.sendTarget = SendTargetKind.chat,
     this.onEmojiTap,
     this.onResize,
     this.searching,
@@ -319,12 +326,29 @@ class _StickerPanelState extends State<StickerPanel>
   List<StickerPeekAction> _peekActions(Object peekId) {
     final item = peekId is int ? stickersModule.cachedSticker(peekId) : null;
     if (item == null) return const [];
+    final l10n = AppLocalizations.of(context)!;
+    final onSilent = widget.onStickerSendSilent;
+    final onSchedule = widget.onStickerSchedule;
     return [
       StickerPeekAction(
         icon: Symbols.send,
-        label: AppLocalizations.of(context)!.chatSendConfirmAction,
+        label: l10n.chatSendConfirmAction,
         onTap: () => widget.onStickerTap(item),
       ),
+      if (onSchedule != null)
+        StickerPeekAction(
+          icon: widget.sendTarget == SendTargetKind.savedMessages
+              ? Symbols.notifications_active
+              : Symbols.schedule,
+          label: scheduleActionLabel(l10n, widget.sendTarget),
+          onTap: () => onSchedule(item),
+        ),
+      if (onSilent != null && widget.sendTarget != SendTargetKind.savedMessages)
+        StickerPeekAction(
+          icon: Symbols.notifications_off,
+          label: silentActionLabel(l10n, widget.sendTarget),
+          onTap: () => onSilent(item),
+        ),
       stickerPinPeekAction(context, item.id),
     ];
   }

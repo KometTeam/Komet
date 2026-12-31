@@ -22,6 +22,7 @@ import 'package:komet/frontend/widgets/attachment_panel.dart';
 import 'package:komet/frontend/widgets/e2ee_banner.dart';
 import 'package:komet/frontend/widgets/format_selection_toolbar.dart';
 import 'package:komet/frontend/widgets/rich_message_controller.dart';
+import 'package:komet/frontend/widgets/send_options_menu.dart';
 import 'package:komet/l10n/app_localizations.dart';
 
 import 'command_arguments_form.dart';
@@ -29,6 +30,7 @@ import 'composer_input.dart';
 import 'frosted_panel.dart';
 import 'selection_bar.dart';
 import 'sticker_panel_view.dart';
+import 'voice_draft.dart';
 import '../../../../../core/config/ios_release.dart';
 
 class ComposerArea extends StatelessWidget {
@@ -69,6 +71,11 @@ class ComposerArea extends StatelessWidget {
   final VoidCallback onToggleStickerPanel;
   final VoidCallback? onOpenMiniApp;
   final VoidCallback onScheduleMessage;
+  final void Function(Rect anchorRect)? onSendOptions;
+  final void Function(Rect anchorRect, DraftRecorder recorder)?
+  onRecordingSendOptions;
+  final ValueListenable<int>? scheduledCount;
+  final VoidCallback? onOpenScheduled;
   final VoidCallback onOpenAttach;
   final VoidCallback onOpenAttachScheduled;
   final Future<void> Function(FileHistoryEntry entry) onSendHistory;
@@ -88,6 +95,9 @@ class ComposerArea extends StatelessWidget {
   final VoidCallback onSubscribe;
 
   final void Function(StickerItem sticker) onStickerTap;
+  final void Function(StickerItem sticker)? onStickerSendSilent;
+  final void Function(StickerItem sticker)? onStickerSchedule;
+  final SendTargetKind sendTarget;
   final void Function(Animoji animoji) onEmojiTap;
 
   final ValueListenable<Set<String>> selectedIds;
@@ -136,6 +146,10 @@ class ComposerArea extends StatelessWidget {
     required this.onToggleStickerPanel,
     this.onOpenMiniApp,
     required this.onScheduleMessage,
+    this.onSendOptions,
+    this.onRecordingSendOptions,
+    this.scheduledCount,
+    this.onOpenScheduled,
     required this.onOpenAttach,
     required this.onOpenAttachScheduled,
     required this.onSendHistory,
@@ -154,6 +168,9 @@ class ComposerArea extends StatelessWidget {
     this.canPostToChannel = false,
     required this.onSubscribe,
     required this.onStickerTap,
+    this.onStickerSendSilent,
+    this.onStickerSchedule,
+    this.sendTarget = SendTargetKind.chat,
     required this.onEmojiTap,
     required this.selectedIds,
     required this.onReplySelected,
@@ -285,6 +302,10 @@ class ComposerArea extends StatelessWidget {
                     onOpenMiniApp: onOpenMiniApp,
                     onSendText: onSendMessage,
                     onScheduleMessage: onScheduleMessage,
+                    onSendOptions: onSendOptions,
+                    onRecordingSendOptions: onRecordingSendOptions,
+                    scheduledCount: scheduledCount,
+                    onOpenScheduled: onOpenScheduled,
                     onOpenAttach: onOpenAttach,
                     onOpenAttachScheduled: onOpenAttachScheduled,
                     onSendHistory: onSendHistory,
@@ -326,6 +347,9 @@ class ComposerArea extends StatelessWidget {
               StickerPanelView(
                 stickers: stickers,
                 onStickerTap: onStickerTap,
+                onStickerSendSilent: onStickerSendSilent,
+                onStickerSchedule: onStickerSchedule,
+                sendTarget: sendTarget,
                 onEmojiTap: onEmojiTap,
               ),
             ],

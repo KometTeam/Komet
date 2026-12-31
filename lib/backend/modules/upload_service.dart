@@ -350,6 +350,7 @@ class UploadService {
     required List<({File file, GalleryItem? item})> jobs,
     required String caption,
     CachedMessage? placeholder,
+    bool notify = true,
     int? scheduledTime,
     OutgoingReply? reply,
   }) {
@@ -385,6 +386,7 @@ class UploadService {
             chatId,
             kept.cast<String>(),
             caption: caption.isEmpty ? null : caption,
+            notify: notify,
             scheduledTime: scheduledTime,
             beforeSend: job.ensureSendAllowed,
             replyToMessageId: reply?.messageId,
@@ -415,6 +417,7 @@ class UploadService {
     required File file,
     required String caption,
     CachedMessage? placeholder,
+    bool notify = true,
     int? scheduledTime,
     OutgoingReply? reply,
   }) {
@@ -449,6 +452,7 @@ class UploadService {
           chatId,
           info.token,
           caption: caption.isEmpty ? null : caption,
+          notify: notify,
           scheduledTime: scheduledTime,
           beforeSend: job.ensureSendAllowed,
           replyToMessageId: reply?.messageId,
@@ -462,7 +466,6 @@ class UploadService {
     );
   }
 
-  // #***! голосовое
   Future<void> sendVoice({
     required int accountId,
     required int chatId,
@@ -471,6 +474,8 @@ class UploadService {
     required int durationMs,
     required Uint8List wave,
     SendFlags flags = SendFlags.standard,
+    bool notify = true,
+    int? scheduledTime,
     CachedMessage? placeholder,
     OutgoingReply? reply,
   }) {
@@ -481,6 +486,7 @@ class UploadService {
       file: file,
       kind: UploadKind.voice,
       placeholder: placeholder,
+      scheduledTime: scheduledTime,
       cacheNameOf: _voiceCacheNameOf,
       requestUpload: (beforeSend) async {
         final info = await messagesModule.requestAudioUploadUrl(
@@ -494,6 +500,8 @@ class UploadService {
         duration: durationMs,
         wave: wave,
         flags: flags,
+        notify: notify,
+        scheduledTime: scheduledTime,
         beforeSend: beforeSend,
         replyToMessageId: reply?.messageId,
         replySourceChatId: reply?.sourceChatId,
@@ -501,7 +509,6 @@ class UploadService {
     );
   }
 
-  // #***! кружок
   Future<void> sendVideoNote({
     required int accountId,
     required int chatId,
@@ -509,6 +516,8 @@ class UploadService {
     required File file,
     required int durationMs,
     SendFlags flags = SendFlags.standard,
+    bool notify = true,
+    int? scheduledTime,
     CachedMessage? placeholder,
     OutgoingReply? reply,
   }) {
@@ -519,6 +528,7 @@ class UploadService {
       file: file,
       kind: UploadKind.videoNote,
       placeholder: placeholder,
+      scheduledTime: scheduledTime,
       requestUpload: (beforeSend) async {
         final info = await messagesModule.requestVideoNoteUploadUrl(
           beforeSend: beforeSend,
@@ -530,6 +540,8 @@ class UploadService {
         token,
         duration: durationMs,
         flags: flags,
+        notify: notify,
+        scheduledTime: scheduledTime,
         beforeSend: beforeSend,
         replyToMessageId: reply?.messageId,
         replySourceChatId: reply?.sourceChatId,
@@ -543,7 +555,6 @@ class UploadService {
     return voiceCacheName(audioId: audio.audioId, messageId: sent.id);
   }
 
-  // #***! общее для голосового и кружка, записанный файл потом удаляем
   Future<void> _sendRecording({
     required int accountId,
     required int chatId,
@@ -559,6 +570,7 @@ class UploadService {
       VoidCallback beforeSend,
     )
     send,
+    int? scheduledTime,
     CachedMessage? placeholder,
     String? Function(CachedMessage sent)? cacheNameOf,
   }) {
@@ -570,6 +582,7 @@ class UploadService {
         kind: kind,
         slots: 1,
         placeholder: placeholder,
+        scheduledTime: scheduledTime,
       ),
       (job) async {
         var delivered = false;
@@ -619,6 +632,7 @@ class UploadService {
     required int size,
     CachedMessage? placeholder,
     String? text,
+    bool notify = true,
     int? scheduledTime,
     bool encryptedPayload = false,
     OutgoingReply? reply,
@@ -644,6 +658,7 @@ class UploadService {
           filename: filename,
           size: size,
           text: text,
+          notify: notify,
           scheduledTime: scheduledTime,
           reply: reply,
         );
@@ -695,6 +710,7 @@ class UploadService {
     required String filename,
     required int size,
     String? text,
+    bool notify = true,
     int? scheduledTime,
     OutgoingReply? reply,
   }) async {
@@ -708,6 +724,7 @@ class UploadService {
           totalSize: size,
           text: text,
           encryptedPayload: job.encryptedPayload,
+          notify: notify,
           scheduledTime: scheduledTime,
           replyToMessageId: reply?.messageId,
           replySourceChatId: reply?.sourceChatId,

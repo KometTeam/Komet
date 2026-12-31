@@ -3096,5 +3096,73 @@
         "type": "int"
       }
     }
-  }
+  },
+  "sendOptionScheduleMessage": "Schedule message",
+  "sendOptionSchedulePost": "Schedule post",
+  "sendOptionSetReminder": "Set reminder",
+  "sendOptionSendSilent": "Send without sound",
+  "sendOptionPostSilent": "Post without sound",
+  "scheduleTimePickerChannelTitle": "Schedule post",
+  "scheduleTimePickerReminderTitle": "Set reminder",
+  "scheduleTimePickerPreset15m": "In 15 min",
+  "scheduleTimePickerPreset1h": "In 1 hour",
+  "scheduleTimePickerPresetTonight": "Tonight",
+  "scheduleTimePickerPresetTomorrowMorning": "Tomorrow morning",
+  "scheduleTimePickerSilent": "Send without sound",
+  "scheduleTimePickerSendSilentAt": "Send silently {day} at {time}",
+  "@scheduleTimePickerSendSilentAt": {
+    "placeholders": {
+      "day": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "scheduleTimePickerPostAt": "Post {day} at {time}",
+  "@scheduleTimePickerPostAt": {
+    "placeholders": {
+      "day": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "scheduleTimePickerPostSilentAt": "Post silently {day} at {time}",
+  "@scheduleTimePickerPostSilentAt": {
+    "placeholders": {
+      "day": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "scheduleTimePickerRemindAt": "Remind {day} at {time}",
+  "@scheduleTimePickerRemindAt": {
+    "placeholders": {
+      "day": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "scheduledPostsTitle": "Scheduled posts",
+  "scheduledRemindersTitle": "Reminders",
+  "scheduledEmptyHint": "Messages scheduled for later will appear here",
+  "scheduledSendNow": "Send now",
+  "scheduledReschedule": "Reschedule",
+  "scheduledSentNow": "Message sent",
+  "scheduledSendNowFailed": "Couldn't send message",
+  "scheduledRescheduledFor": "Rescheduled for {when}",
+  "@scheduledRescheduledFor": {
+    "placeholders": {
+      "when": {"type": "String"}
+    }
+  },
+  "scheduledDateHeader": "Scheduled for {date}",
+  "@scheduledDateHeader": {
+    "placeholders": {
+      "date": {"type": "String"}
+    }
+  },
+  "scheduledComposerHint": "Schedule a message...",
+  "scheduledDeleteManyConfirmTitle": "Delete {count} scheduled messages?",
+  "@scheduledDeleteManyConfirmTitle": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "scheduledActionSelect": "Select",
+  "chatScreenMenuScheduled": "Scheduled messages"
 }

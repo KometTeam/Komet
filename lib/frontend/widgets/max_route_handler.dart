@@ -193,6 +193,10 @@ Future<bool> openScheduledMessages(BuildContext context, int chatId) async {
   if (!context.mounted) return false;
 
   final title = chat?.title?.trim();
+  final chatType = chat?.type ?? 'DIALOG';
+  final peerId = chatType == 'DIALOG' && chatId != 0 && myId != 0
+      ? chatId ^ myId
+      : null;
   return _push(
     context,
     ScheduledMessagesScreen(
@@ -201,6 +205,8 @@ Future<bool> openScheduledMessages(BuildContext context, int chatId) async {
       chatName: (title != null && title.isNotEmpty)
           ? title
           : AppLocalizations.of(context)!.hubChatTileTitle,
+      chatType: chatType,
+      peerId: peerId,
     ),
   );
 }

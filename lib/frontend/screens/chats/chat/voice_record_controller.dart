@@ -47,6 +47,7 @@ class VoiceRecordController implements DraftRecorder {
     required this.isMounted,
     required this.myId,
     required this.onRecorded,
+    this.onRecordedWithOptions,
     AudioRecorder? recorder,
   }) : _recorder = recorder;
 
@@ -60,6 +61,15 @@ class VoiceRecordController implements DraftRecorder {
     SendFlags flags,
   )
   onRecorded;
+  final Future<void> Function(
+    File file,
+    int durationMs,
+    List<double> amps, {
+    SendFlags flags,
+    bool notify,
+    int? scheduledTime,
+  })?
+  onRecordedWithOptions;
 
   static const int minMs = 800;
   static const double cancelThreshold = 110;
@@ -543,13 +553,21 @@ class VoiceRecordController implements DraftRecorder {
     required bool cancel,
     int? reportedMs,
     SendFlags flags = SendFlags.standard,
+    bool notify = true,
+    int? scheduledTime,
   }) async {
     if (!_isRecording.value) {
       _stopRequested = true;
       return;
     }
     await _serial(
-      () => _finish(cancel: cancel, reportedMs: reportedMs, flags: flags),
+      () => _finish(
+        cancel: cancel,
+        reportedMs: reportedMs,
+        flags: flags,
+        notify: notify,
+        scheduledTime: scheduledTime,
+      ),
     );
   }
 
@@ -557,6 +575,8 @@ class VoiceRecordController implements DraftRecorder {
     required bool cancel,
     int? reportedMs,
     SendFlags flags = SendFlags.standard,
+    bool notify = true,
+    int? scheduledTime,
   }) async {
     if (!_isRecording.value) return;
     final rec = _recorder;
@@ -628,6 +648,18 @@ class VoiceRecordController implements DraftRecorder {
         return;
       }
       file = ogg;
+    }
+    final withOptions = onRecordedWithOptions;
+    if (withOptions != null && (!notify || scheduledTime != null)) {
+      await withOptions(
+        file,
+        reportedMs ?? elapsed,
+        amps,
+        flags: flags,
+        notify: notify,
+        scheduledTime: scheduledTime,
+      );
+      return;
     }
     await onRecorded(file, reportedMs ?? elapsed, amps, flags);
   }

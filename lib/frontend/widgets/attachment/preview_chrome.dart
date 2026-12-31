@@ -156,23 +156,45 @@ class _FileToggleState extends State<PreviewFileToggle> {
 
 class PreviewSendButton extends StatelessWidget {
   final VoidCallback onTap;
+  final void Function(Rect anchorRect)? onOpenOptions;
 
-  const PreviewSendButton({super.key, required this.onTap});
+  const PreviewSendButton({
+    super.key,
+    required this.onTap,
+    this.onOpenOptions,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
+    final openOptions = onOpenOptions;
+    final button = Material(
       color: MediaAccent.of(context),
       shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: const SizedBox(
-          width: 52,
-          height: 52,
-          child: Icon(Symbols.send, color: Colors.white, size: 24, fill: 1),
+      child: Builder(
+        builder: (btnContext) => InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          onLongPress: openOptions == null
+              ? null
+              : () {
+                  final box = btnContext.findRenderObject() as RenderBox?;
+                  if (box == null || !box.hasSize) return;
+                  openOptions(box.localToGlobal(Offset.zero) & box.size);
+                },
+          child: const SizedBox(
+            width: 52,
+            height: 52,
+            child: Icon(Symbols.send, color: Colors.white, size: 24, fill: 1),
+          ),
         ),
       ),
+    );
+    if (openOptions == null) return button;
+    return GestureDetector(
+      onSecondaryTapUp: (details) => openOptions(
+        Rect.fromCenter(center: details.globalPosition, width: 1, height: 1),
+      ),
+      child: button,
     );
   }
 }

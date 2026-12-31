@@ -402,6 +402,7 @@ class ChatMediaSendController {
     )
     send, {
     String? text,
+    int? scheduledTime,
   }) async {
     if (_myId == 0) return;
     final beforeSend = _unencryptedSendGuard();
@@ -410,6 +411,15 @@ class ChatMediaSendController {
       return;
     }
     if (!await confirmSend() || !isMounted()) return;
+    if (scheduledTime != null) {
+      await _sendScheduledAttach(
+        send,
+        reply: takeReply(),
+        beforeSend: beforeSend,
+        scheduledTime: scheduledTime,
+      );
+      return;
+    }
     await _sendAttach(
       optimistic,
       send,
@@ -417,6 +427,41 @@ class ChatMediaSendController {
       beforeSend: beforeSend,
       text: text,
     );
+  }
+
+  Future<void> _sendScheduledAttach(
+    Future<Map<String, dynamic>?> Function(
+      void Function() beforeSend,
+      OutgoingReply? reply,
+    )
+    send, {
+    required OutgoingReply? reply,
+    required void Function() beforeSend,
+    required int scheduledTime,
+  }) async {
+    try {
+      final serverMsg = await send(beforeSend, reply);
+      if (!isMounted()) return;
+      if (serverMsg == null) {
+        Haptics.error();
+        notify(_l10n.chatMediaSendScheduleFailed);
+        return;
+      }
+      Haptics.send();
+      markHasScheduled();
+      notify(
+        _l10n.chatMediaSendScheduledAt(
+          formatDateTimeWords(
+            _l10n,
+            DateTime.fromMillisecondsSinceEpoch(scheduledTime),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!isMounted()) return;
+      Haptics.error();
+      notify(_l10n.chatMediaSendScheduleFailed);
+    }
   }
 
   Future<void> _sendAttach(
@@ -483,61 +528,105 @@ class ChatMediaSendController {
     }
   }
 
-  Future<void> sendSticker(StickerItem sticker) async {
-    await sendAttachMessage([
-      StickerAttachment(
-        stickerId: sticker.id.toString(),
-        baseUrl: sticker.url,
-        lottieUrl: sticker.lottieUrl,
-        width: sticker.width,
-        height: sticker.height,
+  Future<void> sendSticker(
+    StickerItem sticker, {
+    bool notify = true,
+    int? scheduledTime,
+  }) async {
+    await sendAttachMessage(
+      [
+        StickerAttachment(
+          stickerId: sticker.id.toString(),
+          baseUrl: sticker.url,
+          lottieUrl: sticker.lottieUrl,
+          width: sticker.width,
+          height: sticker.height,
+        ),
+      ],
+      _stickerSender(
+        sticker.id,
+        notify: notify,
+        scheduledTime: scheduledTime,
       ),
-    ], _stickerSender(sticker.id));
+      scheduledTime: scheduledTime,
+    );
   }
 
-  _AttachSender _stickerSender(int stickerId) =>
+  _AttachSender _stickerSender(
+    int stickerId, {
+    bool notify = true,
+    int? scheduledTime,
+  }) =>
       (beforeSend, reply) => messagesModule.sendStickerMessage(
         _chatId,
         stickerId,
+        notify: notify,
+        scheduledTime: scheduledTime,
         beforeSend: beforeSend,
         replyToMessageId: reply?.messageId,
         replySourceChatId: reply?.sourceChatId,
       );
 
-  _AttachSender _contactSender(int contactId) =>
+  _AttachSender _contactSender(
+    int contactId, {
+    bool notify = true,
+    int? scheduledTime,
+  }) =>
       (beforeSend, reply) => messagesModule.sendContactMessage(
         _chatId,
         contactId,
+        notify: notify,
+        scheduledTime: scheduledTime,
         beforeSend: beforeSend,
         replyToMessageId: reply?.messageId,
         replySourceChatId: reply?.sourceChatId,
       );
 
-  _AttachSender _locationSender(double lat, double lon, double zoom) =>
+  _AttachSender _locationSender(
+    double lat,
+    double lon,
+    double zoom, {
+    bool notify = true,
+    int? scheduledTime,
+  }) =>
       (beforeSend, reply) => messagesModule.sendLocationMessage(
         _chatId,
         lat,
         lon,
         zoom: zoom,
+        notify: notify,
+        scheduledTime: scheduledTime,
         beforeSend: beforeSend,
         replyToMessageId: reply?.messageId,
         replySourceChatId: reply?.sourceChatId,
       );
 
-  Future<void> sendContact(CachedContact contact) async {
+  Future<void> sendContact(
+    CachedContact contact, {
+    bool notify = true,
+    int? scheduledTime,
+  }) async {
     final last = contact.lastName;
     final fullName = (last != null && last.isNotEmpty)
         ? '${contact.firstName} $last'
         : contact.firstName;
-    await sendAttachMessage([
-      ContactAttachment(
-        contactId: contact.id,
-        firstName: contact.firstName,
-        lastName: last,
-        name: fullName,
-        photoUrl: contact.baseUrl,
+    await sendAttachMessage(
+      [
+        ContactAttachment(
+          contactId: contact.id,
+          firstName: contact.firstName,
+          lastName: last,
+          name: fullName,
+          photoUrl: contact.baseUrl,
+        ),
+      ],
+      _contactSender(
+        contact.id,
+        notify: notify,
+        scheduledTime: scheduledTime,
       ),
-    ], _contactSender(contact.id));
+      scheduledTime: scheduledTime,
+    );
   }
 
   Future<Position?> _resolveCurrentPosition() async {
@@ -566,14 +655,25 @@ class ChatMediaSendController {
     }
   }
 
-  Future<void> shareLocation() async {
+  Future<void> shareLocation({
+    bool notify = true,
+    int? scheduledTime,
+  }) async {
     final position = await _resolveCurrentPosition();
     if (position == null || !isMounted()) return;
     final lat = position.latitude;
     final lon = position.longitude;
-    await sendAttachMessage([
-      LocationAttachment(latitude: lat, longitude: lon, zoom: 15),
-    ], _locationSender(lat, lon, 15));
+    await sendAttachMessage(
+      [LocationAttachment(latitude: lat, longitude: lon, zoom: 15)],
+      _locationSender(
+        lat,
+        lon,
+        15,
+        notify: notify,
+        scheduledTime: scheduledTime,
+      ),
+      scheduledTime: scheduledTime,
+    );
   }
 
   Uint8List _buildWave(List<double> amps, {int bars = 80}) {
@@ -599,12 +699,21 @@ class ChatMediaSendController {
     int durationMs,
     List<double> amps, [
     SendFlags flags = SendFlags.standard,
-  ]) async {
+  ]) => sendVoiceWithOptions(file, durationMs, amps, flags: flags);
+
+  Future<void> sendVoiceWithOptions(
+    File file,
+    int durationMs,
+    List<double> amps, {
+    SendFlags flags = SendFlags.standard,
+    bool notify = true,
+    int? scheduledTime,
+  }) async {
     if (encryptionEnabled()) {
       try {
         await file.delete();
       } catch (_) {}
-      if (isMounted()) notify(_l10n.chatEncryptedUnsupportedMedia);
+      if (isMounted()) this.notify(_l10n.chatEncryptedUnsupportedMedia);
       return;
     }
     if (_myId == 0 || !await confirmSend()) {
@@ -619,6 +728,8 @@ class ChatMediaSendController {
       _buildWave(amps),
       takeReply(),
       flags: flags,
+      notify: notify,
+      scheduledTime: scheduledTime,
     );
   }
 
@@ -628,26 +739,35 @@ class ChatMediaSendController {
     Uint8List wave,
     OutgoingReply? reply, {
     SendFlags flags = SendFlags.standard,
+    bool notify = true,
+    int? scheduledTime,
   }) {
-    final placeholder = addOptimisticMediaMessage(
-      AudioAttachment(
-        duration: durationMs,
-        waveform: String.fromCharCodes(wave),
-        localPath: file.path,
-      ),
-      reply: reply,
-      flags: flags,
-    );
+    final placeholder = scheduledTime != null
+        ? null
+        : addOptimisticMediaMessage(
+            AudioAttachment(
+              duration: durationMs,
+              waveform: String.fromCharCodes(wave),
+              localPath: file.path,
+            ),
+            reply: reply,
+            flags: flags,
+          );
+    if (scheduledTime != null) {
+      this.notify(_l10n.fontSettingsLoading);
+    }
 
     unawaited(
       UploadService.instance.sendVoice(
         accountId: _myId,
         chatId: _chatId,
-        tempId: placeholder.id,
+        tempId: placeholder?.id ?? chatController.nextTempId(),
         file: file,
         durationMs: durationMs,
         wave: wave,
         flags: flags,
+        notify: notify,
+        scheduledTime: scheduledTime,
         placeholder: placeholder,
         reply: reply,
       ),
@@ -658,12 +778,20 @@ class ChatMediaSendController {
     File file,
     int durationMs, [
     SendFlags flags = SendFlags.standard,
-  ]) async {
+  ]) => sendVideoNoteWithOptions(file, durationMs, flags: flags);
+
+  Future<void> sendVideoNoteWithOptions(
+    File file,
+    int durationMs, {
+    SendFlags flags = SendFlags.standard,
+    bool notify = true,
+    int? scheduledTime,
+  }) async {
     if (encryptionEnabled()) {
       try {
         await file.delete();
       } catch (_) {}
-      if (isMounted()) notify(_l10n.chatEncryptedUnsupportedMedia);
+      if (isMounted()) this.notify(_l10n.chatEncryptedUnsupportedMedia);
       return;
     }
     if (_myId == 0 || !await confirmSend()) {
@@ -672,7 +800,14 @@ class ChatMediaSendController {
       } catch (_) {}
       return;
     }
-    _sendVideoNoteFile(file, durationMs, takeReply(), flags: flags);
+    _sendVideoNoteFile(
+      file,
+      durationMs,
+      takeReply(),
+      flags: flags,
+      notify: notify,
+      scheduledTime: scheduledTime,
+    );
   }
 
   void _sendVideoNoteFile(
@@ -680,21 +815,34 @@ class ChatMediaSendController {
     int durationMs,
     OutgoingReply? reply, {
     SendFlags flags = SendFlags.standard,
+    bool notify = true,
+    int? scheduledTime,
   }) {
-    final placeholder = addOptimisticMediaMessage(
-      VideoAttachment(duration: durationMs, videoType: 1, localPath: file.path),
-      reply: reply,
-      flags: flags,
-    );
+    final placeholder = scheduledTime != null
+        ? null
+        : addOptimisticMediaMessage(
+            VideoAttachment(
+              duration: durationMs,
+              videoType: 1,
+              localPath: file.path,
+            ),
+            reply: reply,
+            flags: flags,
+          );
+    if (scheduledTime != null) {
+      this.notify(_l10n.fontSettingsLoading);
+    }
 
     unawaited(
       UploadService.instance.sendVideoNote(
         accountId: _myId,
         chatId: _chatId,
-        tempId: placeholder.id,
+        tempId: placeholder?.id ?? chatController.nextTempId(),
         file: file,
         durationMs: durationMs,
         flags: flags,
+        notify: notify,
+        scheduledTime: scheduledTime,
         placeholder: placeholder,
         reply: reply,
       ),
@@ -793,6 +941,7 @@ class ChatMediaSendController {
     String caption, {
     bool waitForUpload = false,
     bool separate = false,
+    bool notify = true,
     VoidCallback? onConfirmed,
   }) async {
     if (_myId == 0) return;
@@ -809,7 +958,7 @@ class ChatMediaSendController {
 
     for (var i = 0; i < videos.length; i++) {
       final cap = (photos.isEmpty && i == 0) ? caption : '';
-      await sendVideo(videos[i], cap, reply: reply);
+      await sendVideo(videos[i], cap, notify: notify, reply: reply);
       reply = null;
     }
     if (photos.isEmpty) return;
@@ -820,6 +969,7 @@ class ChatMediaSendController {
           [photos[i]],
           i == 0 ? caption : '',
           waitForUpload: waitForUpload,
+          notify: notify,
           reply: reply,
         );
         reply = null;
@@ -830,6 +980,7 @@ class ChatMediaSendController {
       photos,
       caption,
       waitForUpload: waitForUpload,
+      notify: notify,
       reply: reply,
     );
   }
@@ -838,6 +989,7 @@ class ChatMediaSendController {
     List<PickedPhoto> photos,
     String caption, {
     required bool waitForUpload,
+    bool notify = true,
     OutgoingReply? reply,
     bool Function()? replaceFailed,
   }) async {
@@ -886,6 +1038,7 @@ class ChatMediaSendController {
       jobs: jobs,
       caption: caption,
       placeholder: placeholder,
+      notify: notify,
       reply: reply,
     );
     if (waitForUpload) {
@@ -898,13 +1051,14 @@ class ChatMediaSendController {
   Future<void> sendVideo(
     PickedPhoto video,
     String caption, {
+    bool notify = true,
     int? scheduledTime,
     OutgoingReply? reply,
     bool Function()? replaceFailed,
   }) async {
     if (_myId == 0) return;
     if (encryptionEnabled()) {
-      notify(_l10n.chatMediaSendVideoNotEncryptable);
+      this.notify(_l10n.chatMediaSendVideoNotEncryptable);
       return;
     }
     final file =
@@ -948,7 +1102,7 @@ class ChatMediaSendController {
     CachedMessage? placeholder;
 
     if (scheduledTime != null) {
-      notify(_l10n.fontSettingsLoading);
+      this.notify(_l10n.fontSettingsLoading);
     } else {
       final unquoted = CachedMessage(
         id: tempId,
@@ -985,6 +1139,7 @@ class ChatMediaSendController {
         file: file,
         caption: caption,
         placeholder: placeholder,
+        notify: notify,
         scheduledTime: scheduledTime,
         reply: reply,
       ),
@@ -996,11 +1151,12 @@ class ChatMediaSendController {
     String caption,
     int scheduledTime, {
     bool separate = false,
+    bool notify = true,
     VoidCallback? onConfirmed,
   }) async {
     if (_myId == 0) return;
     if (encryptionEnabled()) {
-      notify(_l10n.chatMediaSendScheduledEncryptedPhotos);
+      this.notify(_l10n.chatMediaSendScheduledEncryptedPhotos);
       return;
     }
     if (!await allowsPhotos(picked)) return;
@@ -1016,6 +1172,7 @@ class ChatMediaSendController {
       await sendVideo(
         videos[i],
         cap,
+        notify: notify,
         scheduledTime: scheduledTime,
         reply: reply,
       );
@@ -1029,6 +1186,7 @@ class ChatMediaSendController {
           [photos[i]],
           i == 0 ? caption : '',
           scheduledTime,
+          notify: notify,
           reply: reply,
         );
         reply = null;
@@ -1039,6 +1197,7 @@ class ChatMediaSendController {
       photos,
       caption,
       scheduledTime,
+      notify: notify,
       reply: reply,
     );
   }
@@ -1047,6 +1206,7 @@ class ChatMediaSendController {
     List<PickedPhoto> photos,
     String caption,
     int scheduledTime, {
+    bool notify = true,
     OutgoingReply? reply,
   }) async {
     final jobs = <({File file, GalleryItem? item})>[];
@@ -1061,11 +1221,11 @@ class ChatMediaSendController {
     if (jobs.isEmpty || !isMounted()) return;
 
     if (encryptionEnabled()) {
-      notify(_l10n.chatMediaSendScheduledEncryptedPhotos);
+      this.notify(_l10n.chatMediaSendScheduledEncryptedPhotos);
       return;
     }
 
-    notify(_l10n.fontSettingsLoading);
+    this.notify(_l10n.fontSettingsLoading);
     unawaited(
       UploadService.instance.sendPhotos(
         accountId: _myId,
@@ -1073,6 +1233,7 @@ class ChatMediaSendController {
         tempId: chatController.nextTempId(),
         jobs: jobs,
         caption: caption,
+        notify: notify,
         scheduledTime: scheduledTime,
         reply: reply,
       ),
@@ -1185,6 +1346,7 @@ class ChatMediaSendController {
     required File source,
     required String filename,
     required int size,
+    bool notify = true,
     int? scheduledTime,
     String? text,
     Uint8List? sealedText,
@@ -1197,6 +1359,7 @@ class ChatMediaSendController {
       source: source,
       filename: filename,
       size: size,
+      notify: notify,
       scheduledTime: scheduledTime,
       text: text,
       sealedText: sealedText,
@@ -1209,6 +1372,7 @@ class ChatMediaSendController {
     required File source,
     required String filename,
     required int size,
+    bool notify = true,
     int? scheduledTime,
     String? text,
     Uint8List? sealedText,
@@ -1243,6 +1407,7 @@ class ChatMediaSendController {
       size: size,
       placeholder: placeholder,
       text: text,
+      notify: notify,
       scheduledTime: scheduledTime,
       encryptedPayload: encryptedPayload,
       reply: reply,

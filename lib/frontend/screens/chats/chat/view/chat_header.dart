@@ -244,10 +244,14 @@ class ChatHeaderRow extends StatelessWidget {
                     valueListenable: scheduledCount,
                     builder: (_, count, _) => count > 0
                         ? IconButton(
-                            icon: Icon(
-                              Symbols.schedule,
-                              weight: 500,
-                              color: cs.onSurface,
+                            icon: Badge.count(
+                              count: count,
+                              smallSize: 6,
+                              child: Icon(
+                                Symbols.schedule,
+                                weight: 500,
+                                color: cs.onSurface,
+                              ),
                             ),
                             onPressed: onOpenScheduled,
                           )
@@ -404,10 +408,14 @@ class ChatHeaderRow extends StatelessWidget {
           valueListenable: scheduledCount,
           builder: (_, count, _) => count > 0
               ? IconButton(
-                  icon: Icon(
-                    Symbols.schedule,
-                    weight: 400,
-                    color: cs.onSurface,
+                  icon: Badge.count(
+                    count: count,
+                    smallSize: 6,
+                    child: Icon(
+                      Symbols.schedule,
+                      weight: 400,
+                      color: cs.onSurface,
+                    ),
                   ),
                   onPressed: onOpenScheduled,
                 )

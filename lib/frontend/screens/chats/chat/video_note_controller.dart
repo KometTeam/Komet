@@ -38,6 +38,7 @@ class VideoNoteController implements DraftRecorder {
     required this.onRecorded,
     required this.formatElapsed,
     required this.bottomInset,
+    this.onRecordedWithOptions,
     NativeVideoNoteRecorder? recorder,
   }) : _rec = recorder ?? NativeVideoNoteRecorder();
 
@@ -45,6 +46,14 @@ class VideoNoteController implements DraftRecorder {
   final bool Function() isMounted;
   final Future<void> Function(File file, int durationMs, SendFlags flags)
   onRecorded;
+  final Future<void> Function(
+    File file,
+    int durationMs, {
+    SendFlags flags,
+    bool notify,
+    int? scheduledTime,
+  })?
+  onRecordedWithOptions;
   final String Function(int ms) formatElapsed;
   final double Function() bottomInset;
 
@@ -511,13 +520,21 @@ class VideoNoteController implements DraftRecorder {
     required bool cancel,
     int? reportedMs,
     SendFlags flags = SendFlags.standard,
+    bool notify = true,
+    int? scheduledTime,
   }) async {
     if (!_isRecording.value) {
       _stopRequested = true;
       return;
     }
     await _serial(
-      () => _finish(cancel: cancel, reportedMs: reportedMs, flags: flags),
+      () => _finish(
+        cancel: cancel,
+        reportedMs: reportedMs,
+        flags: flags,
+        notify: notify,
+        scheduledTime: scheduledTime,
+      ),
     );
   }
 
@@ -525,6 +542,8 @@ class VideoNoteController implements DraftRecorder {
     required bool cancel,
     int? reportedMs,
     SendFlags flags = SendFlags.standard,
+    bool notify = true,
+    int? scheduledTime,
   }) async {
     if (!_isRecording.value) return;
     final wasPaused = _paused.value;
@@ -580,6 +599,17 @@ class VideoNoteController implements DraftRecorder {
       return;
     }
 
+    final withOptions = onRecordedWithOptions;
+    if (withOptions != null && (!notify || scheduledTime != null)) {
+      await withOptions(
+        File(path),
+        reportedMs ?? elapsed,
+        flags: flags,
+        notify: notify,
+        scheduledTime: scheduledTime,
+      );
+      return;
+    }
     await onRecorded(File(path), reportedMs ?? elapsed, flags);
   }
 

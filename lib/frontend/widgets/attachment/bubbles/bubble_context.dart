@@ -50,6 +50,7 @@ class BubblePresentation {
   switch (status) {
     case 'sending':
     case 'pending':
+    case 'scheduled':
       return (icon: Symbols.schedule, color: dimColor);
     case null:
     case 'sent':
@@ -235,13 +236,20 @@ class BubbleContext {
 
   String get clockText {
     final full = KometSettings.fullTimestamp.value;
+    final displayTime = message.isDelayed
+        ? (message.delayedTimeToFire ?? message.time)
+        : message.time;
     final cached = _clockTextCache[message];
-    if (cached != null && cached.full == full) return cached.text;
+    if (cached != null && cached.full == full && !message.isDelayed) {
+      return cached.text;
+    }
     final t = formatClock(
-      DateTime.fromMillisecondsSinceEpoch(message.time),
+      DateTime.fromMillisecondsSinceEpoch(displayTime),
       withSeconds: full,
     );
-    _clockTextCache[message] = (full: full, text: t);
+    if (!message.isDelayed) {
+      _clockTextCache[message] = (full: full, text: t);
+    }
     return t;
   }
 
@@ -257,6 +265,8 @@ class BubbleContext {
     return [
       if (message.isPinned)
         PinMark(forMe: message.isPinnedForMe, color: color, fontSize: fontSize),
+      if (message.isDelayed && !message.delayedNotifySender)
+        SilentScheduledMark(color: color, size: fontSize + 1),
       if (likelyForwarded) LikelyForwardedMark(color: color),
       if (typingMs != null) TypingTimeMark(typingMs: typingMs, color: color),
       if (views != null)
@@ -356,7 +366,8 @@ class BubbleContext {
   Widget deletedIcon() => Icon(Symbols.delete, size: 13, color: dim);
 
   Widget statusIcon({Color? color, double size = 14}) {
-    final base = overrideStatus ?? message.status;
+    final base = overrideStatus ??
+        (message.isDelayed ? 'scheduled' : message.status);
     final rt = otherReadTime;
     if (rt == null) return _statusIconFor(base, color: color, size: size);
     return ValueListenableBuilder<int>(
