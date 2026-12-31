@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:komet/backend/api.dart';
 import 'package:komet/backend/modules/chats.dart';
 import 'package:komet/backend/modules/messages.dart';
+import 'package:komet/core/protocol/opcode_map.dart';
+import 'package:komet/core/protocol/packet.dart';
 import 'package:komet/core/storage/app_database.dart';
 import 'package:komet/core/storage/token_storage.dart';
 import 'package:komet/frontend/screens/chats/chat/chat_search_controller.dart';
@@ -26,6 +30,52 @@ const _account = 700001;
 const _other = 700002;
 const _chat = 700010;
 const _otherChat = 700020;
+const _sender = 700030;
+
+class _SearchApi extends Api {
+  _SearchApi(this.answer);
+
+  final Future<Object?> Function(int, Map<dynamic, dynamic>) answer;
+  final requests = <(int, Map<dynamic, dynamic>)>[];
+
+  @override
+  SessionState get state => SessionState.online;
+
+  @override
+  Future<Packet> sendRequest(
+    int opcode,
+    Map<dynamic, dynamic> payload, {
+    bool silent = false,
+    void Function()? beforeSend,
+  }) async {
+    beforeSend?.call();
+    requests.add((opcode, payload));
+    return Packet(
+      cmd: CmdType.ok,
+      opcode: opcode,
+      payload: await answer(opcode, payload),
+    );
+  }
+}
+
+Map<String, dynamic> _senderResponse() => {
+  'contacts': [
+    {
+      'id': _sender,
+      'names': <dynamic>[
+        {'type': 'ONEME', 'firstName': 'Synthetic', 'lastName': 'Participant'},
+      ],
+    },
+  ],
+};
+
+Map<String, dynamic> _searchResponse(String id, int time, String text) => {
+  'result': [
+    {
+      'message': {'id': id, 'time': time, 'sender': _sender, 'text': text},
+    },
+  ],
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,7 +99,7 @@ void main() {
     id: id,
     accountId: account,
     chatId: chat,
-    senderId: 700030,
+    senderId: _sender,
     text: text,
     time: time,
     status: 'sent',
@@ -59,11 +109,13 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    ContactCache.clear();
     final directory = Directory.systemTemp.createTempSync(
       'cached_date_search_test',
     );
     PathProviderPlatform.instance = _SyntheticPathProvider(directory.path);
     addTearDown(() async {
+      ContactCache.clear();
       await TokenStorage.clearActiveAccount();
       await AppDatabase.close();
       directory.deleteSync(recursive: true);
@@ -233,58 +285,183 @@ void main() {
     expect(controller.date.value, isNull);
   });
 
-  testWidgets(
-    'date picker shows cached results and opens the selected message',
-    (tester) async {
+  Future<void> pumpSearch(
+    WidgetTester tester,
+    ChatSearchController controller,
+    FocusNode focus,
+    List<String> opened,
+  ) async {
+    controller.searchMode.value = true;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              final cs = Theme.of(context).colorScheme;
+              return Column(
+                children: [
+                  SearchTopBar(
+                    cs: cs,
+                    glossy: false,
+                    search: controller,
+                    focusNode: focus,
+                    onClose: controller.reset,
+                  ),
+                  Expanded(
+                    child: Stack(
+                      children: [
+                        SearchOverlay(
+                          cs: cs,
+                          searchAnim: const AlwaysStoppedAnimation(1),
+                          search: controller,
+                          onOpenResult: (r) => opened.add(r.id),
+                          senderName: (id) => ContactCache.get(id) ?? 'Unknown',
+                          senderAvatar: (_) => null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('normal search keeps shown results on text and cursor changes', (
+    tester,
+  ) async {
+    final replacement = Completer<Object?>();
+    await tester.runAsync(() async {
+      ContactCache.put(_sender, 'Synthetic Participant');
+    });
+    final api = _SearchApi((opcode, payload) async {
+      if (opcode == Opcode.msgSearch) {
+        if (payload['query'] == 'first') {
+          return _searchResponse('100', midnight, 'First result');
+        }
+        if (payload['query'] == 'second') return await replacement.future;
+        throw StateError('Unexpected query');
+      }
+      if (opcode == Opcode.contactInfo) return _senderResponse();
+      throw StateError('Unexpected request');
+    });
+    final controller = ChatSearchController(
+      chatId: _chat,
+      accountId: () => _account,
+      isMounted: () => true,
+      messageClient: MessagesModule(api),
+    );
+    final focus = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    await pumpSearch(tester, controller, focus, []);
+    await tester.enterText(find.byType(TextField), 'first');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    final old = controller.results.value;
+    expect(old.map((result) => result.id), ['100']);
+    expect(find.text('First result'), findsOneWidget);
+    expect(controller.loading.value, isFalse);
+
+    controller.searchController.selection = const TextSelection.collapsed(
+      offset: 1,
+    );
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(controller.results.value, same(old));
+    expect(controller.loading.value, isFalse);
+    expect(find.text('First result'), findsOneWidget);
+    expect(api.requests.where((r) => r.$1 == Opcode.msgSearch), hasLength(1));
+
+    controller.searchController.text = 'second';
+    await tester.pump();
+    expect(controller.searchController.text, 'second');
+    expect(controller.results.value, same(old));
+    expect(controller.loading.value, isFalse);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(api.requests.where((r) => r.$1 == Opcode.msgSearch), hasLength(2));
+    expect(api.requests.last.$2['query'], 'second');
+    expect(controller.loading.value, isTrue);
+    expect(find.text('First result'), findsOneWidget);
+    replacement.complete(_searchResponse('101', midnight, 'Second result'));
+    for (var i = 0; i < 10 && controller.loading.value; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    expect(controller.results.value.map((result) => result.id), ['101']);
+    expect(controller.loading.value, isFalse);
+    await tester.pump();
+    expect(find.text('Second result'), findsOneWidget);
+    expect(find.text('First result'), findsNothing);
+    expect(controller.loading.value, isFalse);
+    expect(api.requests.where((r) => r.$1 == Opcode.msgSearch), hasLength(2));
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    expect(controller.results.value, isEmpty);
+    expect(controller.loading.value, isFalse);
+    expect(controller.performed.value, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    ContactCache.clear();
+    await api.dispose();
+  });
+
+  test(
+    'late cached sender resolution cannot restore another account results',
+    () async {
+      final resolution = Completer<Object?>();
+      final api = _SearchApi((opcode, _) async {
+        if (opcode != Opcode.contactInfo)
+          throw StateError('Unexpected request');
+        return await resolution.future;
+      });
+      addTearDown(api.dispose);
       final controller = ChatSearchController(
         chatId: _chat,
         accountId: () => _account,
         isMounted: () => true,
+        messageClient: MessagesModule(api),
+      );
+      addTearDown(controller.dispose);
+      controller.date.value = today;
+      await controller.runSearch('привет');
+      expect(controller.results.value.map((r) => r.id), ['2', '1']);
+      expect(api.requests.single.$2['contactIds'], [_sender]);
+      await TokenStorage.setActiveAccount(_other);
+      await controller.runSearch('привет');
+      expect(controller.results.value, isEmpty);
+      resolution.complete(_senderResponse());
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      expect(controller.results.value, isEmpty);
+      expect(api.requests, hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'date picker resolves uncached group senders and opens the selected cached message',
+    (tester) async {
+      final resolution = Completer<Object?>();
+      final api = _SearchApi((opcode, _) async {
+        if (opcode != Opcode.contactInfo)
+          throw StateError('Unexpected request');
+        return await resolution.future;
+      });
+      final controller = ChatSearchController(
+        chatId: _chat,
+        accountId: () => _account,
+        isMounted: () => true,
+        messageClient: MessagesModule(api),
       );
       final focus = FocusNode();
       final opened = <String>[];
-      controller.searchMode.value = true;
       addTearDown(controller.dispose);
       addTearDown(focus.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                final cs = Theme.of(context).colorScheme;
-                return Column(
-                  children: [
-                    SearchTopBar(
-                      cs: cs,
-                      glossy: false,
-                      search: controller,
-                      focusNode: focus,
-                      onClose: controller.reset,
-                    ),
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          SearchOverlay(
-                            cs: cs,
-                            searchAnim: const AlwaysStoppedAnimation(1),
-                            search: controller,
-                            onOpenResult: (r) => opened.add(r.id),
-                            senderName: (_) => 'Synthetic sender',
-                            senderAvatar: (_) => null,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ),
-      );
+      await pumpSearch(tester, controller, focus, opened);
+      expect(ContactCache.get(_sender), isNull);
       await tester.tap(find.byTooltip('Select date'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
@@ -299,6 +476,17 @@ void main() {
       expect(find.text('Cached text only, up to 200 matches'), findsOneWidget);
       expect(find.text('СИНТЕТИЧЕСКИЙ Привет'), findsOneWidget);
       expect(find.text('Привет другой аккаунт'), findsNothing);
+      expect(find.text('Unknown'), findsWidgets);
+      expect(api.requests.single.$1, Opcode.contactInfo);
+      expect(api.requests.single.$2['contactIds'], [_sender]);
+      resolution.complete(_senderResponse());
+      await tester.pump();
+      expect(find.text('Synthetic Participant'), findsWidgets);
+      expect(find.text('Unknown'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 260));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
       await tester.tap(find.text('СИНТЕТИЧЕСКИЙ Привет'));
       expect(opened, ['2']);
       await tester.tap(find.byTooltip('Clear date filter'));
@@ -306,6 +494,8 @@ void main() {
       expect(controller.date.value, isNull);
       expect(find.text('Cached text only, up to 200 matches'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
+      ContactCache.clear();
+      await api.dispose();
     },
   );
 }
