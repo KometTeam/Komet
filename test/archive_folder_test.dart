@@ -8,6 +8,7 @@ import 'package:komet/core/protocol/opcode_map.dart';
 import 'package:komet/core/protocol/packet.dart';
 import 'package:komet/core/storage/app_database.dart';
 import 'package:komet/core/storage/archived_chats_store.dart';
+import 'package:komet/core/storage/token_storage.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,6 +33,7 @@ class _FolderServer extends Api {
   final requests = <(int, Map<dynamic, dynamic>)>[];
   Map<String, dynamic>? archive;
   bool offline = false;
+  Future<void> Function()? afterFetch;
 
   Iterable<Map<dynamic, dynamic>> get updates =>
       requests.where((r) => r.$1 == Opcode.foldersUpdate).map((r) => r.$2);
@@ -44,6 +46,7 @@ class _FolderServer extends Api {
     void Function()? beforeSend,
   }) async {
     if (offline) throw StateError('offline');
+    beforeSend?.call();
     requests.add((opcode, payload));
     await Future<void>.delayed(const Duration(milliseconds: 5));
     final Object answer;
@@ -55,6 +58,7 @@ class _FolderServer extends Api {
       answer = {
         'folders': [?archive],
       };
+      await afterFetch?.call();
     }
     return Packet(cmd: CmdType.ok, opcode: opcode, payload: answer);
   }
@@ -121,6 +125,7 @@ void main() {
 
   setUp(() async {
     server = _FolderServer();
+    await TokenStorage.setActiveAccount(_account);
     await store.clearAll();
     await receive(const []);
   });
@@ -284,6 +289,36 @@ void main() {
 
         server.offline = false;
         await setArchived([7], true);
+        expect(store.archivedChatIds(_account), {7});
+      },
+    );
+
+    test(
+      'an undo after switching accounts leaves the other archive alone',
+      () async {
+        await setArchived([7], true);
+        server.archive = _archive([7, 50]);
+        server.requests.clear();
+        await TokenStorage.setActiveAccount(_account + 1);
+
+        await expectLater(setArchived([7], false), throwsStateError);
+        await expectLater(setArchived([8], true), throwsStateError);
+
+        expect(server.requests, isEmpty);
+        expect(server.archive!['include'], [7, 50]);
+        expect(store.archivedChatIds(_account), {7});
+      },
+    );
+
+    test(
+      'switching accounts halfway stops before the change is sent',
+      () async {
+        server.archive = _archive([7]);
+        server.afterFetch = () => TokenStorage.setActiveAccount(_account + 1);
+
+        await expectLater(setArchived([8], true), throwsStateError);
+
+        expect(server.updates, isEmpty);
         expect(store.archivedChatIds(_account), {7});
       },
     );
