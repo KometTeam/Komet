@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,20 @@ import 'account_token_store.dart';
 class TokenStorage {
   static int _accountEpoch = 0;
   static int get accountEpoch => _accountEpoch;
+  static final _accountScopeRevision = ValueNotifier(0);
+  static Listenable get accountScopeChanges => _accountScopeRevision;
+
+  static void _advanceAccountEpoch() {
+    _accountEpoch++;
+    _accountScopeRevision.value++;
+  }
+
+  static void _updateKnownAccount(int? accountId) {
+    if (_knownActiveAccountId == accountId) return;
+    _knownActiveAccountId = accountId;
+    _accountScopeRevision.value++;
+  }
+
   static const _tokenPrefix = 'auth_token_';
   static const _activeAccountKey = 'active_account_id';
 
@@ -104,16 +119,16 @@ class TokenStorage {
 
   // #***! активный аккаунт в обычных prefs, это не секрет
   static Future<void> setActiveAccount(int accountId) async {
-    _accountEpoch++;
+    _advanceAccountEpoch();
     final prefs = await SharedPreferences.getInstance();
-    _knownActiveAccountId = accountId;
+    _updateKnownAccount(accountId);
     await prefs.setString(_activeAccountKey, accountId.toString());
   }
 
   static Future<void> clearActiveAccount() async {
-    _accountEpoch++;
+    _advanceAccountEpoch();
     final prefs = await SharedPreferences.getInstance();
-    _knownActiveAccountId = null;
+    _updateKnownAccount(null);
     await prefs.remove(_activeAccountKey);
   }
 
@@ -121,7 +136,7 @@ class TokenStorage {
     final prefs = await SharedPreferences.getInstance();
     final val = prefs.getString(_activeAccountKey);
     final id = val != null ? int.tryParse(val) : null;
-    _knownActiveAccountId = id;
+    _updateKnownAccount(id);
     return id;
   }
 
@@ -132,12 +147,12 @@ class TokenStorage {
   }
 
   static Future<void> deleteAccount(int accountId) async {
-    _accountEpoch++;
+    _advanceAccountEpoch();
     await deleteToken(accountId);
     final activeId = await getActiveAccountId();
     if (activeId == accountId) {
       final prefs = await SharedPreferences.getInstance();
-      _knownActiveAccountId = null;
+      _updateKnownAccount(null);
       await prefs.remove(_activeAccountKey);
     }
   }

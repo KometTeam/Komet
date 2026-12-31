@@ -27,6 +27,7 @@ import '../../core/utils/parse.dart';
 import '../../core/storage/profile_deletion_store.dart';
 import '../../core/storage/spoofing_service.dart';
 import '../../core/storage/token_storage.dart';
+import '../../core/storage/chat_personal_note_store.dart';
 import '../../core/plugins/plugin_storage.dart';
 import '../../core/share/native_share_account_channel.dart';
 import '../../core/utils/device_locale.dart';
@@ -573,6 +574,7 @@ class AccountModule {
     await E2eeService.instance.eraseAccount(accountId);
     await AppDatabase.deleteAccount(accountId);
     await TokenStorage.deleteAccount(accountId);
+    await ChatPersonalNoteStore.eraseAccount(accountId);
     await SpoofingService.clearAccountSpoof(accountId);
     await ProfileDeletionStore.clear(accountId);
     await SearchHistoryStore.instance.clear(accountId);
