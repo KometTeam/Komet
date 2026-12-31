@@ -67,6 +67,7 @@ import 'core/cache/cache_janitor.dart';
 import 'core/config/app_video_note_quality.dart';
 import 'core/config/app_pill_gradient.dart';
 import 'core/config/app_visual_style.dart';
+import 'core/config/app_main_navigation_tabs.dart';
 import 'core/config/app_wallpaper_tint.dart';
 import 'core/storage/chat_wallpaper_store.dart';
 import 'core/utils/wallpaper_seed.dart';
@@ -284,6 +285,7 @@ void main(List<String> args) async {
   final amoledFuture = AppAmoled.load();
   final pillGradientFuture = AppPillGradient.load();
   final visualStyleFuture = AppVisualStyle.load();
+  final mainNavigationTabsFuture = AppMainNavigationTabs.load();
   final liquidGlassFuture = LiquidGlass.load();
   final meshGradientFuture = MeshGradient.load();
   final elementsBlurFuture = AppElementsBlur.load();
@@ -367,6 +369,7 @@ void main(List<String> args) async {
     amoledFuture,
     pillGradientFuture,
     visualStyleFuture,
+    mainNavigationTabsFuture,
     liquidGlassFuture,
     meshGradientFuture,
     elementsBlurFuture,

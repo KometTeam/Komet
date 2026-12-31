@@ -384,6 +384,8 @@
   "themeSettingsScheduleLightFrom": "Light from",
   "themeSettingsCustomTitle": "Custom",
   "appearanceTitle": "Appearance",
+  "appearanceNavigationTitle": "Bottom navigation",
+  "appearanceNavigationSubtitle": "Choose which tabs to show. Chats and Settings are always available.",
   "appearanceVisualStyleTitle": "Visual style",
   "appearanceVisualStyleSubtitle": "Sets the look of panels, switchers and the message bar",
   "appearanceVisualStyleMaterialYou": "Material You",

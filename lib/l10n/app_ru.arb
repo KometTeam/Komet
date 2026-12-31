@@ -339,6 +339,8 @@
   "themeSettingsScheduleLightFrom": "Светлая с",
   "themeSettingsCustomTitle": "Своя",
   "appearanceTitle": "Внешний вид",
+  "appearanceNavigationTitle": "Нижняя панель",
+  "appearanceNavigationSubtitle": "Выберите, какие вкладки показывать. Чаты и Настройки доступны всегда.",
   "appearanceVisualStyleTitle": "Визуал",
   "appearanceVisualStyleSubtitle": "Определяет вид панелей, переключателей и поля ввода",
   "appearanceVisualStyleMaterialYou": "Material You",

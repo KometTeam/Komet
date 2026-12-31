@@ -1058,6 +1058,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get appearanceTitle => 'Внешний вид';
 
   @override
+  String get appearanceNavigationTitle => 'Нижняя панель';
+
+  @override
+  String get appearanceNavigationSubtitle =>
+      'Выберите, какие вкладки показывать. Чаты и Настройки доступны всегда.';
+
+  @override
   String get appearanceVisualStyleTitle => 'Визуал';
 
   @override
