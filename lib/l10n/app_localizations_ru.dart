@@ -637,6 +637,37 @@ class AppLocalizationsRu extends AppLocalizations {
   String get msgActionsCopyLink => 'Скопировать ссылку';
 
   @override
+  String get localBookmarksTitle => 'Закладки';
+
+  @override
+  String get localBookmarksAdd => 'Добавить в локальные закладки';
+
+  @override
+  String get localBookmarksSaved => 'Сообщение добавлено в локальные закладки';
+
+  @override
+  String get localBookmarksRemoved => 'Закладка удалена';
+
+  @override
+  String get localBookmarksEmpty => 'В этом чате нет закладок';
+
+  @override
+  String get localBookmarksUnavailable =>
+      'Сообщение недоступно в локальном кэше';
+
+  @override
+  String get localBookmarksMessage => 'Сообщение в закладках';
+
+  @override
+  String get localBookmarksRemove => 'Удалить закладку';
+
+  @override
+  String get localBookmarksError => 'Не удалось обновить локальные закладки';
+
+  @override
+  String get localBookmarksRetry => 'Повторить';
+
+  @override
   String get msgActionsSave => 'Сохранить';
 
   @override

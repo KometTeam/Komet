@@ -32,6 +32,8 @@ import 'package:komet/frontend/screens/chats/poll_create_screen.dart';
 import 'package:komet/frontend/widgets/custom_notification.dart';
 import 'package:komet/frontend/widgets/quick_replies_dialog.dart';
 import 'package:komet/core/storage/quick_reply_store.dart';
+import 'package:komet/core/storage/chat_bookmark_store.dart';
+import 'package:komet/frontend/widgets/chat_bookmarks_dialog.dart';
 import 'package:komet/frontend/widgets/keyboard_cover.dart';
 import 'package:komet/frontend/widgets/hint_bubble.dart';
 import 'package:komet/frontend/widgets/undo_notification.dart';
@@ -4498,6 +4500,12 @@ class _ChatScreenState extends State<_ChatScreenBody>
           label: l10n.chatScreenMenuChangeWallpaper,
           onTap: _openWallpaperSheet,
         ),
+        if (_canManageBookmarks)
+          ChatMenuItem(
+            icon: Symbols.bookmark,
+            label: l10n.localBookmarksTitle,
+            onTap: () => unawaited(_openBookmarks()),
+          ),
         ChatMenuItem(
           icon: Symbols.mop,
           label: l10n.chatInfoMenuClearHistory,
@@ -4515,6 +4523,56 @@ class _ChatScreenState extends State<_ChatScreenBody>
         ),
       ],
     );
+  }
+
+  bool get _canManageBookmarks =>
+      !_screen.preview &&
+      !_previewChat &&
+      !_commentsMode &&
+      !_selectionMode &&
+      _myId > 0 &&
+      TokenStorage.knownActiveAccountId == _myId &&
+      bookmarkScopeOpen(_myId, _screen.chatId);
+
+  ChatBookmarkStore _bookmarkStore() {
+    final owner = _myId;
+    final epoch = TokenStorage.accountEpoch;
+    final chatId = _screen.chatId;
+    bool allowed() =>
+        mounted &&
+        _canManageBookmarks &&
+        _myId == owner &&
+        _screen.chatId == chatId &&
+        TokenStorage.accountEpoch == epoch;
+    return ChatBookmarkStore(owner, chatId, allowed);
+  }
+
+  Future<MessageActionItem?> _loadBookmarkAction(CachedMessage message) async {
+    final ref = ChatBookmark.ofMessage(message);
+    if (!_canManageBookmarks ||
+        ref == null ||
+        message.accountId != _myId ||
+        ref.chat != _screen.chatId) {
+      return null;
+    }
+    return loadChatBookmarkAction(context, _bookmarkStore(), ref);
+  }
+
+  Future<void> _openBookmarks() async {
+    if (!_canManageBookmarks) return;
+    final store = _bookmarkStore();
+    final ref = await showChatBookmarksDialog(context, store, hidePreview: chat?.copyDisabled ?? false);
+    if (ref == null || !store.stillCurrent()) return;
+    try {
+      if (!(await store.list()).contains(ref) || await store.available(ref) == null || !store.stillCurrent()) {
+        return;
+      }
+      await _scrollNav.goTo(ref.messageId, time: ref.time);
+    } catch (_) {
+      if (mounted && store.stillCurrent()) {
+        showCustomNotification(context, AppLocalizations.of(context)!.localBookmarksError);
+      }
+    }
   }
 
   Future<void> _subscribeChannel() async {
@@ -6272,6 +6330,8 @@ class _ChatScreenState extends State<_ChatScreenBody>
                               ? () => _togglePinMessage(message)
                               : null,
                           pinChoices: _pinChoices(message),
+                          loadExtraAction: () => _loadBookmarkAction(message),
+                          extraActionScopeChanges: bookmarkScopeChanges,
                           onCopyLink: _canLinkMessage(message)
                               ? () => _copyMessageLink(message)
                               : null,

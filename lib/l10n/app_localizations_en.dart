@@ -634,6 +634,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get msgActionsCopyLink => 'Copy link';
 
   @override
+  String get localBookmarksTitle => 'Bookmarks';
+
+  @override
+  String get localBookmarksAdd => 'Add to local bookmarks';
+
+  @override
+  String get localBookmarksSaved => 'Saved in local bookmarks';
+
+  @override
+  String get localBookmarksRemoved => 'Bookmark removed';
+
+  @override
+  String get localBookmarksEmpty => 'No bookmarks in this chat';
+
+  @override
+  String get localBookmarksUnavailable =>
+      'Message is not available in the local cache';
+
+  @override
+  String get localBookmarksMessage => 'Bookmarked message';
+
+  @override
+  String get localBookmarksRemove => 'Remove bookmark';
+
+  @override
+  String get localBookmarksError => 'Could not update local bookmarks';
+
+  @override
+  String get localBookmarksRetry => 'Retry';
+
+  @override
   String get msgActionsSave => 'Save';
 
   @override

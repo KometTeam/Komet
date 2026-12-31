@@ -16,6 +16,7 @@ import '../../core/crypto/e2ee_service.dart';
 import '../../core/media/deleted_media_keeper.dart';
 import '../../core/storage/app_database.dart';
 import '../../core/storage/chat_activity_store.dart';
+import '../../core/storage/chat_bookmark_store.dart';
 import '../../core/storage/chat_members_store.dart';
 import '../../core/storage/ghost_read_store.dart';
 import '../../core/storage/token_storage.dart';
@@ -2750,18 +2751,27 @@ class ChatsModule {
     required bool forAll,
   }) async {
     try {
-      await api.sendRequest(Opcode.chatDelete, {
+      final epoch = TokenStorage.accountEpoch;
+      final requestOwner = TokenStorage.knownActiveAccountId;
+      final reply = await api.sendRequest(Opcode.chatDelete, {
         'chatId': chatId,
         'lastEventTime': lastEventTime,
         'forAll': forAll,
       });
+      if (!reply.isOk) throw PacketError(messageFromErrorPayload(reply.payload));
       final accountId = await TokenStorage.getActiveAccountId();
-      if (accountId != null) {
-        await AppDatabase.deleteChat(chatId, accountId);
-        _bump();
-        _removeChatFromMemory(chatId);
+      bool current() =>
+          epoch == TokenStorage.accountEpoch &&
+          (requestOwner == null || requestOwner == accountId) &&
+          accountId == TokenStorage.knownActiveAccountId;
+      if (accountId != null && current()) {
+        await ChatBookmarkStore.deleteDepartedChat(accountId, chatId);
+        if (current()) {
+          _bump();
+          _removeChatFromMemory(chatId);
+        }
       }
-      _departedChatsController.add(chatId);
+      if (current()) _departedChatsController.add(chatId);
       return null;
     } on PacketError catch (e) {
       logger.w('deleteChat $chatId: ${e.message}');
@@ -2806,15 +2816,24 @@ class ChatsModule {
   // #***! выход из чата
   Future<bool> leaveChat(Api api, {required int chatId}) async {
     try {
-      await api.sendRequest(Opcode.chatLeave, {'chatId': chatId});
+      final epoch = TokenStorage.accountEpoch;
+      final requestOwner = TokenStorage.knownActiveAccountId;
+      final reply = await api.sendRequest(Opcode.chatLeave, {'chatId': chatId});
+      if (!reply.isOk) return false;
       final accountId = await TokenStorage.getActiveAccountId();
-      if (accountId != null) {
-        await AppDatabase.deleteChat(chatId, accountId);
-        _bump();
-        _removeChatFromMemory(chatId);
-        unawaited(_verifyLeftChat(api, accountId, chatId));
+      bool current() =>
+          epoch == TokenStorage.accountEpoch &&
+          (requestOwner == null || requestOwner == accountId) &&
+          accountId == TokenStorage.knownActiveAccountId;
+      if (accountId != null && current()) {
+        await ChatBookmarkStore.deleteDepartedChat(accountId, chatId);
+        if (current()) {
+          _bump();
+          _removeChatFromMemory(chatId);
+          unawaited(_verifyLeftChat(api, accountId, chatId));
+        }
       }
-      _departedChatsController.add(chatId);
+      if (current()) _departedChatsController.add(chatId);
       return true;
     } catch (_) {
       return false;

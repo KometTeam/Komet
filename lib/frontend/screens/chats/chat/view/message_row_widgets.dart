@@ -110,6 +110,9 @@ class SelectableMessageRow extends StatefulWidget {
   final VoidCallback? onMarkUnread;
   final VoidCallback? onPin;
   final List<MessageActionItem> pinChoices;
+  final List<MessageActionItem> extraActions;
+  final Future<MessageActionItem?> Function()? loadExtraAction;
+  final Listenable? extraActionScopeChanges;
   final VoidCallback? onShowInChat;
   final VoidCallback? onCopyLink;
   final VoidCallback? onSave;
@@ -155,6 +158,9 @@ class SelectableMessageRow extends StatefulWidget {
     this.onMarkUnread,
     this.onPin,
     this.pinChoices = const [],
+    this.extraActions = const [],
+    this.loadExtraAction,
+    this.extraActionScopeChanges,
     this.onShowInChat,
     this.onCopyLink,
     this.onSave,
@@ -280,6 +286,9 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       onCopyLink: failed ? null : widget.onCopyLink,
       onSave: failed ? null : widget.onSave,
       onSaveAs: failed ? null : widget.onSaveAs,
+      extraActions: failed ? const [] : widget.extraActions,
+      loadExtraAction: failed ? null : widget.loadExtraAction,
+      extraActionScopeChanges: failed ? null : widget.extraActionScopeChanges,
       isPinned: failed ? false : _isPinnedNow(),
       onPinSticker: failed ? null : _pinStickerAction(stickerId),
       isStickerPinned: !failed && _isStickerPinned(stickerId),
@@ -413,6 +422,9 @@ class _SelectableMessageRowState extends State<SelectableMessageRow> {
       onCopyLink: failed ? null : widget.onCopyLink,
       onSave: failed ? null : widget.onSave,
       onSaveAs: failed ? null : widget.onSaveAs,
+      extraActions: failed ? const [] : widget.extraActions,
+      loadExtraAction: failed ? null : widget.loadExtraAction,
+      extraActionScopeChanges: failed ? null : widget.extraActionScopeChanges,
       isPinned: failed ? false : _isPinnedNow(),
       onPinSticker: failed ? null : _pinStickerAction(stickerId),
       isStickerPinned: !failed && _isStickerPinned(stickerId),
