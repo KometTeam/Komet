@@ -524,6 +524,7 @@ class FoldersModule {
     List<int>? filters,
     List<int>? options,
     List<int>? favorites,
+    void Function()? beforeSend,
   }) async {
     final packet = await api.sendRequest(Opcode.foldersUpdate, {
       'id': id,
@@ -532,7 +533,7 @@ class FoldersModule {
       'filters': ?filters,
       'options': ?options,
       'favorites': ?favorites,
-    });
+    }, beforeSend: beforeSend);
     throwIfPacketError(packet);
 
     final data = packet.payload;
@@ -627,7 +628,7 @@ class FoldersModule {
   static Future<ChatFolder?> _fetchArchive(Api api, int accountId) async {
     final folders = await fetchFoldersByIds(api, accountId, const [
       archiveFolderId,
-    ]);
+    ], beforeSend: () => _ensureActive(accountId));
     for (final folder in folders) {
       if (folder.id == archiveFolderId) return folder;
     }
@@ -652,7 +653,14 @@ class FoldersModule {
       filters: filled(filters),
       options: filled(options),
       favorites: filled(favorites),
+      beforeSend: () => _ensureActive(accountId),
     );
+  }
+
+  static void _ensureActive(int accountId) {
+    if (TokenStorage.knownActiveAccountId != accountId) {
+      throw StateError('Аккаунт сменился до изменения архива');
+    }
   }
 
   // #***! удаляем локально сразу чтоб вкладка исчезла без задержки
@@ -716,12 +724,13 @@ class FoldersModule {
   static Future<List<ChatFolder>> fetchFoldersByIds(
     Api api,
     int accountId,
-    List<String> folderIds,
-  ) async {
+    List<String> folderIds, {
+    void Function()? beforeSend,
+  }) async {
     if (folderIds.isEmpty) return const [];
     final packet = await api.sendRequest(Opcode.foldersGetById, {
       'folderIds': folderIds,
-    });
+    }, beforeSend: beforeSend);
     throwIfPacketError(packet);
 
     final data = packet.payload;
