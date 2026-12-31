@@ -47,17 +47,27 @@ class KometSettings {
   static final _antiReadExceptions = ValueNotifier<Set<String>>(const {});
   static final _antiReadExceptionWrites = <String, Future<bool>>{};
   static final _revokedAntiReadExceptions = <String>{};
+  static final _revokedAntiReadAccounts = <int>{};
+  static final _antiReadAccountGenerations = <int, int>{};
+  static final _antiReadAccountErases = <int, Future<void>>{};
   static ValueListenable<Set<String>> get antiReadExceptions =>
       _antiReadExceptions;
 
+  static String _antiReadAccountPrefix(int accountId) =>
+      '$_kAntiReadExceptionPrefix${accountId}_';
+
   static String _antiReadExceptionKey(int accountId, int chatId) =>
-      '$_kAntiReadExceptionPrefix${accountId}_$chatId';
+      '${_antiReadAccountPrefix(accountId)}$chatId';
+
+  static int antiReadAccountGeneration(int accountId) =>
+      _antiReadAccountGenerations[accountId] ?? 0;
 
   static bool _validReadException(int accountId, int chatId) =>
       BuildProfile.stealthPresence && accountId > 0 && chatId != 0;
 
   static bool isAntiReadException(int accountId, int chatId) =>
       _validReadException(accountId, chatId) &&
+      !_revokedAntiReadAccounts.contains(accountId) &&
       _antiReadExceptions.value.contains(
         _antiReadExceptionKey(accountId, chatId),
       );
@@ -89,7 +99,8 @@ class KometSettings {
         return true;
       }
       final key = _antiReadExceptionKey(accountId, chatId);
-      return _revokedAntiReadExceptions.contains(key) ||
+      return _revokedAntiReadAccounts.contains(accountId) ||
+          _revokedAntiReadExceptions.contains(key) ||
           (_antiReadExceptionWrites.containsKey(key) &&
               !_antiReadExceptions.value.contains(key)) ||
           prefs.get(key) != true;
@@ -103,7 +114,10 @@ class KometSettings {
     int chatId,
     bool value,
   ) async {
-    if (!_validReadException(accountId, chatId)) return false;
+    if (!_validReadException(accountId, chatId) ||
+        _revokedAntiReadAccounts.contains(accountId)) {
+      return false;
+    }
     final key = _antiReadExceptionKey(accountId, chatId);
     if (!value) {
       _revokedAntiReadExceptions.add(key);
@@ -115,9 +129,11 @@ class KometSettings {
     operation = previous.then((_) async {
       try {
         final prefs = await SharedPreferences.getInstance();
+        if (_revokedAntiReadAccounts.contains(accountId)) return false;
         final saved = value
             ? await prefs.setBool(key, true)
             : await prefs.remove(key);
+        if (_revokedAntiReadAccounts.contains(accountId)) return false;
         if (saved && identical(_antiReadExceptionWrites[key], operation)) {
           _revokedAntiReadExceptions.remove(key);
           _setExceptionInMemory(key, value);
@@ -133,6 +149,47 @@ class KometSettings {
       _antiReadExceptionWrites.remove(key);
     }
     return saved;
+  }
+
+  static Future<void> eraseAntiReadExceptions(int accountId) {
+    final existing = _antiReadAccountErases[accountId];
+    if (existing != null) return existing;
+    final prefix = _antiReadAccountPrefix(accountId);
+    _antiReadAccountGenerations[accountId] =
+        antiReadAccountGeneration(accountId) + 1;
+    _revokedAntiReadAccounts.add(accountId);
+    _revokedAntiReadExceptions.addAll(
+      {
+        ..._antiReadExceptions.value,
+        ..._antiReadExceptionWrites.keys,
+      }.where((key) => key.startsWith(prefix)),
+    );
+    _antiReadExceptions.value = Set.unmodifiable(
+      _antiReadExceptions.value.where((key) => !key.startsWith(prefix)),
+    );
+    final pending = [
+      for (final entry in _antiReadExceptionWrites.entries)
+        if (entry.key.startsWith(prefix)) entry.value,
+    ];
+    final operation = Future.wait(pending)
+        .then((_) async {
+          final prefs = await SharedPreferences.getInstance();
+          final keys = {...prefs.getKeys(), ..._revokedAntiReadExceptions};
+          var removed = true;
+          for (final key in keys.where((key) => key.startsWith(prefix))) {
+            _revokedAntiReadExceptions.add(key);
+            if (!await prefs.remove(key)) removed = false;
+          }
+          if (!removed) {
+            throw StateError('Could not erase anti read exceptions');
+          }
+          _revokedAntiReadAccounts.remove(accountId);
+        })
+        .whenComplete(() {
+          _antiReadAccountErases.remove(accountId);
+        });
+    _antiReadAccountErases[accountId] = operation;
+    return operation;
   }
 
   static void _setExceptionInMemory(String key, bool value) {
@@ -187,6 +244,9 @@ class KometSettings {
         for (final key in prefs.getKeys())
           if (key.startsWith(_kAntiReadExceptionPrefix) &&
               !_revokedAntiReadExceptions.contains(key) &&
+              !_revokedAntiReadAccounts.any(
+                (id) => key.startsWith(_antiReadAccountPrefix(id)),
+              ) &&
               (!_antiReadExceptionWrites.containsKey(key) ||
                   _antiReadExceptions.value.contains(key)) &&
               prefs.get(key) == true)

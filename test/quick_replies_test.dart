@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:komet/core/storage/app_database.dart';
 import 'package:komet/core/storage/quick_reply_store.dart';
 import 'package:komet/frontend/widgets/quick_replies_dialog.dart';
@@ -208,6 +209,10 @@ void main() {
       await tester.pump();
       await waitFor(find.byTooltip('Edit template'));
       await tester.pumpAndSettle();
+      expect(find.byIcon(Symbols.edit), findsOneWidget);
+      expect(find.byIcon(Symbols.delete), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsNothing);
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
       await tester.tap(find.byTooltip('Edit template'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(1), 'Changed reply');

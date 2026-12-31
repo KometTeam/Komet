@@ -577,6 +577,7 @@ class AccountModule {
     await WebAppStorage.eraseAccount(accountId);
     await E2eeService.instance.eraseAccount(accountId);
     await AppDatabase.deleteAccount(accountId);
+    await KometSettings.eraseAntiReadExceptions(accountId);
     await TokenStorage.deleteAccount(accountId);
     await SpoofingService.clearAccountSpoof(accountId);
     await ProfileDeletionStore.clear(accountId);

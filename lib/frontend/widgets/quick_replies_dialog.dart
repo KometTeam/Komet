@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../core/config/app_shape.dart';
 import '../../core/storage/quick_reply_store.dart';
@@ -192,12 +193,12 @@ class _QuickRepliesDialogState extends State<_QuickRepliesDialog> {
                         children: [
                           IconButton(
                             tooltip: l10n.quickRepliesEdit,
-                            icon: const Icon(Icons.edit_outlined),
+                            icon: const Icon(Symbols.edit),
                             onPressed: canEdit ? () => _edit(index) : null,
                           ),
                           IconButton(
                             tooltip: l10n.quickRepliesDelete,
-                            icon: const Icon(Icons.delete_outline),
+                            icon: const Icon(Symbols.delete),
                             onPressed: canEdit ? () => _delete(index) : null,
                           ),
                         ],

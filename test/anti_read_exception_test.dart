@@ -1,5 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:komet/backend/api.dart';
+import 'package:komet/backend/modules/account.dart';
+import 'package:komet/core/storage/app_database.dart';
 import 'package:komet/core/config/komet_settings.dart';
 import 'package:komet/core/storage/token_storage.dart';
 import 'package:komet/core/utils/haptics.dart';
@@ -9,6 +15,20 @@ import 'package:komet/frontend/widgets/hint_bubble.dart';
 import 'package:komet/frontend/widgets/settings_card.dart';
 import 'package:komet/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+
+class _SyntheticPathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  _SyntheticPathProvider(this.directory);
+  final String directory;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => directory;
+
+  @override
+  Future<String?> getTemporaryPath() async => directory;
+}
 
 const _account = 1;
 const _chat = -100;
@@ -157,6 +177,172 @@ void main() {
     }
   });
 
+  test(
+    'removing an account erases all its exceptions before relogin',
+    () async {
+      final directory = Directory.systemTemp.createTempSync(
+        'synthetic_anti_read_account',
+      );
+      final oldPathProvider = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _SyntheticPathProvider(directory.path);
+      FlutterSecureStorage.setMockInitialValues({});
+      final api = Api();
+      addTearDown(() async {
+        await api.dispose();
+        await AppDatabase.close();
+        PathProviderPlatform.instance = oldPathProvider;
+        directory.deleteSync(recursive: true);
+      });
+      await AppDatabase.init();
+      await AppDatabase.saveProfile(ProfileData.stub(_account));
+      await AppDatabase.saveProfile(ProfileData.stub(10));
+      await KometSettings.setAntiRead(true);
+      await KometSettings.setAntiReadException(_account, _chat, true);
+      await KometSettings.setAntiReadException(_account, _chat - 1, true);
+      await KometSettings.setAntiReadException(10, _chat, true);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('unrelated_1_-100', 'keep');
+      await prefs.setString('komet_anti_read_exception_1_invalid', 'old');
+
+      await AccountModule(api).removeAccount(_account);
+      expect(TokenStorage.knownActiveAccountId, isNull);
+      expect(KometSettings.isAntiReadException(_account, _chat), isFalse);
+      expect(KometSettings.isAntiReadException(_account, _chat - 1), isFalse);
+      expect(KometSettings.isAntiReadException(10, _chat), isTrue);
+      expect(prefs.get('unrelated_1_-100'), 'keep');
+      expect(prefs.get('komet_anti_read'), isTrue);
+      await prefs.reload();
+      expect(
+        prefs.getKeys().where(
+          (key) => key.startsWith('komet_anti_read_exception_1_'),
+        ),
+        isEmpty,
+      );
+      expect(prefs.get('komet_anti_read_exception_10_-100'), isTrue);
+      await TokenStorage.setActiveAccount(_account);
+      await KometSettings.load();
+      expect(KometSettings.readReceiptsStayLocalFor(_account, _chat), isTrue);
+      expect(
+        await KometSettings.readReceiptsStayLocalFromPrefs(_account, _chat),
+        isTrue,
+      );
+      await prefs.setBool('komet_anti_read_exception_1_-100', true);
+      await KometSettings.load();
+      expect(KometSettings.readReceiptsStayLocalFor(_account, _chat), isTrue);
+      expect(
+        await KometSettings.readReceiptsStayLocalFromPrefs(_account, _chat),
+        isTrue,
+      );
+      expect(
+        await KometSettings.setAntiReadException(_account, _chat, true),
+        isTrue,
+      );
+      expect(KometSettings.readReceiptsStayLocalFor(_account, _chat), isFalse);
+    },
+  );
+
+  test('account erasure wins over pending and newly queued writes', () async {
+    await KometSettings.setAntiRead(true);
+    await KometSettings.setAntiReadException(_account, _chat, true);
+    final pending = KometSettings.setAntiReadException(
+      _account,
+      _chat - 1,
+      true,
+    );
+    final erasure = KometSettings.eraseAntiReadExceptions(_account);
+    expect(KometSettings.isAntiReadException(_account, _chat), isFalse);
+    expect(
+      await KometSettings.setAntiReadException(_account, _chat - 2, true),
+      isFalse,
+    );
+    final other = KometSettings.setAntiReadException(10, _chat, true);
+    await Future.wait([
+      erasure,
+      KometSettings.eraseAntiReadExceptions(_account),
+    ]);
+    await pending;
+    expect(await other, isTrue);
+    await KometSettings.load();
+    expect(KometSettings.antiReadExceptions.value, {
+      'komet_anti_read_exception_10_-100',
+    });
+    expect(
+      await KometSettings.readReceiptsStayLocalFromPrefs(_account, _chat - 1),
+      isTrue,
+    );
+  });
+
+  testWidgets('card reacts to the global anti read setting without spacing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: Column(
+            children: [
+              AntiReadExceptionCard(accountId: _account, chatId: _chat),
+              Text('Following card'),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsCard), findsNothing);
+    final initial = tester.getTopLeft(find.text('Following card'));
+
+    await KometSettings.setAntiRead(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Anti read exception'), findsOneWidget);
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(KometSettings.isAntiReadException(_account, _chat), isTrue);
+
+    await KometSettings.setAntiRead(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsCard), findsNothing);
+    expect(tester.getTopLeft(find.text('Following card')), initial);
+
+    await KometSettings.setAntiRead(true);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+  });
+
+  testWidgets('an exception card from an erased account cannot write again', (
+    tester,
+  ) async {
+    await KometSettings.setAntiRead(true);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const Scaffold(
+          body: AntiReadExceptionCard(accountId: _account, chatId: _chat),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await KometSettings.eraseAntiReadExceptions(_account);
+    await TokenStorage.clearActiveAccount();
+    await TokenStorage.setActiveAccount(_account);
+    await tester.pumpAndSettle();
+    final tile = tester.widget<SettingsToggleTile>(
+      find.byType(SettingsToggleTile),
+    );
+    expect(tile.enabled, isFalse);
+    tile.onChanged(true);
+    await tester.pumpAndSettle();
+    expect(KometSettings.isAntiReadException(_account, _chat), isFalse);
+    expect(
+      await KometSettings.readReceiptsStayLocalFromPrefs(_account, _chat),
+      isTrue,
+    );
+  });
+
   testWidgets('chat info switch persists only its own chat', (tester) async {
     await KometSettings.setAntiRead(true);
     await tester.pumpWidget(
@@ -189,6 +375,7 @@ void main() {
   testWidgets('save failure is anchored to the exception toggle tile', (
     tester,
   ) async {
+    await KometSettings.setAntiRead(true);
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
