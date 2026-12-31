@@ -24,6 +24,7 @@ import 'call_admin.dart';
 import 'call_bridge.dart';
 import 'call_image_frames.dart';
 import 'call_info.dart';
+import 'call_voice_effects.dart';
 import 'conversation_params.dart';
 import 'pulse_audio.dart';
 import 'remote_screens.dart';
@@ -218,6 +219,7 @@ class CallSession {
   VideoFrameSource? _imageCamera;
   MediaStream? _screenStream;
   // #***! отправители аудио камеры и экрана, треки подменяем на лету
+  final voiceEffects = CallVoiceEffects();
   RTCRtpSender? _audioSender;
   RTCRtpSender? _videoSender;
   RTCRtpSender? _screenSender;
@@ -533,6 +535,7 @@ class CallSession {
   Future<void> start() async {
     _setState(CallSessionState.connecting);
     info.region = ws2Config.uri.host;
+    unawaited(voiceEffects.start());
     await _openSignaling();
     _levelTimer = Timer.periodic(
       const Duration(milliseconds: 300),
@@ -3918,6 +3921,7 @@ class CallSession {
   void _end() {
     if (_ended) return;
     _ended = true;
+    unawaited(voiceEffects.end());
     _setState(CallSessionState.ended);
     _dispose();
   }

@@ -52,6 +52,7 @@ final class KometStreamHandler: NSObject, FlutterStreamHandler {
     registerScreen(messenger)
     registerShare(messenger)
     registerClipboard(messenger)
+    KometCallVoiceEffects.install(on: messenger)
   }
 
   private func method(_ name: String, _ messenger: FlutterBinaryMessenger,

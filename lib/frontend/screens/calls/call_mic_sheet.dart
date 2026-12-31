@@ -10,6 +10,7 @@ import '../../../core/config/launch_flags.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../widgets/custom_notification.dart';
 import '../../widgets/sheet_helpers.dart';
+import 'call_voice_effects_section.dart';
 
 Future<void> showCallMicrophoneSheet(
   BuildContext context, {
@@ -176,6 +177,9 @@ class _MicrophoneSheetState extends State<_MicrophoneSheet> {
                         icon: Symbols.mic,
                         viaDevice: option.isDevice,
                       ),
+                    CallVoiceEffectsSection(
+                      effects: widget.session.voiceEffects,
+                    ),
                     if (monitors.isNotEmpty) ...[
                       _group(cs, l10n.callMicrophoneMonitors),
                       for (final option in monitors)
