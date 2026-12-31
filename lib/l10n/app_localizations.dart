@@ -8732,6 +8732,34 @@ abstract class AppLocalizations {
   /// **'Disable notifications'**
   String get chatScreenMenuMute;
 
+  String get quickRepliesTitle;
+
+  String get quickRepliesHint;
+
+  String get quickRepliesEmpty;
+
+  String get quickRepliesAdd;
+
+  String get quickRepliesEdit;
+
+  String get quickRepliesDelete;
+
+  String get quickRepliesDeleteConfirm;
+
+  String get quickRepliesName;
+
+  String get quickRepliesText;
+
+  String get quickRepliesSave;
+
+  String get quickRepliesInvalidName;
+
+  String get quickRepliesInvalidText;
+
+  String get quickRepliesError;
+
+  String get quickRepliesRetry;
+
   /// No description provided for @chatScreenMenuSendMoney.
   ///
   /// In en, this message translates to:

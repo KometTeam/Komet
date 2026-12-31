@@ -4822,6 +4822,52 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatScreenMenuMute => 'Отключить уведомления';
 
   @override
+  String get quickRepliesTitle => 'Быстрые ответы';
+
+  @override
+  String get quickRepliesHint =>
+      'Шаблоны сохраняются на этом устройстве для текущего аккаунта. Нажмите, чтобы добавить в черновик без отправки.';
+
+  @override
+  String get quickRepliesEmpty => 'Шаблонов пока нет';
+
+  @override
+  String get quickRepliesAdd => 'Добавить шаблон';
+
+  @override
+  String get quickRepliesEdit => 'Изменить шаблон';
+
+  @override
+  String get quickRepliesDelete => 'Удалить шаблон';
+
+  @override
+  String get quickRepliesDeleteConfirm => 'Удалить этот сохранённый шаблон?';
+
+  @override
+  String get quickRepliesName => 'Название';
+
+  @override
+  String get quickRepliesText => 'Текст сообщения';
+
+  @override
+  String get quickRepliesSave => 'Сохранить шаблон';
+
+  @override
+  String get quickRepliesInvalidName =>
+      'Введите непустое название в одну строку (до 120 байт).';
+
+  @override
+  String get quickRepliesInvalidText =>
+      'Введите непустой текст (до 2048 байт).';
+
+  @override
+  String get quickRepliesError =>
+      'Не удалось загрузить или изменить шаблоны. Сообщение не отправлено.';
+
+  @override
+  String get quickRepliesRetry => 'Повторить';
+
+  @override
   String get chatScreenMenuSendMoney => 'Перевести деньги';
 
   @override
